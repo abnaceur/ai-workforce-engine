@@ -7,7 +7,6 @@ const NAVY_LIGHT = 0x1d2a45;
 const BLACK = 0x111215;
 const TROUSER = 0x181a20;
 const WHITE = 0xf0f0ee;
-const HAIR = 0x17110f;
 
 function material(color: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.76, metalness: 0.02 });
@@ -43,12 +42,14 @@ function addShoulder(bone: THREE.Bone): void {
  * The source mesh and skin weights remain untouched and can be replaced later by a Blender export.
  */
 export function attachMounirV0Appearance(skeleton: HumanoidSkeleton): void {
-  const jacket = mesh(new RoundedBoxGeometry(0.43, 0.47, 0.205, 5, 0.065), NAVY);
-  jacket.position.set(0, -0.085, 0.005);
-  skeleton.chest.add(jacket);
+  const leftPanel = mesh(new RoundedBoxGeometry(0.18, 0.52, 0.205, 5, 0.055), NAVY);
+  const rightPanel = leftPanel.clone();
+  leftPanel.position.set(-0.15, -0.025, 0.005);
+  rightPanel.position.set(0.15, -0.025, 0.005);
+  skeleton.chest.add(leftPanel, rightPanel);
 
-  const shirt = mesh(new RoundedBoxGeometry(0.13, 0.34, 0.024, 3, 0.01), BLACK);
-  shirt.position.set(0, -0.055, 0.112);
+  const shirt = mesh(new RoundedBoxGeometry(0.14, 0.4, 0.024, 3, 0.01), BLACK);
+  shirt.position.set(0, -0.035, 0.112);
   skeleton.chest.add(shirt);
   const collar = mesh(new THREE.CylinderGeometry(0.078, 0.084, 0.085, 18), BLACK);
   collar.position.set(0, 0.18, 0.015);
@@ -81,8 +82,8 @@ export function attachMounirV0Appearance(skeleton: HumanoidSkeleton): void {
   addLimb(skeleton.leftLowerArm, 0.056, 0.235, NAVY);
   addLimb(skeleton.rightLowerArm, 0.056, 0.235, NAVY);
 
-  const waistband = mesh(new RoundedBoxGeometry(0.32, 0.18, 0.25, 4, 0.05), TROUSER);
-  waistband.position.set(0, 0.09, 0.012);
+  const waistband = mesh(new RoundedBoxGeometry(0.34, 0.31, 0.3, 4, 0.06), TROUSER);
+  waistband.position.set(0, 0.04, 0.035);
   skeleton.hips.add(waistband);
   addLimb(skeleton.leftUpperLeg, 0.112, 0.45, TROUSER);
   addLimb(skeleton.rightUpperLeg, 0.112, 0.45, TROUSER);
@@ -95,24 +96,4 @@ export function attachMounirV0Appearance(skeleton: HumanoidSkeleton): void {
     foot.add(shoe);
   }
 
-  const hairCap = mesh(new THREE.SphereGeometry(0.112, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.54), HAIR);
-  hairCap.scale.set(1, 0.92, 1.02);
-  hairCap.position.set(0, 0.184, -0.006);
-  skeleton.head.add(hairCap);
-  for (const [x, y, z, scale] of [
-    [-0.07, 0.202, 0.058, 0.034], [-0.025, 0.218, 0.066, 0.038], [0.025, 0.22, 0.064, 0.037], [0.07, 0.2, 0.052, 0.032],
-  ] as const) {
-    const curl = mesh(new THREE.SphereGeometry(scale, 12, 9), HAIR);
-    curl.position.set(x, y, z);
-    skeleton.head.add(curl);
-  }
-  const chin = mesh(new RoundedBoxGeometry(0.09, 0.028, 0.014, 4, 0.009), HAIR);
-  chin.position.set(0, 0.046, 0.105);
-  skeleton.head.add(chin);
-  for (const side of [-1, 1]) {
-    const beard = mesh(new THREE.CapsuleGeometry(0.009, 0.055, 4, 8), HAIR);
-    beard.position.set(side * 0.048, 0.068, 0.1);
-    beard.rotation.z = side * -0.38;
-    skeleton.head.add(beard);
-  }
 }
