@@ -33,6 +33,7 @@ try {
   assertFile(baseArchive);
   assertFile(animationArchive);
   extract("*/Base Characters/Godot - UE/*", baseArchive, workRoot);
+  extract("*/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/*", baseArchive, workRoot);
   extractToFile("*/Textures/T_Superhero_Male_Ligh.png", baseArchive, join(workRoot, "T_Superhero_Male_Light.png"));
   extractToFile("*/Unreal-Godot/UAL1_Standard.glb", animationArchive, join(workRoot, "UAL1_Standard.glb"));
 
@@ -62,10 +63,34 @@ try {
   const base = await io.read(join(workRoot, "Superhero_Male_FullBody.gltf"));
   const library = await io.read(join(workRoot, "UAL1_Standard.glb"));
   const baseNodes = new Map(base.getRoot().listNodes().map((node) => [node.getName(), node]));
-  const originalNodes = new Set(base.getRoot().listNodes());
   const availableAnimations = new Map(library.getRoot().listAnimations().map((animation) => [animation.getName(), animation]));
   const missing = REQUIRED_CLIPS.filter((name) => !availableAnimations.has(name));
   if (missing.length) throw new Error(`Required Quaternius clips are missing: ${missing.join(", ")}`);
+
+  const armature = baseNodes.get("Armature");
+  if (!armature) throw new Error("Base character has no Armature node");
+
+  for (const [file, nodeName] of [["Hair_SimpleParted.gltf", "Hair_SimpleParted"], ["Hair_Beard.gltf", "Hair_Beard"]]) {
+    const accessoryDocument = await io.read(join(workRoot, file));
+    const accessoryNode = accessoryDocument.getRoot().listNodes().find((node) => node.getName() === nodeName);
+    if (!accessoryNode?.getSkin()) throw new Error(`Accessory '${nodeName}' has no rigged mesh`);
+    const nodesBeforeCopy = new Set(base.getRoot().listNodes());
+    const accessoryResolver = createDefaultPropertyResolver(base, accessoryDocument);
+    const copiedNode = copyToDocument(base, accessoryDocument, [accessoryNode], accessoryResolver).get(accessoryNode);
+    const copiedSkin = copiedNode.getSkin();
+    if (!copiedSkin) throw new Error(`Copied accessory '${nodeName}' lost its skin`);
+    const copiedJoints = copiedSkin.listJoints();
+    copiedJoints.forEach((joint) => copiedSkin.removeJoint(joint));
+    for (const joint of accessoryNode.getSkin().listJoints()) {
+      const target = baseNodes.get(joint.getName());
+      if (!target) throw new Error(`Accessory '${nodeName}' targets unmapped bone '${joint.getName()}'`);
+      copiedSkin.addJoint(target);
+    }
+    armature.addChild(copiedNode);
+    for (const node of base.getRoot().listNodes()) if (!nodesBeforeCopy.has(node) && node !== copiedNode) node.dispose();
+  }
+
+  const originalNodes = new Set(base.getRoot().listNodes());
 
   const resolver = createDefaultPropertyResolver(base, library);
   for (const name of REQUIRED_CLIPS) {
@@ -83,8 +108,6 @@ try {
   // Remove copied library mannequin nodes after channels have been retargeted.
   for (const node of base.getRoot().listNodes()) if (!originalNodes.has(node)) node.dispose();
 
-  const armature = baseNodes.get("Armature");
-  if (!armature) throw new Error("Base character has no Armature node");
   const normalizedScale = 1.8 / 1.82918;
   armature.setScale([normalizedScale, normalizedScale, normalizedScale]);
 
