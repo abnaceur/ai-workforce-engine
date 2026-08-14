@@ -1,0 +1,25 @@
+{
+  "name": "@1122/avatar-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@1122/avatar-core": "0.1.0",
+    "@1122/avatar-protocol": "0.1.0",
+    "@1122/avatar-react": "0.1.0",
+    "@1122/avatar-three": "0.1.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^6.0.1",
+    "vite": "^8.2.1"
+  }
+}

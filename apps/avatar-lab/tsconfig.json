@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist-types",
+    "noEmit": true,
+    "tsBuildInfoFile": "node_modules/.cache/avatar-lab.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/avatar-protocol" },
+    { "path": "../../packages/avatar-core" },
+    { "path": "../../packages/avatar-react" }
+    ,{ "path": "../../packages/avatar-three" }
+  ]
+}

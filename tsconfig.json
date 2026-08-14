@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/avatar-protocol" },
+    { "path": "packages/avatar-core" },
+    { "path": "packages/avatar-three" },
+    { "path": "packages/avatar-react" },
+    { "path": "apps/avatar-lab" }
+  ]
+}

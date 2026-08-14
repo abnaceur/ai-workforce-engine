@@ -1,0 +1,100 @@
+export const AVATAR_STATES = [
+  "offline", "loading", "entering", "idle", "listening", "thinking",
+  "speaking", "presenting", "walking", "exiting",
+] as const;
+
+export const AVATAR_EMOTIONS = [
+  "neutral", "friendly", "happy", "confident", "concerned", "serious",
+  "confused", "excited",
+] as const;
+
+export const AVATAR_GESTURES = [
+  "idle", "listen", "think", "speak", "explain", "present", "agree",
+  "disagree", "success", "walk",
+] as const;
+
+export const VISEMES = [
+  "sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR",
+  "aa", "E", "ih", "oh", "ou",
+] as const;
+
+export const CAMERA_MODES = ["portrait", "half-body", "full-body", "meeting"] as const;
+
+export const HUMANOID_BONES = [
+  "root", "hips", "spine", "chest", "neck", "head",
+  "leftShoulder", "leftUpperArm", "leftLowerArm", "leftHand",
+  "rightShoulder", "rightUpperArm", "rightLowerArm", "rightHand",
+  "leftUpperLeg", "leftLowerLeg", "leftFoot",
+  "rightUpperLeg", "rightLowerLeg", "rightFoot",
+] as const;
+
+export type AvatarState = typeof AVATAR_STATES[number];
+export type AvatarEmotion = typeof AVATAR_EMOTIONS[number];
+export type AvatarGesture = typeof AVATAR_GESTURES[number];
+export type Viseme = typeof VISEMES[number];
+export type CameraMode = typeof CAMERA_MODES[number];
+export type HumanoidBoneName = typeof HUMANOID_BONES[number];
+export type CompatibilityLevel = "L0" | "L1" | "L2" | "L3" | "L4" | "L5";
+
+export interface VectorTarget { x: number; y: number; z: number }
+export type LookTarget = "camera" | "left" | "right" | "screen" | "user" | string | VectorTarget;
+
+export interface WorkerDefinition {
+  id: string;
+  name: string;
+  role: string;
+  avatar: { id: string; model?: string };
+}
+
+export interface AvatarCapabilities {
+  body: boolean;
+  humanoidRig: boolean;
+  animations: boolean;
+  gestures: boolean;
+  headTracking: boolean;
+  eyeTracking: boolean;
+  facialExpressions: boolean;
+  visemes: boolean;
+  speech: boolean;
+}
+
+export type AnimationSemantic = AvatarState | AvatarGesture;
+
+export interface AvatarManifest {
+  schemaVersion: "1.0";
+  id: string;
+  name: string;
+  version: string;
+  workerRole: string;
+  source: { provider: string; asset: string; license: string; urls?: string[] };
+  model: { path: string; rig: "1122-humanoid-v1" };
+  skeleton: {
+    adapter: "quaternius" | "1122";
+    boneMap: Record<HumanoidBoneName, string>;
+  };
+  animations: {
+    crossfadeMs: number;
+    clipMap: Partial<Record<AnimationSemantic, string>>;
+    additiveGestures?: AvatarGesture[];
+  };
+  capabilities: AvatarCapabilities;
+  appearance?: { adapter: "native" | "mounir-v0-professional" };
+  thumbnail?: string;
+  defaultState: AvatarState;
+  camera: { defaultDistance: number; defaultMode: CameraMode };
+  development?: { proceduralFallback?: boolean };
+}
+
+export interface AvatarCommandPayload {
+  state?: AvatarState;
+  emotion?: AvatarEmotion;
+  gesture?: AvatarGesture;
+  lookAt?: LookTarget;
+  camera?: CameraMode;
+}
+
+export interface AvatarCommand {
+  type: "avatar.command";
+  avatarId: string;
+  command: AvatarCommandPayload;
+}

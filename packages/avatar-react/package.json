@@ -1,0 +1,15 @@
+{
+  "name": "@1122/avatar-react",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": { ".": "./dist/index.js" },
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": { "build": "tsc -b", "typecheck": "tsc -b --pretty false" },
+  "peerDependencies": { "react": ">=18", "react-dom": ">=18" },
+  "dependencies": {
+    "@1122/avatar-core": "0.1.0",
+    "@1122/avatar-protocol": "0.1.0",
+    "@1122/avatar-three": "0.1.0"
+  }
+}

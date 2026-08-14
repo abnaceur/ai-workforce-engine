@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0",
+  "id": "mounir",
+  "name": "Mounir",
+  "version": "0.1",
+  "workerRole": "digital-marketing",
+  "source": {
+    "provider": "Quaternius",
+    "asset": "Universal Base Characters",
+    "license": "CC0-1.0",
+    "urls": [
+      "https://quaternius.com/packs/universalbasecharacters.html",
+      "https://quaternius.com/packs/universalanimationlibrary.html"
+    ]
+  },
+  "model": {
+    "path": "/avatars/mounir/production/mounir-v0.glb",
+    "rig": "1122-humanoid-v1"
+  },
+  "skeleton": {
+    "adapter": "quaternius",
+    "boneMap": {
+      "root": "root",
+      "hips": "pelvis",
+      "spine": "spine_01",
+      "chest": "spine_03",
+      "neck": "neck_01",
+      "head": "Head",
+      "leftShoulder": "clavicle_l",
+      "leftUpperArm": "upperarm_l",
+      "leftLowerArm": "lowerarm_l",
+      "leftHand": "hand_l",
+      "rightShoulder": "clavicle_r",
+      "rightUpperArm": "upperarm_r",
+      "rightLowerArm": "lowerarm_r",
+      "rightHand": "hand_r",
+      "leftUpperLeg": "thigh_l",
+      "leftLowerLeg": "calf_l",
+      "leftFoot": "foot_l",
+      "rightUpperLeg": "thigh_r",
+      "rightLowerLeg": "calf_r",
+      "rightFoot": "foot_r"
+    }
+  },
+  "animations": {
+    "crossfadeMs": 300,
+    "clipMap": {
+      "entering": "Idle_Loop",
+      "idle": "Idle_Loop",
+      "listening": "Idle_Loop",
+      "thinking": "Idle_Loop",
+      "speaking": "Idle_Talking_Loop",
+      "presenting": "Interact",
+      "walking": "Walk_Formal_Loop",
+      "exiting": "Idle_Loop",
+      "listen": "Idle_Loop",
+      "think": "Idle_Loop",
+      "speak": "Idle_Talking_Loop",
+      "explain": "Interact",
+      "present": "Interact",
+      "success": "Interact",
+      "walk": "Walk_Formal_Loop"
+    },
+    "additiveGestures": ["think", "agree", "disagree", "explain", "present", "success"]
+  },
+  "capabilities": {
+    "body": true,
+    "humanoidRig": true,
+    "animations": true,
+    "gestures": true,
+    "headTracking": true,
+    "eyeTracking": false,
+    "facialExpressions": false,
+    "visemes": false,
+    "speech": false
+  },
+  "appearance": {
+    "adapter": "mounir-v0-professional"
+  },
+  "thumbnail": "/avatars/mounir/thumbnail/mounir.webp",
+  "defaultState": "idle",
+  "camera": {
+    "defaultDistance": 3.75,
+    "defaultMode": "full-body"
+  }
+}
