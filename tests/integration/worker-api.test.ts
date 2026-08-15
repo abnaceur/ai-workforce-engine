@@ -12,7 +12,7 @@ import {
   type AnyDomainEvent,
   type WorkerLifecycleEventType,
 } from "@1122/events";
-import type { Worker } from "@1122/worker-protocol";
+import type { Domain, DomainVersion, Worker } from "@1122/worker-protocol";
 import type { INestApplication } from "@nestjs/common";
 import type { DataSource } from "typeorm";
 import { io, type Socket } from "socket.io-client";
@@ -107,6 +107,14 @@ describe("Worker API with PostgreSQL", () => {
 
   beforeEach(async () => {
     await dataSource?.query("TRUNCATE TABLE workers CASCADE");
+    await dataSource?.query(
+      `DELETE FROM domain_versions
+       WHERE domain_id IN (
+         SELECT id FROM domains WHERE id <> $1
+       )`,
+      [domainId],
+    );
+    await dataSource?.query("DELETE FROM domains WHERE id <> $1", [domainId]);
     publishedEvents.length = 0;
   });
 
@@ -472,5 +480,189 @@ describe("Worker API with PostgreSQL", () => {
         })
       ).status,
     ).toBe(400);
+  });
+
+  it("creates, versions, lists, retrieves, and soft-deletes a domain", async () => {
+    const skillId = randomUUID();
+    const toolId = randomUUID();
+    const created = await request<Domain>("/domains", {
+      method: "POST",
+      body: JSON.stringify({
+        slug: "research",
+        name: "Research",
+        description: "Evidence-based research",
+        objectives: ["Find reliable sources"],
+        constraints: ["Do not fabricate facts"],
+        policies: ["Cite sources"],
+        defaultSkillIds: [skillId],
+        defaultToolIds: [toolId],
+      }),
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      slug: "research",
+      version: 1,
+      objectives: ["Find reliable sources"],
+      defaultSkillIds: [skillId],
+      defaultToolIds: [toolId],
+    });
+
+    expect((await request<Domain>(`/domains/${created.body.id}`)).body).toEqual(
+      created.body,
+    );
+    const listed = await request<Domain[]>("/domains");
+    expect(listed.body.map(({ slug }) => slug)).toEqual([
+      "digital-marketing",
+      "research",
+    ]);
+
+    const updated = await request<Domain>(`/domains/${created.body.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        version: 1,
+        name: "Applied Research",
+        objectives: ["Produce verified findings"],
+      }),
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({
+      name: "Applied Research",
+      version: 2,
+      objectives: ["Produce verified findings"],
+    });
+
+    const versions = await request<DomainVersion[]>(
+      `/domains/${created.body.id}/versions`,
+    );
+    expect(versions.status).toBe(200);
+    expect(versions.body).toHaveLength(2);
+    expect(
+      versions.body.map(({ version, name, objectives }) => ({
+        version,
+        name,
+        objectives,
+      })),
+    ).toEqual([
+      {
+        version: 1,
+        name: "Research",
+        objectives: ["Find reliable sources"],
+      },
+      {
+        version: 2,
+        name: "Applied Research",
+        objectives: ["Produce verified findings"],
+      },
+    ]);
+
+    const stale = await request(`/domains/${created.body.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ version: 1, name: "Lost Update" }),
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({ code: "DOMAIN_VERSION_CONFLICT" });
+
+    expect(
+      (
+        await request("/domains", {
+          method: "POST",
+          body: JSON.stringify({
+            slug: "research",
+            name: "Duplicate",
+            description: "Must fail",
+          }),
+        })
+      ).status,
+    ).toBe(409);
+
+    expect(
+      (
+        await request(`/domains/${created.body.id}`, {
+          method: "DELETE",
+        })
+      ).status,
+    ).toBe(204);
+    expect((await request(`/domains/${created.body.id}`)).status).toBe(404);
+    expect((await request(`/domains/${created.body.id}/versions`)).status).toBe(
+      200,
+    );
+  });
+
+  it("validates domains and protects worker-domain references", async () => {
+    expect(
+      (
+        await request("/domains", {
+          method: "POST",
+          body: JSON.stringify({
+            slug: "Not Valid",
+            name: "",
+            description: "Invalid",
+            objectives: [""],
+            unexpected: true,
+          }),
+        })
+      ).status,
+    ).toBe(400);
+
+    const created = await request<Domain>("/domains", {
+      method: "POST",
+      body: JSON.stringify({
+        slug: "support",
+        name: "Support",
+        description: "Customer support",
+      }),
+    });
+    const worker = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker({ slug: "support-worker", domainId: created.body.id }),
+    });
+    expect(worker.status).toBe(201);
+
+    const inUse = await request(`/domains/${created.body.id}`, {
+      method: "DELETE",
+    });
+    expect(inUse.status).toBe(409);
+    expect(inUse.body).toMatchObject({ code: "DOMAIN_IN_USE" });
+
+    await request(`/workers/${worker.body.id}`, { method: "DELETE" });
+    expect(
+      (
+        await request(`/domains/${created.body.id}`, {
+          method: "DELETE",
+        })
+      ).status,
+    ).toBe(204);
+
+    const inactiveReference = await request("/workers", {
+      method: "POST",
+      body: validWorker({ slug: "inactive-domain", domainId: created.body.id }),
+    });
+    expect(inactiveReference.status).toBe(400);
+    expect(inactiveReference.body).toMatchObject({
+      code: "INVALID_WORKER_REFERENCE",
+    });
+
+    const activeWorker = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker(),
+    });
+    const inactiveUpdate = await request(`/workers/${activeWorker.body.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ domainId: created.body.id }),
+    });
+    expect(inactiveUpdate.status).toBe(400);
+    expect(inactiveUpdate.body).toMatchObject({
+      code: "INVALID_WORKER_REFERENCE",
+    });
+
+    expect(
+      (
+        await request(`/domains/${randomUUID()}`, {
+          method: "PATCH",
+          body: JSON.stringify({ version: 1, name: "Missing" }),
+        })
+      ).status,
+    ).toBe(404);
+    expect((await request(`/domains/${randomUUID()}`)).status).toBe(404);
   });
 });

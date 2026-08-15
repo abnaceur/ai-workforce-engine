@@ -9,6 +9,7 @@ import { RealtimeGateway } from "@1122/realtime";
 import type { DataSource } from "typeorm";
 
 import { ApiModule } from "./api.module.js";
+import { DomainErrorFilter } from "./domains/domain-error.filter.js";
 import { WorkerErrorFilter } from "./workers/worker-error.filter.js";
 
 export interface ApiApplicationOptions {
@@ -82,7 +83,7 @@ export async function createApiApplication(
       stopAtFirstError: false,
     }),
   );
-  app.useGlobalFilters(new WorkerErrorFilter());
+  app.useGlobalFilters(new WorkerErrorFilter(), new DomainErrorFilter());
   if (options.realtimeSecret) {
     const gateway = new RealtimeGateway(app.getHttpServer(), eventBus, {
       secret: options.realtimeSecret,

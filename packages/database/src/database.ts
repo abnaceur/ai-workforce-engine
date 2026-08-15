@@ -4,6 +4,7 @@ import { DataSource, type EntityManager } from "typeorm";
 
 import type { DatabaseConfig } from "./config.js";
 import { InitialWorkforceSchema1722000000000 } from "./migrations/1722000000000-InitialWorkforceSchema.js";
+import { DomainVersioning1722000001000 } from "./migrations/1722000001000-DomainVersioning.js";
 
 export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
   return new DataSource({
@@ -13,7 +14,10 @@ export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
     migrationsRun: false,
     migrationsTableName: "schema_migrations",
     migrationsTransactionMode: "all",
-    migrations: [InitialWorkforceSchema1722000000000],
+    migrations: [
+      InitialWorkforceSchema1722000000000,
+      DomainVersioning1722000001000,
+    ],
     logging: false,
     extra: { max: config.poolSize },
     invalidWhereValuesBehavior: {

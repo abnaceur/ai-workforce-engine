@@ -2,18 +2,24 @@ import type { DynamicModule, OnApplicationShutdown } from "@nestjs/common";
 import { Inject, Injectable, Module } from "@nestjs/common";
 import { InMemoryEventBus, type EventBus } from "@1122/events";
 import {
+  DomainService,
+  PostgresDomainRepository,
   PostgresWorkerRepository,
   WorkerService,
+  type DomainRepository,
   type WorkerRepository,
 } from "@1122/worker-core";
 import type { DataSource } from "typeorm";
 
 import {
   DATABASE_SOURCE,
+  DOMAIN_REPOSITORY,
+  DOMAIN_SERVICE,
   EVENT_BUS,
   WORKER_REPOSITORY,
   WORKER_SERVICE,
 } from "./tokens.js";
+import { DomainsController } from "./domains/domains.controller.js";
 import { WorkersController } from "./workers/workers.controller.js";
 
 @Injectable()
@@ -35,10 +41,22 @@ export class ApiModule {
   ): DynamicModule {
     return {
       module: ApiModule,
-      controllers: [WorkersController],
+      controllers: [DomainsController, WorkersController],
       providers: [
         { provide: DATABASE_SOURCE, useValue: dataSource },
         { provide: EVENT_BUS, useValue: eventBus },
+        {
+          provide: DOMAIN_REPOSITORY,
+          useFactory: (source: DataSource): DomainRepository =>
+            new PostgresDomainRepository(source),
+          inject: [DATABASE_SOURCE],
+        },
+        {
+          provide: DOMAIN_SERVICE,
+          useFactory: (repository: DomainRepository): DomainService =>
+            new DomainService(repository),
+          inject: [DOMAIN_REPOSITORY],
+        },
         {
           provide: WORKER_REPOSITORY,
           useFactory: (source: DataSource): WorkerRepository =>

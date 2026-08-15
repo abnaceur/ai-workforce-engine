@@ -47,6 +47,7 @@ describe("PostgreSQL persistence foundation", () => {
     expect(rows.map(({ table_name }) => table_name)).toEqual(
       expect.arrayContaining([
         "audit_logs",
+        "domain_versions",
         "domains",
         "meeting_sessions",
         "memory_entries",
@@ -68,6 +69,7 @@ describe("PostgreSQL persistence foundation", () => {
     )) as Array<{ name: string }>;
     expect(migrations).toEqual([
       { name: "InitialWorkforceSchema1722000000000" },
+      { name: "DomainVersioning1722000001000" },
     ]);
   });
 
@@ -86,6 +88,11 @@ describe("PostgreSQL persistence foundation", () => {
       first.digitalMarketingDomainId,
     );
     expect(rows).toEqual([{ id: first.digitalMarketingDomainId, version: 1 }]);
+    const versions = (await source.query(
+      "SELECT version FROM domain_versions WHERE domain_id = $1",
+      [first.digitalMarketingDomainId],
+    )) as Array<{ version: number }>;
+    expect(versions).toEqual([{ version: 1 }]);
   });
 
   it("enforces foreign keys, unique active slugs, and value constraints", async () => {

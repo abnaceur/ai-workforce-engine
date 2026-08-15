@@ -145,6 +145,21 @@ async function insertWorkerEvent<Type extends WorkerEventType>(
   });
 }
 
+async function requireActiveDomain(
+  manager: EntityManager,
+  domainId: string,
+): Promise<void> {
+  const rows = (await manager.query(
+    `
+      SELECT id FROM domains
+      WHERE id = $1 AND deleted_at IS NULL
+      FOR SHARE
+    `,
+    [domainId],
+  )) as Array<{ id: string }>;
+  if (!rows[0]) throw new InvalidWorkerReferenceError();
+}
+
 function translateWriteError(error: unknown, slug?: string): never {
   const details = databaseErrorDetails(error);
   if (
@@ -169,6 +184,7 @@ export class PostgresWorkerRepository implements WorkerRepository {
       return await this.dataSource.transaction(
         "READ COMMITTED",
         async (manager) => {
+          await requireActiveDomain(manager, input.domainId);
           const result = await manager.query(
             `
               INSERT INTO workers (
@@ -258,18 +274,25 @@ export class PostgresWorkerRepository implements WorkerRepository {
     );
 
     try {
-      const result = await this.dataSource.query(
-        `
-          UPDATE workers
-          SET ${assignments.join(", ")}
-          WHERE id = $1 AND deleted_at IS NULL
-          RETURNING ${RETURNING_WORKER}
-        `,
-        [id, ...values],
+      return await this.dataSource.transaction(
+        "READ COMMITTED",
+        async (manager) => {
+          if (input.domainId !== undefined)
+            await requireActiveDomain(manager, input.domainId);
+          const result = await manager.query(
+            `
+              UPDATE workers
+              SET ${assignments.join(", ")}
+              WHERE id = $1 AND deleted_at IS NULL
+              RETURNING ${RETURNING_WORKER}
+            `,
+            [id, ...values],
+          );
+          const rows = extractRows<WorkerRow>(result);
+          const worker = rows[0];
+          return worker ? toWorker(worker) : undefined;
+        },
       );
-      const rows = extractRows<WorkerRow>(result);
-      const worker = rows[0];
-      return worker ? toWorker(worker) : undefined;
     } catch (error) {
       translateWriteError(error, input.slug);
     }

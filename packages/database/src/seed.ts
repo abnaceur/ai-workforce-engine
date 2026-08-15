@@ -12,18 +12,29 @@ export async function seedSystemData(
   return withTransaction(dataSource, async (manager) => {
     const rows = (await manager.query(
       `
-        INSERT INTO domains (
-          slug, name, description, objectives, constraints, policies, version
+        WITH inserted AS (
+          INSERT INTO domains (
+            slug, name, description, objectives, constraints, policies,
+            default_skill_ids, default_tool_ids, version
+          )
+          VALUES (
+            $1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb,
+            '[]'::jsonb, '[]'::jsonb, 1
+          )
+          ON CONFLICT (slug) WHERE deleted_at IS NULL DO NOTHING
+          RETURNING *
         )
-        VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb, 1)
-        ON CONFLICT (slug) WHERE deleted_at IS NULL
-        DO UPDATE SET
-          name = EXCLUDED.name,
-          description = EXCLUDED.description,
-          objectives = EXCLUDED.objectives,
-          constraints = EXCLUDED.constraints,
-          policies = EXCLUDED.policies
-        RETURNING id
+        SELECT
+          id, slug, name, description, objectives, constraints, policies,
+          default_skill_ids, default_tool_ids, version, updated_at
+        FROM inserted
+        UNION ALL
+        SELECT
+          id, slug, name, description, objectives, constraints, policies,
+          default_skill_ids, default_tool_ids, version, updated_at
+        FROM domains
+        WHERE slug = $1 AND deleted_at IS NULL
+        LIMIT 1
       `,
       [
         "digital-marketing",
@@ -39,10 +50,49 @@ export async function seedSystemData(
           "Protect credentials and audience data",
         ]),
       ],
-    )) as Array<{ id: string }>;
+    )) as Array<{
+      id: string;
+      slug: string;
+      name: string;
+      description: string;
+      objectives: unknown;
+      constraints: unknown;
+      policies: unknown;
+      default_skill_ids: unknown;
+      default_tool_ids: unknown;
+      version: number;
+      updated_at: Date;
+    }>;
 
     const domain = rows[0];
     if (!domain) throw new Error("System domain seed did not return an id");
+
+    await manager.query(
+      `
+        INSERT INTO domain_versions (
+          domain_id, version, slug, name, description, objectives, constraints,
+          policies, default_skill_ids, default_tool_ids, created_at
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb,
+          $9::jsonb, $10::jsonb, $11
+        )
+        ON CONFLICT (domain_id, version) DO NOTHING
+      `,
+      [
+        domain.id,
+        domain.version,
+        domain.slug,
+        domain.name,
+        domain.description,
+        JSON.stringify(domain.objectives),
+        JSON.stringify(domain.constraints),
+        JSON.stringify(domain.policies),
+        JSON.stringify(domain.default_skill_ids),
+        JSON.stringify(domain.default_tool_ids),
+        domain.updated_at,
+      ],
+    );
     return Object.freeze({ digitalMarketingDomainId: domain.id });
   });
 }

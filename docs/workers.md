@@ -17,7 +17,7 @@ POST   /workers/:id/pause
 POST   /workers/:id/resume
 ```
 
-Create and update bodies are allowlisted. Unknown fields, malformed UUIDs, invalid identifier syntax, blank required text, missing domains, and duplicate active slugs are rejected. Worker deletion is a recoverable soft delete; deleted workers no longer appear in retrieve or list operations, and their status is set to `offline`.
+Create and update bodies are allowlisted. Unknown fields, malformed UUIDs, invalid identifier syntax, blank required text, missing or inactive domains, and duplicate active slugs are rejected. Domain availability is checked inside the worker write transaction to prevent assignment races with domain deletion. Worker deletion is a recoverable soft delete; deleted workers no longer appear in retrieve or list operations, and their status is set to `offline`.
 
 Example create body:
 

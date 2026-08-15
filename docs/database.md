@@ -27,13 +27,14 @@ worker_tools
 tasks
 task_runs
 worker_events
+domain_versions
 memory_entries
 workstations
 meeting_sessions
 audit_logs
 ```
 
-The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; task runs, events, and audit history are retained instead of soft-deleted.
+The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; domain versions, task runs, events, and audit history are retained instead of soft-deleted.
 
 ## Migrations and seed
 
@@ -44,7 +45,7 @@ npm run db:migrate --workspace @1122/database
 npm run db:seed --workspace @1122/database
 ```
 
-Migrations run inside a transaction and are safe to invoke repeatedly. The seed is also idempotent. It currently installs the versioned Digital Marketing system domain used by the Mounir reference worker; worker creation remains the responsibility of the later bootstrap feature.
+Migrations run inside a transaction and are safe to invoke repeatedly. The seed is also idempotent. It currently installs the Digital Marketing system domain and its immutable version-1 snapshot for the Mounir reference worker; worker creation remains the responsibility of the later bootstrap feature. Domain changes made through the application atomically update the current definition and append a snapshot to `domain_versions`.
 
 Application services should call `initializeDatabase`, then run approved migrations during a controlled bootstrap stage. Business operations that span multiple writes should use `withTransaction`.
 

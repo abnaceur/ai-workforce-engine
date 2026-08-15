@@ -47,3 +47,53 @@ export class InvalidWorkerStateError extends WorkerError {
     this.name = "InvalidWorkerStateError";
   }
 }
+
+export type DomainErrorCode =
+  | "DOMAIN_NOT_FOUND"
+  | "DUPLICATE_DOMAIN_SLUG"
+  | "DOMAIN_VERSION_CONFLICT"
+  | "DOMAIN_IN_USE";
+
+export class DomainError extends Error {
+  constructor(
+    readonly code: DomainErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DomainError";
+  }
+}
+
+export class DomainNotFoundError extends DomainError {
+  constructor(domainId: string) {
+    super("DOMAIN_NOT_FOUND", `Domain ${domainId} was not found`);
+    this.name = "DomainNotFoundError";
+  }
+}
+
+export class DuplicateDomainSlugError extends DomainError {
+  constructor(slug: string) {
+    super("DUPLICATE_DOMAIN_SLUG", `Domain slug ${slug} is already in use`);
+    this.name = "DuplicateDomainSlugError";
+  }
+}
+
+export class DomainVersionConflictError extends DomainError {
+  constructor(expected: number, actual: number) {
+    super(
+      "DOMAIN_VERSION_CONFLICT",
+      `Domain version ${expected} is stale; current version is ${actual}`,
+    );
+    this.name = "DomainVersionConflictError";
+  }
+}
+
+export class DomainInUseError extends DomainError {
+  constructor(domainId: string) {
+    super(
+      "DOMAIN_IN_USE",
+      `Domain ${domainId} is assigned to an active worker`,
+    );
+    this.name = "DomainInUseError";
+  }
+}
