@@ -1,6 +1,6 @@
 # Tasks
 
-`@1122/task-protocol` defines the transport-neutral task and task-run contracts. `@1122/task-core` owns validation, canonical state machines, transactional PostgreSQL persistence, and event publication. Queue infrastructure is deliberately outside the domain package and is introduced by Feature 19.
+`@1122/task-protocol` defines the transport-neutral task and task-run contracts. `@1122/task-core` owns validation, canonical state machines, transactional PostgreSQL persistence, and event publication. `@1122/task-queue` owns durable Redis/BullMQ delivery without moving queue concerns into the domain package.
 
 ## Lifecycle
 
@@ -37,6 +37,12 @@ Run events include `runId` correlation. Failed runs persist a structured error c
 
 Idempotency keys are unique per worker. Parent tasks must belong to the same worker, and inactive or missing workers cannot receive new tasks.
 
-## Current boundary
+## Durable delivery
 
-Feature 18 provides durable domain state and transaction-safe claiming. Feature 19 adds Redis/BullMQ delivery, backoff, timeouts, dead-letter behavior, cancellation propagation, and restart recovery. The current implementation does not claim that a PostgreSQL row alone is a process-restart-safe delivery queue.
+Accepted task messages are retained in Redis and use the task UUID as the BullMQ job ID and deduplication ID. A priority from 0 through 100 is mapped to BullMQ's inverse priority ordering. Workers use bounded concurrency, exponential retry backoff, per-run timeouts, cooperative cancellation through `AbortSignal`, lock renewal, and stalled-job recovery.
+
+Exhausted jobs remain inspectable in the primary queue and are copied to an explicit dead-letter queue with a sanitized error code. Operators can retry a dead letter while resetting queue attempt counters; the dead-letter record is removed only after the retry is accepted. Raw provider error text is not persisted in queue failure records or telemetry.
+
+Queued cancellation removes the job immediately. Active cancellation writes a short-lived Redis marker that every worker polls; it aborts the handler and is terminal without retry or dead-lettering. Handlers must honor the supplied signal for underlying work to stop promptly. Forced worker shutdown stops local polling without completing the locked job, allowing another process to recover it through BullMQ's stalled-job mechanism.
+
+`waitUntilFinished()` uses bounded state polling rather than depending on a transient completion listener, so a Redis reconnect cannot make the caller miss a terminal event. Redis itself must be deployed with persistence appropriate to the environment; the integration suite validates actual stop/start recovery using AOF.

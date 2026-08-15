@@ -31,6 +31,9 @@ export default defineConfig({
       "@1122/task-core": fileURLToPath(
         new URL("./packages/task-core/src/index.ts", import.meta.url),
       ),
+      "@1122/task-queue": fileURLToPath(
+        new URL("./packages/task-queue/src/index.ts", import.meta.url),
+      ),
       "@1122/tools": fileURLToPath(
         new URL("./packages/tools/src/index.ts", import.meta.url),
       ),

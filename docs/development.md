@@ -4,7 +4,7 @@
 
 - Node.js 20.19 or newer
 - npm 10 or newer
-- Docker with access to a local container engine (database and workstation integration tests)
+- Docker with access to a local container engine (PostgreSQL, Redis, and workstation integration tests)
 - Chromium installed through Playwright for local E2E execution
 
 Install the locked dependency graph from a fresh checkout:
@@ -70,6 +70,10 @@ npm run db:seed --workspace @1122/database
 ```
 
 Never commit the connection URL or place it in documentation with real credentials.
+
+## Queue development
+
+The task queue integration suite starts an isolated Redis container with AOF enabled on a reserved loopback port. It performs a real container stop/start cycle and validates that an accepted task remains executable. The suite also exercises stalled-lock recovery by force-closing one worker and completing the same task in another worker process abstraction. No shared development Redis instance is read or mutated.
 
 ## Workstation image development
 

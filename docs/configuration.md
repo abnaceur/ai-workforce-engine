@@ -58,6 +58,26 @@ The dedicated `@1122/workstation-manager` process validates these variables befo
 
 The secret is compared using a timing-safe operation, is sent only in the internal authentication header, and is never included in response bodies or client errors.
 
+## Task queue configuration
+
+`@1122/task-queue` validates its own Redis and execution policy when an orchestrator or task worker is composed. The Redis URL is required; its credentials are never included in validation errors or telemetry.
+
+| Variable                          | Required | Default        | Purpose                                                           |
+| --------------------------------- | -------- | -------------- | ----------------------------------------------------------------- |
+| `TASK_QUEUE_REDIS_URL`            | Always   | None           | `redis://` or `rediss://` endpoint, optionally with database 0–15. |
+| `TASK_QUEUE_NAME`                 | No       | `worker-tasks` | Durable primary queue name.                                       |
+| `TASK_QUEUE_PREFIX`               | No       | `workforce`    | Redis key namespace.                                              |
+| `TASK_QUEUE_CONCURRENCY`          | No       | `4`            | Per-worker-process concurrency, from 1 through 100.               |
+| `TASK_QUEUE_ATTEMPTS`             | No       | `3`            | Maximum delivery attempts, from 1 through 20.                     |
+| `TASK_QUEUE_BACKOFF_MS`           | No       | `1000`         | Initial exponential retry delay.                                  |
+| `TASK_QUEUE_TIMEOUT_MS`           | No       | `900000`       | Cooperative handler timeout.                                      |
+| `TASK_QUEUE_LOCK_MS`              | No       | `30000`        | BullMQ execution lock duration.                                   |
+| `TASK_QUEUE_STALLED_INTERVAL_MS`  | No       | `30000`        | Stalled-job detection interval.                                   |
+| `TASK_QUEUE_MAX_STALLED`          | No       | `1`            | Maximum stalled recoveries before failure.                        |
+| `TASK_QUEUE_CANCELLATION_POLL_MS` | No       | `250`          | Active cancellation polling interval.                             |
+
+Queue names and prefixes are restricted identifiers, and all numeric controls have hard upper and lower bounds. Configure Redis persistence and availability independently for the target environment.
+
 ## Safe startup diagnostics
 
 Use `getSafeConfigSummary(config)` when logging validated startup configuration. It reports only whether the internal secret is configured and never returns its value. `ConfigValidationError` also reports the variable name and constraint without echoing the rejected value.
