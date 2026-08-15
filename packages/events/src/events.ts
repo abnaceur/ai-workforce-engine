@@ -11,6 +11,7 @@ export interface EventDataMap {
   "worker.idle": WorkerTransitionData;
   "worker.started": WorkerTransitionData;
   "worker.waiting": WorkerTransitionData;
+  "worker.listening": WorkerTransitionData;
   "worker.meeting": WorkerTransitionData;
   "worker.paused": WorkerTransitionData;
   "worker.error": WorkerTransitionData;
@@ -73,6 +74,9 @@ export interface EventDataMap {
     readonly toolName: string;
     readonly toolCallId: string;
     readonly success: boolean;
+  };
+  "tool.presentation": AgentIdentityData & {
+    readonly presentationId: string;
   };
   "speech.started": SpeechIdentityData;
   "speech.completed": SpeechIdentityData;

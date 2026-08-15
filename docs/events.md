@@ -23,7 +23,7 @@ The initial registry covers:
 
 ```text
 worker.created / provisioning / ready / idle / started / waiting
-worker.meeting / paused / error / offline
+worker.listening / meeting / paused / error / offline
 task.created / claimed / started / plan.created / progress / waiting / resumed / completed / failed / cancelled / retried
 approval.required / approved / rejected / expired
 memory.created / deleted
@@ -31,6 +31,7 @@ conversation.created / message.created
 knowledge.ingested / deleted
 workstation.ready / stopped
 agent.thinking / tool.started / tool.completed
+tool.presentation
 speech.started / completed
 meeting.joined / left
 ```

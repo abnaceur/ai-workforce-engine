@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import { AvatarController, HttpAvatarRegistry, type AvatarControllerApi } from "@1122/avatar-core";
-import type { AvatarEvent, WorkerDefinition } from "@1122/avatar-protocol";
+import { AvatarController, AvatarRuntimeBridge, bindAvatarRuntimeBridge, HttpAvatarRegistry, type AvatarControllerApi, type AvatarEventSource } from "@1122/avatar-core";
+import type { AvatarCommand, AvatarEvent, WorkerDefinition } from "@1122/avatar-protocol";
 import { ThreeAvatarAdapter } from "@1122/avatar-three";
 
 export interface AvatarRuntimeProps {
@@ -8,13 +8,14 @@ export interface AvatarRuntimeProps {
   outfit?: string;
   registryBaseUrl?: string;
   className?: string;
+  eventSource?: AvatarEventSource;
   onReady?: (controller: AvatarControllerApi) => void;
   onEvent?: (event: AvatarEvent) => void;
   onFps?: (fps: number) => void;
 }
 
 export const AvatarRuntime = forwardRef<AvatarControllerApi | null, AvatarRuntimeProps>(function AvatarRuntime(
-  { worker, outfit, registryBaseUrl = "/avatars", className, onReady, onEvent, onFps },
+  { worker, outfit, registryBaseUrl = "/avatars", className, eventSource, onReady, onEvent, onFps },
   forwardedRef,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -50,15 +51,32 @@ export const AvatarRuntime = forwardRef<AvatarControllerApi | null, AvatarRuntim
       (fps) => callbacksRef.current.onFps?.(fps),
     );
     controllerRef.current = controller;
+    let ready = false;
+    let disposed = false;
+    const pending: AvatarCommand[] = [];
+    const bridge = new AvatarRuntimeBridge(worker.id, worker.avatar.id, {
+      dispatch: (command) => {
+        if (ready) controller.execute(command);
+        else { pending.push(command); if (pending.length > 100) pending.shift(); }
+      },
+    });
+    const unsubscribeBridge = eventSource ? bindAvatarRuntimeBridge(eventSource, bridge) : () => undefined;
     const eventNames = ["loaded", "unloaded", "stateChanged", "gestureStarted", "gestureCompleted", "error"] as const;
     const unsubscribe = eventNames.map((name) => controller.on(name, (event) => callbacksRef.current.onEvent?.(event)));
-    void controller.load(worker.avatar.id).then(() => callbacksRef.current.onReady?.(controller)).catch(() => undefined);
+    void controller.load(worker.avatar.id).then(() => {
+      if (disposed) return;
+      ready = true;
+      pending.splice(0).forEach((command) => controller.execute(command));
+      callbacksRef.current.onReady?.(controller);
+    }).catch(() => undefined);
     return () => {
+      disposed = true;
+      unsubscribeBridge();
       unsubscribe.forEach((off) => off());
       controller.destroy();
       controllerRef.current = null;
     };
-  }, [outfit, registryBaseUrl, worker.avatar.id, worker.avatar.outfit]);
+  }, [eventSource, outfit, registryBaseUrl, worker.avatar.id, worker.avatar.outfit, worker.id]);
 
   return <div ref={hostRef} className={className} role="img" aria-label={`${worker.name}, ${worker.role}, 3D avatar`} />;
 });
