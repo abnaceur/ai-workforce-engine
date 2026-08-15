@@ -1,0 +1,53 @@
+# Database
+
+The persistence foundation uses PostgreSQL through TypeORM. Schema synchronization is permanently disabled; checked-in migrations are the only mechanism that changes a database schema.
+
+## Configuration
+
+Database processes require:
+
+```text
+DATABASE_URL=postgresql://user:password@host:5432/database
+DATABASE_POOL_SIZE=10
+```
+
+`DATABASE_POOL_SIZE` is optional and must be an integer from 1 through 100. Connection URLs are validated before a connection is attempted, and validation errors never echo the URL or its credentials.
+
+## Initial schema
+
+The first transactional migration creates:
+
+```text
+workers
+domains
+skills
+worker_skills
+tools
+worker_tools
+tasks
+task_runs
+worker_events
+memory_entries
+workstations
+meeting_sessions
+audit_logs
+```
+
+The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; task runs, events, and audit history are retained instead of soft-deleted.
+
+## Migrations and seed
+
+From the repository root, after setting `DATABASE_URL`:
+
+```bash
+npm run db:migrate --workspace @1122/database
+npm run db:seed --workspace @1122/database
+```
+
+Migrations run inside a transaction and are safe to invoke repeatedly. The seed is also idempotent. It currently installs the versioned Digital Marketing system domain used by the Mounir reference worker; worker creation remains the responsibility of the later bootstrap feature.
+
+Application services should call `initializeDatabase`, then run approved migrations during a controlled bootstrap stage. Business operations that span multiple writes should use `withTransaction`.
+
+## Integration testing
+
+`npm run test:integration` starts a disposable `postgres:17-alpine` container on a random loopback port, applies the migrations twice, executes real SQL, and destroys the container. Docker is therefore required for the database integration gate. The suite verifies the complete table set, migration idempotency, seed idempotency, constraints, foreign keys, soft-delete replacement, timestamp behavior, and transaction rollback.

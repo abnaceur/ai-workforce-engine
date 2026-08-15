@@ -1,0 +1,49 @@
+import "reflect-metadata";
+
+import { DataSource, type EntityManager } from "typeorm";
+
+import type { DatabaseConfig } from "./config.js";
+import { InitialWorkforceSchema1722000000000 } from "./migrations/1722000000000-InitialWorkforceSchema.js";
+
+export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
+  return new DataSource({
+    type: "postgres",
+    url: config.url,
+    synchronize: false,
+    migrationsRun: false,
+    migrationsTableName: "schema_migrations",
+    migrationsTransactionMode: "all",
+    migrations: [InitialWorkforceSchema1722000000000],
+    logging: false,
+    extra: { max: config.poolSize },
+    invalidWhereValuesBehavior: {
+      null: "throw",
+      undefined: "throw",
+    },
+  });
+}
+
+export async function initializeDatabase(
+  config: DatabaseConfig,
+): Promise<DataSource> {
+  const dataSource = createDatabaseDataSource(config);
+  await dataSource.initialize();
+  return dataSource;
+}
+
+export async function migrateDatabase(dataSource: DataSource): Promise<void> {
+  if (!dataSource.isInitialized)
+    throw new Error("Database must be initialized before migrations can run");
+  await dataSource.runMigrations({ transaction: "all" });
+}
+
+export async function withTransaction<T>(
+  dataSource: DataSource,
+  operation: (manager: EntityManager) => Promise<T>,
+): Promise<T> {
+  if (!dataSource.isInitialized)
+    throw new Error(
+      "Database must be initialized before a transaction can run",
+    );
+  return dataSource.transaction("READ COMMITTED", operation);
+}

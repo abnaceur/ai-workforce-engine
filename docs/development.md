@@ -4,6 +4,7 @@
 
 - Node.js 20.19 or newer
 - npm 10 or newer
+- Docker with access to a local container engine (database integration tests)
 - Chromium installed through Playwright for local E2E execution
 
 Install the locked dependency graph from a fresh checkout:
@@ -55,3 +56,17 @@ Complete one feature at a time:
 7. commit only the completed feature.
 
 Do not continue to the next feature while any required gate is failing.
+
+## Database development
+
+The database integration suite manages an isolated PostgreSQL container automatically. No shared development database is read, changed, or reused by the tests.
+
+To migrate and seed an explicitly configured development database:
+
+```bash
+export DATABASE_URL=postgresql://user:password@localhost:5432/workforce
+npm run db:migrate --workspace @1122/database
+npm run db:seed --workspace @1122/database
+```
+
+Never commit the connection URL or place it in documentation with real credentials.

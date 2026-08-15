@@ -1,0 +1,26 @@
+{
+  "name": "@1122/database",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "db:migrate": "npm run build && node dist/cli/migrate.js",
+    "db:seed": "npm run build && node dist/cli/seed.js",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "pg": "^8.23.0",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.18.0"
+  }
+}
