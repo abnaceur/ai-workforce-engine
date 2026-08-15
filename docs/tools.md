@@ -15,7 +15,7 @@ interface WorkerTool<Input, Output> {
 }
 ```
 
-Execution context includes worker, task, and run correlation plus an `AbortSignal`. It deliberately contains no provider credentials. A concrete adapter obtains secrets internally through its own trusted configuration boundary.
+Execution context includes worker, task, and run correlation, an optional one-time approval ID, and an `AbortSignal`. It deliberately contains no provider credentials. A concrete adapter obtains secrets internally through its own trusted configuration boundary.
 
 ## Registry
 
@@ -38,6 +38,12 @@ duration
 error class (failure only)
 ```
 
-Inputs, outputs, returned metadata, exception messages, environment variables, and credentials are never included. Denied calls add a safe authorization code. If the authorization or audit store is unavailable, the executor fails closed rather than reporting an unaudited success.
+Inputs, outputs, returned metadata, exception messages, environment variables, and credentials are never included. Denied calls add a safe authorization or approval code. If the authorization, approval, or audit store is unavailable, the executor fails closed rather than reporting an unaudited success.
+
+## Human approval boundary
+
+Permission and approval are independent checks. After permission authorization, `ToolExecutor` asks a `ToolApprovalGate` whether the exact invocation may proceed. External publishing, email sending, destructive filesystem access, production modification, spending, and meeting invitations require approval by default. Without a composed persistent gate, those actions fail with `APPROVAL_REQUIRED`; safe read operations continue normally.
+
+`PostgresToolApprovalGate` binds an approved request to the exact worker, task, run, and tool action. It atomically records `consumed_at` before provider invocation. An expired, rejected, mismatched, or replayed approval fails closed and never calls the tool adapter.
 
 Provider adapters and their deterministic operations arrive in their relevant features (browser, filesystem, shell sandbox, meetings, social publishing, and media processing). Test-only tools are not production adapters.

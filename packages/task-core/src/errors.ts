@@ -121,3 +121,12 @@ export class TaskPlanOrderError extends Error {
     this.name = "TaskPlanOrderError";
   }
 }
+
+export class TaskApprovalPendingError extends Error {
+  readonly code = "TASK_APPROVAL_REQUIRED";
+
+  constructor() {
+    super("Task cannot resume while human approval is pending");
+    this.name = "TaskApprovalPendingError";
+  }
+}

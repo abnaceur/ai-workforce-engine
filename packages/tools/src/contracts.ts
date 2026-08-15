@@ -2,6 +2,7 @@ export interface ToolContext {
   readonly workerId: string;
   readonly taskId: string;
   readonly runId: string;
+  readonly approvalId?: string;
   readonly signal: AbortSignal;
 }
 
@@ -54,4 +55,19 @@ export interface ToolAuthorizer {
   authorize(
     request: ToolAuthorizationRequest,
   ): Promise<ToolAuthorizationDecision>;
+}
+
+export interface ToolApprovalRequest {
+  readonly toolName: string;
+  readonly requiredPermissions: readonly string[];
+  readonly context: ToolContext;
+}
+
+export interface ToolApprovalDecision {
+  readonly allowed: boolean;
+  readonly code: string;
+}
+
+export interface ToolApprovalGate {
+  authorize(request: ToolApprovalRequest): Promise<ToolApprovalDecision>;
 }

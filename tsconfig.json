@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    { "path": "packages/approvals" },
     { "path": "packages/agent-runtime" },
     { "path": "packages/codex-adapter" },
     { "path": "packages/auth" },

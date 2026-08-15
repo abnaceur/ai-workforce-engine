@@ -59,6 +59,7 @@ describe("PostgreSQL persistence foundation", () => {
     expect(rows.map(({ table_name }) => table_name)).toEqual(
       expect.arrayContaining([
         "audit_logs",
+        "approval_requests",
         "domain_versions",
         "domains",
         "meeting_sessions",
@@ -91,6 +92,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "WorkspaceFiles1722000004000" },
       { name: "TaskEngine1722000005000" },
       { name: "TaskPlanning1722000006000" },
+      { name: "ApprovalRequests1722000007000" },
     ]);
   });
 

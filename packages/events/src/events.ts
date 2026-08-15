@@ -46,6 +46,13 @@ export interface EventDataMap {
   };
   "task.cancelled": TaskIdentityData & { readonly runId?: string };
   "task.retried": TaskIdentityData & { readonly previousAttempt: number };
+  "approval.required": ApprovalIdentityData & {
+    readonly action: string;
+    readonly expiresAt: string;
+  };
+  "approval.approved": ApprovalIdentityData & { readonly operatorId: string };
+  "approval.rejected": ApprovalIdentityData & { readonly operatorId: string };
+  "approval.expired": ApprovalIdentityData;
   "workstation.ready": WorkstationIdentityData;
   "workstation.stopped": WorkstationIdentityData;
   "agent.thinking": AgentIdentityData;
@@ -80,6 +87,11 @@ interface WorkstationIdentityData {
   readonly workerId: string;
 }
 
+interface ApprovalIdentityData extends TaskIdentityData {
+  readonly approvalId: string;
+  readonly runId: string;
+}
+
 interface AgentIdentityData {
   readonly workerId: string;
   readonly taskId: string;
@@ -110,7 +122,7 @@ export interface DomainEvent<Type extends EventType> {
   readonly schemaVersion: 1;
   readonly occurredAt: Date;
   readonly subject: Readonly<{
-    kind: "worker" | "task" | "workstation" | "meeting" | "speech";
+    kind: "worker" | "task" | "approval" | "workstation" | "meeting" | "speech";
     id: string;
   }>;
   readonly correlation?: Readonly<{
@@ -118,6 +130,7 @@ export interface DomainEvent<Type extends EventType> {
     workerId?: string;
     taskId?: string;
     runId?: string;
+    approvalId?: string;
     meetingId?: string;
   }>;
   readonly data: Readonly<EventDataMap[Type]>;

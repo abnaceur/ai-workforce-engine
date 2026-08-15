@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { createDomainEvent, type EventBus } from "@1122/events";
 
+import { DEFAULT_TOOL_APPROVAL_GATE } from "./approval.js";
 import type {
+  ToolApprovalGate,
   ToolAuditRecord,
   ToolAuditStore,
   ToolAuthorizer,
@@ -28,6 +30,7 @@ export class ToolExecutor {
     private readonly authorizer: ToolAuthorizer,
     private readonly audit: ToolAuditStore,
     private readonly events: EventBus,
+    private readonly approvalGate: ToolApprovalGate = DEFAULT_TOOL_APPROVAL_GATE,
   ) {}
 
   async execute<Output = unknown>(
@@ -89,6 +92,36 @@ export class ToolExecutor {
         startedAt,
         error.name,
         decision.code,
+      );
+      throw error;
+    }
+    let approval;
+    try {
+      approval = await this.approvalGate.authorize({
+        toolName,
+        requiredPermissions: tool.permissions,
+        context,
+      });
+    } catch (error) {
+      await this.recordDenied(
+        toolCallId,
+        correlation,
+        toolName,
+        startedAt,
+        errorClass(error),
+        "APPROVAL_CHECK_ERROR",
+      );
+      throw error;
+    }
+    if (!approval.allowed) {
+      const error = new ToolPermissionError(approval.code);
+      await this.recordDenied(
+        toolCallId,
+        correlation,
+        toolName,
+        startedAt,
+        error.name,
+        approval.code,
       );
       throw error;
     }

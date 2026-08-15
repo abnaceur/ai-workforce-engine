@@ -207,4 +207,30 @@ describe("ToolRegistry and ToolExecutor", () => {
     });
     expect(events).toEqual([]);
   });
+
+  it("denies sensitive tools by default even when permission is allowed", async () => {
+    const execute = vi.fn(async () => ({ output: "published" }));
+    const registry = new ToolRegistry();
+    registry.register(testTool({
+      name: "social.publish",
+      permissions: ["social.publish"],
+      execute,
+    }));
+    const audit = new MemoryAuditStore();
+    await expect(
+      new ToolExecutor(
+        registry,
+        allowAll,
+        audit,
+        new InMemoryEventBus(),
+      ).execute("social.publish", {}, context()),
+    ).rejects.toMatchObject({ code: "APPROVAL_REQUIRED" });
+    expect(execute).not.toHaveBeenCalled();
+    expect(audit.records).toEqual([
+      expect.objectContaining({
+        result: "denied",
+        denialCode: "APPROVAL_REQUIRED",
+      }),
+    ]);
+  });
 });

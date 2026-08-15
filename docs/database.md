@@ -36,6 +36,7 @@ workstations
 workspace_files
 meeting_sessions
 audit_logs
+approval_requests
 ```
 
 The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; domain versions, versioned skill snapshots, task runs, events, permission policies, and audit history are retained instead of soft-deleted. Skill rows contain the normalized definition path, SHA-256 content hash, allowed tools, and complete parsed definition snapshot. Tool executions append redacted success, failure, or denied records to `audit_logs`; inputs, outputs, and exception messages are excluded.
@@ -45,6 +46,8 @@ The schema includes PostgreSQL enums, check constraints, foreign keys, partial u
 Task idempotency is scoped to the owning worker. `task_runs` includes an automatic update timestamp and a partial unique index that permits at most one active attempt per task while retaining every terminal attempt.
 
 Each row in `task_plans` belongs to an exact task/run pair, so retries retain their original plan and may create a new one. Ordered `task_plan_steps` have database-enforced unique positions and at most one in-progress step per plan. Plan and step status enums, progress bounds, foreign keys, timestamps, and indexes make progress queryable without reconstructing it from event text.
+
+`approval_requests` binds a proposed action to one worker, task, and run. It stores a bounded non-secret summary, expiry, operator decision, and one-time consumption timestamp. Composite foreign keys prevent cross-worker or cross-run attachment, while a partial unique index permits at most one unresolved gate per run.
 
 ## Migrations and seed
 

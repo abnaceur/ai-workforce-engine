@@ -63,3 +63,17 @@ active plan
 Only the first incomplete step may start, and a partial unique index prevents two in-progress steps. Row locks serialize concurrent progress writes. Completing a step recomputes persisted progress; completing the final step atomically sets the plan to 100% and records its finish time. A failed step cancels unstarted steps while preserving completed work and the structured failure.
 
 Tasks that do not create a plan are treated as trivial and retain the ordinary lifecycle. Once a run creates a plan, task completion is rejected until that plan completes. Task failure or cancellation terminates an active plan and its unfinished steps. Retrying creates a new run that may receive a new plan while every earlier plan remains reproducible. Plan creation and each progress mutation append typed events in the same transaction, then publish them for operator views.
+
+## Human approval gates
+
+`@1122/approvals` can pause a running task and run around a proposed sensitive action. The immutable request identifies the worker, task, run, action, resource, reason, bounded summary, and expiry. A request moves both lifecycles to `waiting` in the same transaction; ordinary `TaskService.resume()` is rejected while the gate remains unresolved.
+
+```text
+approval_required --operator--> approved
+                  --operator--> rejected
+                  --deadline--> expired
+```
+
+Approval, rejection, and expiry are final decisions serialized with a row lock. Each resumes the task so the agent can either execute the approved action or respond to denial. An approval received after its deadline becomes `expired`, never approved. Task failure or cancellation rejects an unresolved request so no orphan gate remains.
+
+Sensitive tools require both permission and a matching approved request. The approval is tied to the exact worker/task/run/action, must still be within its expiry window, and is consumed atomically once. It cannot be replayed, transferred to another tool, or used to bypass the task lifecycle.

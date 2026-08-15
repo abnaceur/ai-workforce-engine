@@ -21,6 +21,7 @@ import {
   DuplicateTaskIdempotencyError,
   InvalidTaskPlanStateError,
   InvalidTaskStateError,
+  TaskApprovalPendingError,
   TaskNotFoundError,
   TaskReferenceError,
   TaskRunNotFoundError,
@@ -280,6 +281,43 @@ async function terminateActivePlan(
   );
 }
 
+async function rejectPendingApproval(
+  manager: EntityManager,
+  runId: string,
+): Promise<void> {
+  const result = await manager.query(
+    `UPDATE approval_requests SET status = 'rejected', resolved_at = now(),
+       resolved_by = 'system:task-lifecycle',
+       resolution_note = 'Task terminated before approval resolution'
+     WHERE run_id = $1 AND status = 'approval_required'
+     RETURNING id, worker_id, task_id, run_id`,
+    [runId],
+  );
+  const approvals = extractRows<{
+    readonly id: string;
+    readonly worker_id: string;
+    readonly task_id: string;
+    readonly run_id: string;
+  }>(result);
+  for (const approval of approvals)
+    await manager.query(
+      `INSERT INTO worker_events (worker_id, task_id, type, payload)
+       VALUES ($1, $2, 'approval.rejected', $3::jsonb)`,
+      [
+        approval.worker_id,
+        approval.task_id,
+        JSON.stringify({
+          schemaVersion: 1,
+          approvalId: approval.id,
+          workerId: approval.worker_id,
+          taskId: approval.task_id,
+          runId: approval.run_id,
+          operatorId: "system:task-lifecycle",
+        }),
+      ],
+    );
+}
+
 async function changeTask(
   manager: EntityManager,
   row: TaskRow,
@@ -529,6 +567,7 @@ export class PostgresTaskRepository implements TaskRepository {
         error: input.error,
       });
       await terminateActivePlan(manager, run.id, "failed");
+      await rejectPendingApproval(manager, run.id);
       const event = await taskEvent(manager, task, "task.failed", {
         taskId: task.id,
         workerId: task.workerId,
@@ -548,7 +587,10 @@ export class PostgresTaskRepository implements TaskRepository {
         row.status === "queued"
           ? undefined
           : await changeRun(manager, await activeRun(manager, id), "cancel");
-      if (run) await terminateActivePlan(manager, run.id, "cancelled");
+      if (run) {
+        await terminateActivePlan(manager, run.id, "cancelled");
+        await rejectPendingApproval(manager, run.id);
+      }
       const task = await changeTask(manager, row, "cancel");
       const event = await taskEvent(manager, task, "task.cancelled", {
         taskId: task.id,
@@ -593,6 +635,14 @@ export class PostgresTaskRepository implements TaskRepository {
       transitionTaskState(row.status, action);
       const runRow = await lockedRun(manager, id, runId);
       transitionTaskRunState(runRow.status, action);
+      if (action === "resume") {
+        const approvals = (await manager.query(
+          `SELECT id FROM approval_requests
+           WHERE run_id = $1 AND status = 'approval_required' FOR UPDATE`,
+          [runId],
+        )) as Array<{ id: string }>;
+        if (approvals[0]) throw new TaskApprovalPendingError();
+      }
       if (action === "complete") {
         const plans = (await manager.query(
           `SELECT status FROM task_plans WHERE run_id = $1 FOR UPDATE`,

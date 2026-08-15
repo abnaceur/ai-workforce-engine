@@ -12,6 +12,7 @@ Every permission declared by a tool must satisfy all of these checks:
 4. Either the worker or its domain explicitly allows the permission.
 5. Any applicable task restriction allows it.
 6. No applicable platform, domain, worker, or task policy denies it.
+7. Any action classified as an external or destructive side effect has an approved, unexpired, matching one-time gate.
 
 Missing data denies access. An explicit deny at any scope overrides every allow. Tool assignment and task policy can narrow existing authority but cannot grant authority missing from the platform and principal layers.
 
@@ -40,3 +41,5 @@ Ambiguous assignments deny execution instead of merging permissions across tool 
 A denied request never emits `agent.tool.started` and never calls the adapter. It appends an immutable audit row with result `denied`, the safe denial code, and correlation identifiers. Inputs, outputs, credentials, and policy contents are excluded. If authorization or audit infrastructure fails, execution fails closed.
 
 Policy administration is kept behind the internal repository until authenticated admin APIs are introduced. Exposing unauthenticated permission mutation endpoints would undermine this boundary.
+
+An allow decision grants capability but does not constitute human approval. Approval resolution must be exposed only through an authenticated operator boundary, which supplies the trusted operator identity to `ApprovalService`.
