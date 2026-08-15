@@ -26,6 +26,7 @@ const DEFAULT_LIMITS: WorkstationResourceLimits = Object.freeze({
   cpus: 1,
   memoryBytes: 1_073_741_824,
   pids: 256,
+  workspaceBytes: 5_368_709_120,
 });
 
 export class WorkstationManagerError extends Error {
@@ -72,6 +73,7 @@ function limits(
     cpus: input?.cpus ?? DEFAULT_LIMITS.cpus,
     memoryBytes: input?.memoryBytes ?? DEFAULT_LIMITS.memoryBytes,
     pids: input?.pids ?? DEFAULT_LIMITS.pids,
+    workspaceBytes: input?.workspaceBytes ?? DEFAULT_LIMITS.workspaceBytes,
   };
   if (!Number.isFinite(value.cpus) || value.cpus < 0.1 || value.cpus > 64)
     throw new WorkstationManagerError(
@@ -91,6 +93,15 @@ function limits(
     throw new WorkstationManagerError(
       "WORKSTATION_VALIDATION",
       "PID limit must be between 16 and 4096",
+    );
+  if (
+    !Number.isSafeInteger(value.workspaceBytes) ||
+    value.workspaceBytes < 1_048_576 ||
+    value.workspaceBytes > 1_099_511_627_776
+  )
+    throw new WorkstationManagerError(
+      "WORKSTATION_VALIDATION",
+      "Workspace limit must be between 1 MiB and 1 TiB",
     );
   return Object.freeze(value);
 }
@@ -224,12 +235,37 @@ export class DockerWorkstationManager implements WorkstationManager {
       `ai.1122.profile.id=${profile.id}`,
       "--label",
       `ai.1122.workspace.volume=${volume}`,
+      "--label",
+      `ai.1122.workspace.quota=${resourceLimits.workspaceBytes}`,
       "--cpus",
       String(resourceLimits.cpus),
       "--memory",
       String(resourceLimits.memoryBytes),
       "--pids-limit",
       String(resourceLimits.pids),
+      "--ulimit",
+      `fsize=${resourceLimits.workspaceBytes}:${resourceLimits.workspaceBytes}`,
+      "--read-only",
+      "--cap-drop",
+      "ALL",
+      "--security-opt",
+      "no-new-privileges:true",
+      "--network",
+      "none",
+      "--ipc",
+      "private",
+      "--shm-size",
+      "67108864",
+      "--user",
+      "1122:1122",
+      "--workdir",
+      "/workspace",
+      "--tmpfs",
+      "/tmp:rw,noexec,nosuid,nodev,size=67108864,uid=1122,gid=1122,mode=0700",
+      "--tmpfs",
+      "/home/worker:rw,nosuid,nodev,size=67108864,uid=1122,gid=1122,mode=0700",
+      "--env",
+      `WORKSPACE_QUOTA_BYTES=${resourceLimits.workspaceBytes}`,
       "--mount",
       `type=volume,source=${volume},target=${profile.persistentVolumeTarget}`,
       profile.image,
@@ -300,7 +336,14 @@ export class DockerWorkstationManager implements WorkstationManager {
     const workerId = labels["ai.1122.worker.id"];
     const profileId = labels["ai.1122.profile.id"];
     const workspaceVolume = labels["ai.1122.workspace.volume"];
-    if (!workerId || !profileId || !workspaceVolume)
+    const workspaceQuota = Number(labels["ai.1122.workspace.quota"]);
+    if (
+      !workerId ||
+      !profileId ||
+      !workspaceVolume ||
+      !Number.isSafeInteger(workspaceQuota) ||
+      workspaceQuota < 1
+    )
       throw new WorkstationManagerError(
         "WORKSTATION_METADATA_INVALID",
         "Workstation metadata is incomplete",
@@ -317,6 +360,7 @@ export class DockerWorkstationManager implements WorkstationManager {
         cpus: inspect.HostConfig.NanoCpus / 1_000_000_000,
         memoryBytes: inspect.HostConfig.Memory,
         pids: inspect.HostConfig.PidsLimit ?? 0,
+        workspaceBytes: workspaceQuota,
       }),
     });
   }
@@ -332,6 +376,7 @@ export class DockerWorkstationManager implements WorkstationManager {
         "WORKSTATION_NOT_RUNNING",
         "Workstation must be running before execution",
       );
+    await this.assertWorkspaceWithinQuota(workstation);
     if (
       request.command.length === 0 ||
       request.command.length > 100 ||
@@ -423,6 +468,12 @@ export class DockerWorkstationManager implements WorkstationManager {
       throw new WorkstationManagerError(
         "WORKSTATION_FILE_TOO_LARGE",
         "Workstation file exceeds 10 MiB",
+      );
+    const usage = await this.workspaceUsage(workstation);
+    if (usage + content.length > workstation.resourceLimits.workspaceBytes)
+      throw new WorkstationManagerError(
+        "WORKSTATION_DISK_QUOTA",
+        "Workstation workspace quota would be exceeded",
       );
     const result = await this.runner.run(
       [
@@ -570,5 +621,44 @@ export class DockerWorkstationManager implements WorkstationManager {
       "Workstation did not become healthy in time",
       true,
     );
+  }
+
+  private async workspaceUsage(workstation: ManagedWorkstation): Promise<number> {
+    const result = await this.runner.run(
+      [
+        "exec",
+        "--user",
+        "worker:worker",
+        workstation.containerId,
+        "du",
+        "-sb",
+        "/workspace",
+      ],
+      { timeoutMs: 30_000, maxOutputBytes: 65_536 },
+    );
+    const output = expectSuccess(
+      result,
+      "WORKSTATION_QUOTA_CHECK_FAILED",
+    ).toString("utf8");
+    const size = Number(output.trim().split(/\s+/)[0]);
+    if (!Number.isSafeInteger(size) || size < 0)
+      throw new WorkstationManagerError(
+        "WORKSTATION_QUOTA_CHECK_FAILED",
+        "Workstation quota usage is invalid",
+      );
+    return size;
+  }
+
+  private async assertWorkspaceWithinQuota(
+    workstation: ManagedWorkstation,
+  ): Promise<void> {
+    if (
+      (await this.workspaceUsage(workstation)) >
+      workstation.resourceLimits.workspaceBytes
+    )
+      throw new WorkstationManagerError(
+        "WORKSTATION_DISK_QUOTA",
+        "Workstation workspace quota is exceeded",
+      );
   }
 }

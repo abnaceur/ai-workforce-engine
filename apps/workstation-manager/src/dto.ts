@@ -38,6 +38,12 @@ export class ResourceLimitsDto {
   @Min(16)
   @Max(4096)
   declare pids?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1_048_576)
+  @Max(1_099_511_627_776)
+  declare workspaceBytes?: number;
 }
 
 export class CreateWorkstationDto {

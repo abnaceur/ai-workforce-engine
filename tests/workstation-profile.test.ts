@@ -1,5 +1,6 @@
 import {
   DEFAULT_WORKER_WORKSTATION_PROFILE,
+  DEFAULT_WORKSTATION_SECURITY_POLICY,
   WORKSTATION_CAPABILITIES,
   WORKSTATION_CONTRACT_VERSION,
   WORKSTATION_IMAGE,
@@ -39,6 +40,17 @@ describe("dedicated workstation profile", () => {
       true,
     );
     expect(Object.isFrozen(WORKSTATION_USER)).toBe(true);
+    expect(DEFAULT_WORKSTATION_SECURITY_POLICY).toEqual({
+      version: 1,
+      readOnlyRootFilesystem: true,
+      networkMode: "none",
+      ipcMode: "private",
+      dropCapabilities: ["ALL"],
+      noNewPrivileges: true,
+      tmpfsBytes: 67_108_864,
+      sharedMemoryBytes: 67_108_864,
+    });
+    expect(Object.isFrozen(DEFAULT_WORKSTATION_SECURITY_POLICY)).toBe(true);
   });
 
   it("allows a least-capability profile with an explicit immutable image reference", () => {

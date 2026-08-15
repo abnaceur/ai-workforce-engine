@@ -16,6 +16,7 @@ export interface WorkstationResourceLimits {
   readonly cpus: number;
   readonly memoryBytes: number;
   readonly pids: number;
+  readonly workspaceBytes: number;
 }
 
 export interface ManagedWorkstation {

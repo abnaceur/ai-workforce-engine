@@ -70,13 +70,15 @@ Every request requires `x-workstation-manager-token`. The HTTP client accepts HT
 
 Containers and volumes carry `ai.1122.*` management labels. The service resolves every operation from those labels rather than an in-memory map, so a manager restart can recover and control existing workstations. Duplicate identity labels fail closed.
 
-Create applies validated CPU, RAM, and PID limits and only resolves images from the manager's configured profile registry. Exec uses argument arrays, the non-root worker identity, a `/workspace` cwd boundary, bounded time/output, and a fixed timeout wrapper. Secret-bearing environment variable names are rejected. File reads and writes are size-limited, constrained to `/workspace`, and reject symlink escapes. Log reads are tail- and byte-bounded.
+Create applies validated CPU, RAM, PID, and workspace limits and only resolves images from the manager's configured profile registry. Every container uses a read-only root filesystem, drops all Linux capabilities, enables `no-new-privileges`, uses the default seccomp and AppArmor profiles, receives a private IPC namespace, and has no external Docker network. Writable tmpfs mounts for `/tmp` and `/home/worker` are size-bounded and use `nosuid` and `nodev`; `/tmp` is also `noexec`.
+
+Exec uses argument arrays, the non-root worker identity, a `/workspace` cwd boundary, bounded time/output, and a fixed timeout wrapper. Secret-bearing environment variable names are rejected. File reads and writes are size-limited, constrained to `/workspace`, reject symlink escapes, and perform an aggregate quota preflight. The image also receives an `fsize` ulimit and an independent aggregate workspace monitor that stops the workstation when its quota is exceeded. This layered strategy is used because Docker named volumes do not expose a portable per-volume hard quota on every storage driver. Log reads are tail- and byte-bounded.
 
 Destroy removes the container and its managed volume by default. `retainWorkspace=true` explicitly preserves the volume.
 
 ## Current boundary
 
-Features 14–15 supply the production image and dedicated lifecycle manager. Feature 16 further strengthens CPU, memory, disk, process, network, filesystem, Linux-capability, and cross-worker isolation policies. The main API must never mount the Docker socket directly.
+Features 14–16 supply the production image, dedicated lifecycle manager, and enforced isolation policy. The main API must never mount the Docker socket directly. Workstations receive no platform environment or host mounts, cannot address one another because networking is disabled, and use a unique named workspace volume resolved from manager-owned labels.
 
 ## Verification
 
@@ -89,3 +91,8 @@ The integration suite builds the real Dockerfile and verifies:
 - inability of the worker user to write to the image root;
 - absence of the Docker socket;
 - workspace ownership and persistence across container replacement.
+- read-only root, zero effective capabilities, no-new-privileges, seccomp, and AppArmor;
+- private IPC, network isolation, and absence of host secrets and paths;
+- distinct container identities and workspace volumes for separate workers;
+- kernel PID cgroup limits and configured CPU, RAM, tmpfs, and shared-memory limits;
+- manager preflight and container-side workspace quota enforcement.
