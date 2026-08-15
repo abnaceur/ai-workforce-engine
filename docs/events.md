@@ -31,6 +31,8 @@ speech.started / completed
 meeting.joined / left
 ```
 
+Tool execution uses `agent.tool.started` and `agent.tool.completed`. Both carry worker/task/run correlation and a unique tool-call ID; completion adds only a success flag. Inputs, outputs, credentials, and error messages do not enter the event envelope.
+
 New event versions must remain backward-compatible or receive a new event type/schema version. Consumers must not infer event data from log strings.
 
 ## Internal bus

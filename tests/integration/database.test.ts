@@ -7,6 +7,12 @@ import {
   withTransaction,
   type DatabaseConfig,
 } from "@1122/database";
+import { InMemoryEventBus } from "@1122/events";
+import {
+  PostgresToolAuditStore,
+  ToolExecutor,
+  ToolRegistry,
+} from "@1122/tools";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -209,5 +215,102 @@ describe("PostgreSQL persistence foundation", () => {
     expect(after[0]?.updated_at.getTime()).toBeGreaterThanOrEqual(
       before[0]?.updated_at.getTime() ?? 0,
     );
+  });
+
+  it("records redacted success and failure audits for real tool executions", async () => {
+    const source = dataSource;
+    if (!source) throw new Error("test database is not initialized");
+    const { digitalMarketingDomainId } = await seedSystemData(source);
+    const workers = (await source.query(
+      `
+        INSERT INTO workers (slug, name, role, domain_id, runtime_profile_id)
+        VALUES ('tool-audit-worker', 'Tool Audit', 'Test Agent', $1, 'test')
+        RETURNING id
+      `,
+      [digitalMarketingDomainId],
+    )) as Array<{ id: string }>;
+    const workerId = workers[0]?.id;
+    if (!workerId) throw new Error("worker insert did not return an id");
+    const tasks = (await source.query(
+      `
+        INSERT INTO tasks (worker_id, title, objective)
+        VALUES ($1, 'Audit tools', 'Verify tool audit persistence')
+        RETURNING id
+      `,
+      [workerId],
+    )) as Array<{ id: string }>;
+    const taskId = tasks[0]?.id;
+    if (!taskId) throw new Error("task insert did not return an id");
+
+    const registry = new ToolRegistry();
+    registry.register({
+      name: "research.read",
+      description: "Read verified research",
+      permissions: ["browser.navigate"],
+      async execute() {
+        return { output: "verified" };
+      },
+    });
+    registry.register({
+      name: "research.fail",
+      description: "Exercise failure auditing",
+      permissions: ["browser.navigate"],
+      async execute() {
+        throw new TypeError("sensitive-provider-message");
+      },
+    });
+    const executor = new ToolExecutor(
+      registry,
+      new PostgresToolAuditStore(source),
+      new InMemoryEventBus(),
+    );
+    const context = {
+      workerId,
+      taskId,
+      runId: randomUUID(),
+      signal: new AbortController().signal,
+    };
+    await expect(
+      executor.execute("research.read", { token: "sensitive-input" }, context),
+    ).resolves.toMatchObject({ output: "verified" });
+    await expect(
+      executor.execute("research.fail", { token: "sensitive-input" }, context),
+    ).rejects.toBeInstanceOf(TypeError);
+
+    const audits = (await source.query(
+      `
+        SELECT action, resource_id, result, metadata
+        FROM audit_logs
+        WHERE worker_id = $1 AND task_id = $2
+        ORDER BY created_at, id
+      `,
+      [workerId, taskId],
+    )) as Array<{
+      action: string;
+      resource_id: string;
+      result: string;
+      metadata: Record<string, unknown>;
+    }>;
+    expect(audits).toHaveLength(2);
+    expect(
+      audits.map(({ action, resource_id, result }) => ({
+        action,
+        resource_id,
+        result,
+      })),
+    ).toEqual([
+      {
+        action: "tool.execute",
+        resource_id: "research.read",
+        result: "success",
+      },
+      {
+        action: "tool.execute",
+        resource_id: "research.fail",
+        result: "failure",
+      },
+    ]);
+    expect(audits[1]?.metadata.errorClass).toBe("TypeError");
+    expect(JSON.stringify(audits)).not.toContain("sensitive");
   });
 });

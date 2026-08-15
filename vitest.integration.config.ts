@@ -13,6 +13,9 @@ export default defineConfig({
       "@1122/skills": fileURLToPath(
         new URL("./packages/skills/src/index.ts", import.meta.url),
       ),
+      "@1122/tools": fileURLToPath(
+        new URL("./packages/tools/src/index.ts", import.meta.url),
+      ),
       "@1122/worker-protocol": fileURLToPath(
         new URL("./packages/worker-protocol/src/index.ts", import.meta.url),
       ),
