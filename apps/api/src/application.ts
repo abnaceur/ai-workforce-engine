@@ -13,6 +13,7 @@ import { ApiModule } from "./api.module.js";
 import { DomainErrorFilter } from "./domains/domain-error.filter.js";
 import { SkillErrorFilter } from "./skills/skill-error.filter.js";
 import { WorkerErrorFilter } from "./workers/worker-error.filter.js";
+import { ChatErrorFilter } from "./chat/chat-error.filter.js";
 
 export interface ApiApplicationOptions {
   readonly logger?: false;
@@ -91,6 +92,7 @@ export async function createApiApplication(
     }),
   );
   app.useGlobalFilters(
+    new ChatErrorFilter(),
     new WorkerErrorFilter(),
     new DomainErrorFilter(),
     new SkillErrorFilter(),

@@ -9,11 +9,15 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@1122/chat": "0.1.0",
     "@1122/config": "0.1.0",
+    "@1122/conversations": "0.1.0",
     "@1122/database": "0.1.0",
     "@1122/events": "0.1.0",
     "@1122/realtime": "0.1.0",
     "@1122/skills": "0.1.0",
+    "@1122/task-core": "0.1.0",
+    "@1122/task-protocol": "0.1.0",
     "@1122/worker-core": "0.1.0",
     "@1122/worker-protocol": "0.1.0",
     "@nestjs/common": "^11.2.1",

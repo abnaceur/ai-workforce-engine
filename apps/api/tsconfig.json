@@ -10,10 +10,14 @@
   "include": ["src"],
   "references": [
     { "path": "../../packages/config" },
+    { "path": "../../packages/chat" },
+    { "path": "../../packages/conversations" },
     { "path": "../../packages/database" },
     { "path": "../../packages/events" },
     { "path": "../realtime" },
     { "path": "../../packages/skills" },
+    { "path": "../../packages/task-core" },
+    { "path": "../../packages/task-protocol" },
     { "path": "../../packages/worker-core" },
     { "path": "../../packages/worker-protocol" }
   ]

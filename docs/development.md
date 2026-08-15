@@ -39,7 +39,7 @@ The suites have intentionally separate boundaries:
 
 - `npm run test` runs fast unit tests from `tests/*.test.ts`;
 - `npm run test:integration` runs tests under `tests/integration/` against real repository assets or dependencies;
-- `npm run test:e2e` starts Avatar Lab and runs the browser scenarios under `tests/e2e/`.
+- `npm run test:e2e` starts Avatar Lab and the workforce web application, then runs their browser scenarios under `tests/e2e/`.
 
 Formatting is available through `npm run format`. Review formatting changes before committing, especially in a worktree that already has local edits.
 

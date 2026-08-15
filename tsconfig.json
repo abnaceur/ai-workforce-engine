@@ -6,6 +6,7 @@
     { "path": "packages/codex-adapter" },
     { "path": "packages/auth" },
     { "path": "packages/config" },
+    { "path": "packages/chat" },
     { "path": "packages/conversations" },
     { "path": "packages/database" },
     { "path": "packages/events" },
@@ -26,6 +27,7 @@
     { "path": "packages/avatar-three" },
     { "path": "packages/avatar-react" },
     { "path": "apps/avatar-lab" },
+    { "path": "apps/web" },
     { "path": "apps/api" },
     { "path": "apps/realtime" },
     { "path": "apps/workstation-manager" }

@@ -14,15 +14,30 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "chromium",
+      name: "avatar-chromium",
+      testMatch: /avatar-lab\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "workforce-chromium",
+      testMatch: /worker-chat\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:4174" },
+    },
   ],
-  webServer: {
-    command:
-      "npm run dev --workspace @1122/avatar-lab -- --host 127.0.0.1 --port 4173",
-    url: "http://127.0.0.1:4173/avatar-lab/mounir",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command:
+        "npm run dev --workspace @1122/avatar-lab -- --host 127.0.0.1 --port 4173",
+      url: "http://127.0.0.1:4173/avatar-lab/mounir",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
+      command:
+        "npm run dev --workspace @1122/web -- --host 127.0.0.1 --port 4174",
+      url: "http://127.0.0.1:4174",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

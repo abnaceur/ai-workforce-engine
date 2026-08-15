@@ -22,6 +22,9 @@ export default defineConfig({
       "@1122/conversations": fileURLToPath(
         new URL("./packages/conversations/src/index.ts", import.meta.url),
       ),
+      "@1122/chat": fileURLToPath(
+        new URL("./packages/chat/src/index.ts", import.meta.url),
+      ),
       "@1122/events": fileURLToPath(
         new URL("./packages/events/src/index.ts", import.meta.url),
       ),

@@ -61,6 +61,9 @@ export interface EventDataMap {
     readonly messageId: string;
     readonly role: string;
   };
+  "conversation.response.requested": ConversationIdentityData & {
+    readonly messageId: string;
+  };
   "knowledge.ingested": KnowledgeIdentityData;
   "knowledge.deleted": KnowledgeIdentityData;
   "workstation.ready": WorkstationIdentityData;

@@ -16,14 +16,29 @@ import {
   type WorkerRepository,
 } from "@1122/worker-core";
 import type { DataSource } from "typeorm";
+import { RuleBasedChatIntentRouter, WorkerChatService } from "@1122/chat";
+import {
+  ConversationService,
+  PostgresConversationRepository,
+} from "@1122/conversations";
+import {
+  PostgresTaskRepository,
+  TaskService,
+  type TaskRepository,
+} from "@1122/task-core";
 
 import {
   DATABASE_SOURCE,
+  CHAT_SERVICE,
+  CONVERSATION_REPOSITORY,
+  CONVERSATION_SERVICE,
   DOMAIN_REPOSITORY,
   DOMAIN_SERVICE,
   EVENT_BUS,
   SKILL_REPOSITORY,
   SKILL_SERVICE,
+  TASK_REPOSITORY,
+  TASK_SERVICE,
   WORKER_REPOSITORY,
   WORKER_SERVICE,
 } from "./tokens.js";
@@ -33,6 +48,7 @@ import {
   WorkerSkillsController,
 } from "./skills/skills.controller.js";
 import { WorkersController } from "./workers/workers.controller.js";
+import { WorkerChatController } from "./chat/chat.controller.js";
 
 @Injectable()
 class DatabaseLifecycle implements OnApplicationShutdown {
@@ -59,6 +75,7 @@ export class ApiModule {
         SkillsController,
         WorkerSkillsController,
         WorkersController,
+        WorkerChatController,
       ],
       providers: [
         { provide: DATABASE_SOURCE, useValue: dataSource },
@@ -100,6 +117,50 @@ export class ApiModule {
             eventBus: EventBus,
           ): WorkerService => new WorkerService(repository, eventBus),
           inject: [WORKER_REPOSITORY, EVENT_BUS],
+        },
+        {
+          provide: CONVERSATION_REPOSITORY,
+          useFactory: (source: DataSource): PostgresConversationRepository =>
+            new PostgresConversationRepository(source),
+          inject: [DATABASE_SOURCE],
+        },
+        {
+          provide: CONVERSATION_SERVICE,
+          useFactory: (
+            repository: PostgresConversationRepository,
+            eventBus: EventBus,
+          ): ConversationService =>
+            new ConversationService(repository, eventBus),
+          inject: [CONVERSATION_REPOSITORY, EVENT_BUS],
+        },
+        {
+          provide: TASK_REPOSITORY,
+          useFactory: (source: DataSource): TaskRepository =>
+            new PostgresTaskRepository(source),
+          inject: [DATABASE_SOURCE],
+        },
+        {
+          provide: TASK_SERVICE,
+          useFactory: (
+            repository: TaskRepository,
+            eventBus: EventBus,
+          ): TaskService => new TaskService(repository, eventBus),
+          inject: [TASK_REPOSITORY, EVENT_BUS],
+        },
+        {
+          provide: CHAT_SERVICE,
+          useFactory: (
+            workers: WorkerService,
+            conversations: ConversationService,
+            tasks: TaskService,
+          ): WorkerChatService =>
+            new WorkerChatService(
+              workers,
+              conversations,
+              tasks,
+              new RuleBasedChatIntentRouter(),
+            ),
+          inject: [WORKER_SERVICE, CONVERSATION_SERVICE, TASK_SERVICE],
         },
         DatabaseLifecycle,
       ],

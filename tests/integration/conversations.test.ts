@@ -89,6 +89,7 @@ describe("conversation memory with PostgreSQL", () => {
     await expect(repository.context(otherId, conversation.id)).rejects.toMatchObject({ code: "CONVERSATION_NOT_FOUND" });
     const message = await service.addMessage(workerId, conversation.id, { authorType: "operator", authorId: "operator-1", role: "user", content: "Valid" });
     await expect(repository.attach(otherId, conversation.id, message.id, fileId)).rejects.toBeInstanceOf(ConversationReferenceError);
+    await expect(service.relateTask(workerId, conversation.id, message.id, otherTaskId)).rejects.toBeInstanceOf(ConversationReferenceError);
   });
 
   it("rejects unbounded context reads", async () => {
