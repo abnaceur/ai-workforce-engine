@@ -6,6 +6,7 @@ import {
   migrateDatabase,
   seedSystemData,
 } from "@1122/database";
+import { PostgresWorkerRepository } from "@1122/worker-core";
 import type { Worker } from "@1122/worker-protocol";
 import type { INestApplication } from "@nestjs/common";
 import type { DataSource } from "typeorm";
@@ -130,6 +131,16 @@ describe("Worker API with PostgreSQL", () => {
     expect(removed.status).toBe(204);
     expect((await request(`/workers/${created.body.id}`)).status).toBe(404);
     expect((await request<Worker[]>("/workers")).body).toEqual([]);
+    const deleteEvents = (await dataSource?.query(
+      "SELECT type, payload FROM worker_events WHERE worker_id = $1 ORDER BY sequence",
+      [created.body.id],
+    )) as Array<{ type: string; payload: { from: string; to: string } }>;
+    expect(deleteEvents).toEqual([
+      {
+        type: "worker.offline",
+        payload: { schemaVersion: 1, from: "draft", to: "offline" },
+      },
+    ]);
   });
 
   it("activates, pauses, and resumes a worker", async () => {
@@ -156,6 +167,74 @@ describe("Worker API with PostgreSQL", () => {
       },
     );
     expect(resumed).toMatchObject({ status: 200, body: { status: "ready" } });
+
+    const events = (await dataSource?.query(
+      `SELECT type, payload FROM worker_events
+       WHERE worker_id = $1 ORDER BY sequence`,
+      [created.body.id],
+    )) as Array<{
+      type: string;
+      payload: { schemaVersion: number; from: string; to: string };
+    }>;
+    expect(events).toEqual([
+      {
+        type: "worker.provisioning",
+        payload: { schemaVersion: 1, from: "draft", to: "provisioning" },
+      },
+      {
+        type: "worker.ready",
+        payload: { schemaVersion: 1, from: "provisioning", to: "ready" },
+      },
+      {
+        type: "worker.paused",
+        payload: { schemaVersion: 1, from: "ready", to: "paused" },
+      },
+      {
+        type: "worker.ready",
+        payload: { schemaVersion: 1, from: "paused", to: "ready" },
+      },
+    ]);
+  });
+
+  it("serializes concurrent transitions and emits one winning event", async () => {
+    const created = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker(),
+    });
+    await request(`/workers/${created.body.id}/activate`, { method: "POST" });
+
+    const results = await Promise.all([
+      request(`/workers/${created.body.id}/pause`, { method: "POST" }),
+      request(`/workers/${created.body.id}/pause`, { method: "POST" }),
+    ]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+
+    const rows = (await dataSource?.query(
+      "SELECT id FROM worker_events WHERE worker_id = $1 AND type = 'worker.paused'",
+      [created.body.id],
+    )) as unknown[];
+    expect(rows).toHaveLength(1);
+  });
+
+  it("rolls back the status update when event persistence fails", async () => {
+    const created = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker(),
+    });
+    if (!dataSource) throw new Error("test database is not initialized");
+    const repository = new PostgresWorkerRepository(dataSource);
+
+    await expect(
+      repository.transitionStatus(created.body.id, "draft", "provisioning", ""),
+    ).rejects.toMatchObject({ code: "23514" });
+
+    const worker = await request<Worker>(`/workers/${created.body.id}`);
+    expect(worker.body.status).toBe("draft");
+    const rows = (await dataSource.query(
+      "SELECT id FROM worker_events WHERE worker_id = $1",
+      [created.body.id],
+    )) as unknown[];
+    expect(rows).toHaveLength(0);
   });
 
   it("rejects invalid, duplicate, conflicting, and missing workers", async () => {

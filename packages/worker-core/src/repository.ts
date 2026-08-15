@@ -32,11 +32,16 @@ export interface WorkerRepository {
   list(): Promise<readonly Worker[]>;
   findById(id: string): Promise<Worker | undefined>;
   update(id: string, input: UpdateWorkerInput): Promise<Worker | undefined>;
-  softDelete(id: string): Promise<boolean>;
+  softDelete(
+    id: string,
+    expected: WorkerStatus,
+    eventType?: string,
+  ): Promise<boolean>;
   transitionStatus(
     id: string,
-    expected: readonly WorkerStatus[],
+    expected: WorkerStatus,
     target: WorkerStatus,
+    eventType: string,
   ): Promise<Worker | undefined>;
 }
 
@@ -205,36 +210,75 @@ export class PostgresWorkerRepository implements WorkerRepository {
     }
   }
 
-  async softDelete(id: string): Promise<boolean> {
-    const result = await this.dataSource.query(
-      `
-        UPDATE workers
-        SET deleted_at = now(), status = 'offline'
-        WHERE id = $1 AND deleted_at IS NULL
-        RETURNING id
-      `,
-      [id],
-    );
-    const rows = extractRows<{ id: string }>(result);
-    return rows.length === 1;
+  async softDelete(
+    id: string,
+    expected: WorkerStatus,
+    eventType?: string,
+  ): Promise<boolean> {
+    return this.dataSource.transaction("READ COMMITTED", async (manager) => {
+      const result = await manager.query(
+        `
+          UPDATE workers
+          SET deleted_at = now(), status = 'offline'
+          WHERE id = $1 AND status = $2 AND deleted_at IS NULL
+          RETURNING id
+        `,
+        [id, expected],
+      );
+      const rows = extractRows<{ id: string }>(result);
+      if (rows.length !== 1) return false;
+      if (eventType)
+        await manager.query(
+          `
+            INSERT INTO worker_events (worker_id, type, payload)
+            VALUES ($1, $2, $3::jsonb)
+          `,
+          [
+            id,
+            eventType,
+            JSON.stringify({
+              schemaVersion: 1,
+              from: expected,
+              to: "offline",
+            }),
+          ],
+        );
+      return true;
+    });
   }
 
   async transitionStatus(
     id: string,
-    expected: readonly WorkerStatus[],
+    expected: WorkerStatus,
     target: WorkerStatus,
+    eventType: string,
   ): Promise<Worker | undefined> {
-    const result = await this.dataSource.query(
-      `
-        UPDATE workers
-        SET status = $2
-        WHERE id = $1 AND status = ANY($3::worker_status[]) AND deleted_at IS NULL
-        RETURNING ${RETURNING_WORKER}
-      `,
-      [id, target, expected],
-    );
-    const rows = extractRows<WorkerRow>(result);
-    const worker = rows[0];
-    return worker ? toWorker(worker) : undefined;
+    return this.dataSource.transaction("READ COMMITTED", async (manager) => {
+      const result = await manager.query(
+        `
+          UPDATE workers
+          SET status = $2
+          WHERE id = $1 AND status = $3 AND deleted_at IS NULL
+          RETURNING ${RETURNING_WORKER}
+        `,
+        [id, target, expected],
+      );
+      const rows = extractRows<WorkerRow>(result);
+      const worker = rows[0];
+      if (!worker) return undefined;
+
+      await manager.query(
+        `
+          INSERT INTO worker_events (worker_id, type, payload)
+          VALUES ($1, $2, $3::jsonb)
+        `,
+        [
+          id,
+          eventType,
+          JSON.stringify({ schemaVersion: 1, from: expected, to: target }),
+        ],
+      );
+      return toWorker(worker);
+    });
   }
 }

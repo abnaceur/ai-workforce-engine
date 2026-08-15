@@ -32,19 +32,21 @@ Example create body:
 }
 ```
 
-## Current lifecycle operations
+## Canonical lifecycle
 
-Feature 04 provides the lifecycle operations required by worker management:
+`@1122/worker-core` owns the renderer- and transport-independent state machine. The ordinary operating path is:
 
 ```text
-draft  --activate--> ready
-ready/idle/working/waiting/meeting/error --pause--> paused
-paused --resume--> ready
+draft → provisioning → ready → idle → working → idle
 ```
 
-Transitions are conditional database writes, so simultaneous requests cannot both apply a stale state change. A missing worker returns `404`; a state conflict or duplicate slug returns `409`; invalid input or an unavailable domain returns `400`.
+Additional normal transitions are `working → waiting`, `waiting → working`, `idle → meeting`, and `meeting → idle`. Every state may move to `paused`, `error`, or `offline`; resume moves `paused → ready`. A state cannot transition to itself. The exported pure state machine is the source of truth for valid and invalid transitions.
 
-Feature 05 owns the exhaustive canonical state graph, including provisioning, work, meeting, error, and offline transitions plus domain-event emission. API controllers remain transport adapters and do not implement that graph themselves.
+The activation endpoint traverses `draft → provisioning → ready`. Controllers remain transport adapters and never encode transition rules.
+
+Each successful transition writes both the worker status and a versioned `worker_events` record in one database transaction. The event payload records `schemaVersion`, `from`, and `to`; event ordering uses the database sequence. Conditional updates prevent two simultaneous requests from applying the same stale transition. If event persistence fails, the status update rolls back. Soft deletion atomically moves the worker to `offline` and emits `worker.offline`.
+
+A missing worker returns `404`; a state conflict or duplicate slug returns `409`; invalid input or an unavailable domain returns `400`.
 
 ## Runtime operation
 

@@ -7,6 +7,7 @@ import type {
 
 import { InvalidWorkerStateError, WorkerNotFoundError } from "./errors.js";
 import type { WorkerRepository } from "./repository.js";
+import { transitionWorkerState } from "./state-machine.js";
 
 export class WorkerService {
   constructor(private readonly repository: WorkerRepository) {}
@@ -32,38 +33,49 @@ export class WorkerService {
   }
 
   async delete(id: string): Promise<void> {
-    if (!(await this.repository.softDelete(id)))
+    const current = await this.repository.findById(id);
+    if (!current) throw new WorkerNotFoundError(id);
+    const transition =
+      current.status === "offline"
+        ? undefined
+        : transitionWorkerState(current.status, "offline");
+    if (
+      !(await this.repository.softDelete(
+        id,
+        current.status,
+        transition?.eventType,
+      ))
+    )
       throw new WorkerNotFoundError(id);
   }
 
-  activate(id: string): Promise<Worker> {
-    return this.transition(id, "activate", ["draft"], "ready");
+  async activate(id: string): Promise<Worker> {
+    const provisioning = await this.transition(id, "provisioning");
+    return this.transition(provisioning.id, "ready");
   }
 
   pause(id: string): Promise<Worker> {
-    return this.transition(
-      id,
-      "pause",
-      ["ready", "idle", "working", "waiting", "meeting", "error"],
-      "paused",
-    );
+    return this.transition(id, "paused");
   }
 
   resume(id: string): Promise<Worker> {
-    return this.transition(id, "resume", ["paused"], "ready");
+    return this.transition(id, "ready");
   }
 
-  private async transition(
-    id: string,
-    action: string,
-    expected: readonly WorkerStatus[],
-    target: WorkerStatus,
-  ): Promise<Worker> {
-    const worker = await this.repository.transitionStatus(id, expected, target);
-    if (worker) return worker;
-
+  async transition(id: string, target: WorkerStatus): Promise<Worker> {
     const current = await this.repository.findById(id);
     if (!current) throw new WorkerNotFoundError(id);
-    throw new InvalidWorkerStateError(action, current.status);
+    const transition = transitionWorkerState(current.status, target);
+    const worker = await this.repository.transitionStatus(
+      id,
+      transition.from,
+      transition.to,
+      transition.eventType,
+    );
+    if (worker) return worker;
+
+    const latest = await this.repository.findById(id);
+    if (!latest) throw new WorkerNotFoundError(id);
+    throw new InvalidWorkerStateError(`transition to ${target}`, latest.status);
   }
 }

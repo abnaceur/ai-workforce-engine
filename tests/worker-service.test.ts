@@ -32,6 +32,11 @@ function makeWorker(overrides: Partial<Worker> = {}): Worker {
 
 class MemoryWorkerRepository implements WorkerRepository {
   worker: Worker | undefined;
+  readonly events: Array<{
+    readonly type: string;
+    readonly from: WorkerStatus;
+    readonly to: WorkerStatus;
+  }> = [];
 
   async create(input: CreateWorkerInput): Promise<Worker> {
     this.worker = makeWorker(input);
@@ -55,20 +60,28 @@ class MemoryWorkerRepository implements WorkerRepository {
     return this.worker;
   }
 
-  async softDelete(id: string): Promise<boolean> {
-    if (this.worker?.id !== id) return false;
+  async softDelete(
+    id: string,
+    expected: WorkerStatus,
+    eventType?: string,
+  ): Promise<boolean> {
+    if (this.worker?.id !== id || this.worker.status !== expected) return false;
+    if (eventType)
+      this.events.push({ type: eventType, from: expected, to: "offline" });
     this.worker = undefined;
     return true;
   }
 
   async transitionStatus(
     id: string,
-    expected: readonly WorkerStatus[],
+    expected: WorkerStatus,
     target: WorkerStatus,
+    eventType: string,
   ): Promise<Worker | undefined> {
-    if (this.worker?.id !== id || !expected.includes(this.worker.status))
+    if (this.worker?.id !== id || this.worker.status !== expected)
       return undefined;
     this.worker = { ...this.worker, status: target };
+    this.events.push({ type: eventType, from: expected, to: target });
     return this.worker;
   }
 }
@@ -112,6 +125,12 @@ describe("WorkerService", () => {
     expect((await service.activate(workerId)).status).toBe("ready");
     expect((await service.pause(workerId)).status).toBe("paused");
     expect((await service.resume(workerId)).status).toBe("ready");
+    expect(repository.events).toEqual([
+      { type: "worker.provisioning", from: "draft", to: "provisioning" },
+      { type: "worker.ready", from: "provisioning", to: "ready" },
+      { type: "worker.paused", from: "ready", to: "paused" },
+      { type: "worker.ready", from: "paused", to: "ready" },
+    ]);
   });
 
   it("rejects an invalid lifecycle action without changing state", async () => {
