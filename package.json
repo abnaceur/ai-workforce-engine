@@ -11,18 +11,28 @@
     "dev": "npm run dev --workspace @1122/avatar-lab",
     "assets:mounir": "node tools/build-mounir.mjs",
     "build": "npm run build --workspaces --if-present",
-    "test": "vitest run",
-    "typecheck": "tsc -b",
-    "clean": "tsc -b --clean"
+    "clean": "tsc -b --clean",
+    "format": "prettier --write .",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run --config vitest.unit.config.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -b --pretty false && tsc -p tsconfig.quality.json --noEmit --pretty false",
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run test:integration && npm run build && npm run test:e2e"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.2",
     "@gltf-transform/core": "^4.2.1",
     "@gltf-transform/extensions": "^4.2.1",
     "@gltf-transform/functions": "^4.2.1",
     "@types/node": "^24.2.1",
     "@types/three": "^0.185.0",
-    "playwright-core": "^1.62.1",
+    "eslint": "^9.39.2",
+    "globals": "^16.5.0",
+    "playwright": "^1.62.1",
+    "prettier": "^3.8.2",
     "typescript": "^5.9.2",
+    "typescript-eslint": "^8.52.0",
     "vitest": "^4.1.10"
   },
   "engines": {

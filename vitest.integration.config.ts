@@ -1,0 +1,15 @@
+import { fileURLToPath, URL } from "node:url";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@1122/avatar-protocol": fileURLToPath(
+        new URL("./packages/avatar-protocol/src/index.ts", import.meta.url),
+      ),
+    },
+  },
+  test: {
+    include: ["tests/integration/**/*.test.ts"],
+  },
+});
