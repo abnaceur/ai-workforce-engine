@@ -13,6 +13,7 @@
     { "path": "packages/knowledge" },
     { "path": "packages/memory" },
     { "path": "packages/skills" },
+    { "path": "packages/speech" },
     { "path": "packages/task-protocol" },
     { "path": "packages/task-core" },
     { "path": "packages/task-queue" },

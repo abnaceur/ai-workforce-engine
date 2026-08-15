@@ -25,6 +25,10 @@ describe("loadConfig", () => {
       expect(config.server).toEqual({ host: "127.0.0.1", port: 1122 });
       expect(config.logging.level).toBe(defaultLogLevel);
       expect(config.skills).toEqual({ root: "skills" });
+      expect(config.speech.tts).toEqual({
+        maxConcurrency: 1,
+        timeoutMs: 120_000,
+      });
       expect(Object.isFrozen(config)).toBe(true);
       expect(Object.isFrozen(config.server)).toBe(true);
     },
@@ -96,6 +100,41 @@ describe("loadConfig", () => {
     } catch (error) {
       expect(String(error)).not.toContain(invalidSecret);
     }
+  });
+
+  it("validates configurable TTS providers and redacts their credentials", () => {
+    const ttsSecret = "tts-provider-secret-value";
+    const config = loadConfig({
+      NODE_ENV: "production",
+      WORKFORCE_INTERNAL_SECRET: productionSecret,
+      TTS_PROVIDER: "primary-voice",
+      TTS_ENDPOINT: "https://speech.example.test/v1/synthesize",
+      TTS_API_KEY: ttsSecret,
+      TTS_MAX_CONCURRENCY: "4",
+      TTS_TIMEOUT_MS: "45000",
+    });
+    expect(config.speech.tts).toMatchObject({
+      providerId: "primary-voice",
+      maxConcurrency: 4,
+      timeoutMs: 45_000,
+    });
+    const summary = getSafeConfigSummary(config);
+    expect(summary.speech.tts).toEqual({
+      providerId: "primary-voice",
+      endpointConfigured: true,
+      apiKeyConfigured: true,
+      maxConcurrency: 4,
+      timeoutMs: 45_000,
+    });
+    expect(JSON.stringify(summary)).not.toContain(ttsSecret);
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "production",
+        WORKFORCE_INTERNAL_SECRET: productionSecret,
+        TTS_PROVIDER: "voice",
+        TTS_ENDPOINT: "http://speech:8080",
+      }),
+    ).toThrowError(/TTS_ENDPOINT.*HTTPS.*TTS_API_KEY/s);
   });
 
   it("parses explicit non-secret values", () => {

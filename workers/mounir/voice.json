@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "mounir-default",
+  "language": "en",
+  "settings": {
+    "style": "professional",
+    "tone": "serious",
+    "stability": 0.9,
+    "speed": 1.12,
+    "pitch": -0.05
+  },
+  "description": "Steady, professional delivery at a moderately fast pace."
+}

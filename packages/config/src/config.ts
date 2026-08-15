@@ -23,6 +23,15 @@ export interface AppConfig {
   readonly skills: Readonly<{
     root: string;
   }>;
+  readonly speech: Readonly<{
+    tts: Readonly<{
+      providerId?: string;
+      endpoint?: string;
+      apiKey?: string;
+      maxConcurrency: number;
+      timeoutMs: number;
+    }>;
+  }>;
   readonly security: Readonly<{
     internalSecret?: string;
   }>;
@@ -50,6 +59,15 @@ export interface SafeConfigSummary {
   readonly server: AppConfig["server"];
   readonly logging: AppConfig["logging"];
   readonly skills: AppConfig["skills"];
+  readonly speech: Readonly<{
+    tts: Readonly<{
+      providerId?: string;
+      endpointConfigured: boolean;
+      apiKeyConfigured: boolean;
+      maxConcurrency: number;
+      timeoutMs: number;
+    }>;
+  }>;
   readonly security: Readonly<{
     internalSecretConfigured: boolean;
   }>;
@@ -158,6 +176,118 @@ function parseInternalSecret(
   return value;
 }
 
+function parseIntegerRange(
+  key: string,
+  value: string | undefined,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+  issues: ConfigIssue[],
+): number {
+  if (value === undefined) return fallback;
+  if (!/^\d+$/.test(value)) {
+    issues.push({
+      key,
+      message: `must be an integer from ${minimum} to ${maximum}`,
+    });
+    return fallback;
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+    issues.push({
+      key,
+      message: `must be an integer from ${minimum} to ${maximum}`,
+    });
+    return fallback;
+  }
+  return parsed;
+}
+
+function parseTTSConfig(
+  source: ConfigurationEnvironment,
+  environment: RuntimeEnvironment | undefined,
+  issues: ConfigIssue[],
+): AppConfig["speech"]["tts"] {
+  const providerId = source.TTS_PROVIDER?.trim();
+  const endpointValue = source.TTS_ENDPOINT?.trim();
+  const apiKey = source.TTS_API_KEY;
+  const configured =
+    providerId !== undefined ||
+    endpointValue !== undefined ||
+    apiKey !== undefined;
+  if (
+    configured &&
+    (!providerId ||
+      !/^[a-z0-9][a-z0-9._-]*$/i.test(providerId) ||
+      providerId.length > 100)
+  )
+    issues.push({
+      key: "TTS_PROVIDER",
+      message: "must be a valid provider id when TTS is configured",
+    });
+  let endpoint: URL | undefined;
+  if (configured) {
+    try {
+      endpoint = endpointValue ? new URL(endpointValue) : undefined;
+    } catch {
+      endpoint = undefined;
+    }
+    if (
+      !endpoint ||
+      !["http:", "https:"].includes(endpoint.protocol) ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    )
+      issues.push({
+        key: "TTS_ENDPOINT",
+        message: "must be an absolute HTTP(S) URL without embedded credentials",
+      });
+    else if (environment === "production" && endpoint.protocol !== "https:")
+      issues.push({
+        key: "TTS_ENDPOINT",
+        message: "must use HTTPS in production",
+      });
+  }
+  if (
+    apiKey !== undefined &&
+    (!apiKey || apiKey.length < 16 || apiKey.length > 8_192)
+  )
+    issues.push({
+      key: "TTS_API_KEY",
+      message: "must contain between 16 and 8192 characters",
+    });
+  if (configured && environment === "production" && !apiKey)
+    issues.push({
+      key: "TTS_API_KEY",
+      message: "is required for configured production TTS",
+    });
+  const maxConcurrency = parseIntegerRange(
+    "TTS_MAX_CONCURRENCY",
+    source.TTS_MAX_CONCURRENCY,
+    1,
+    1,
+    32,
+    issues,
+  );
+  const timeoutMs = parseIntegerRange(
+    "TTS_TIMEOUT_MS",
+    source.TTS_TIMEOUT_MS,
+    120_000,
+    1_000,
+    900_000,
+    issues,
+  );
+  return Object.freeze({
+    ...(providerId ? { providerId } : {}),
+    ...(endpoint ? { endpoint: endpoint.toString() } : {}),
+    ...(apiKey ? { apiKey } : {}),
+    maxConcurrency,
+    timeoutMs,
+  });
+}
+
 export function loadConfig(
   source: ConfigurationEnvironment = process.env,
 ): AppConfig {
@@ -172,6 +302,7 @@ export function loadConfig(
     environment,
     issues,
   );
+  const tts = parseTTSConfig(source, environment, issues);
 
   if (issues.length > 0 || !environment)
     throw new ConfigValidationError(issues);
@@ -181,6 +312,7 @@ export function loadConfig(
     server: Object.freeze({ host, port }),
     logging: Object.freeze({ level }),
     skills: Object.freeze({ root: skillsRoot }),
+    speech: Object.freeze({ tts }),
     security: Object.freeze(internalSecret ? { internalSecret } : {}),
   });
 }
@@ -195,6 +327,17 @@ export function getSafeConfigSummary(config: AppConfig): SafeConfigSummary {
     server: config.server,
     logging: config.logging,
     skills: config.skills,
+    speech: Object.freeze({
+      tts: Object.freeze({
+        ...(config.speech.tts.providerId
+          ? { providerId: config.speech.tts.providerId }
+          : {}),
+        endpointConfigured: config.speech.tts.endpoint !== undefined,
+        apiKeyConfigured: config.speech.tts.apiKey !== undefined,
+        maxConcurrency: config.speech.tts.maxConcurrency,
+        timeoutMs: config.speech.tts.timeoutMs,
+      }),
+    }),
     security: Object.freeze({
       internalSecretConfigured: config.security.internalSecret !== undefined,
     }),

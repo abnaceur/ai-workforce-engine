@@ -40,6 +40,9 @@ export default defineConfig({
       "@1122/skills": fileURLToPath(
         new URL("./packages/skills/src/index.ts", import.meta.url),
       ),
+      "@1122/speech": fileURLToPath(
+        new URL("./packages/speech/src/index.ts", import.meta.url),
+      ),
       "@1122/task-protocol": fileURLToPath(
         new URL("./packages/task-protocol/src/index.ts", import.meta.url),
       ),

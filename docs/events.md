@@ -32,7 +32,7 @@ knowledge.ingested / deleted
 workstation.ready / stopped
 agent.thinking / tool.started / tool.completed
 tool.presentation
-speech.started / completed
+speech.started / completed / cancelled / failed
 meeting.joined / left
 ```
 
@@ -49,6 +49,8 @@ Conversation creation and message persistence emit `conversation.created` and `c
 Conversational chat turns additionally persist `conversation.response.requested`. The event identifies the exact user message that needs an agent-runtime response without copying its content into the event stream. Task-oriented turns use the canonical `task.created` event instead.
 
 Knowledge ingestion and deletion emit `knowledge.ingested` and `knowledge.deleted` with resource ID, worker ID, slug, and version. Reference content, metadata, and workspace-file details do not enter the event payload.
+
+Speech synthesis publishes `speech.started` before provider execution and one terminal `speech.completed`, `speech.cancelled`, or `speech.failed` event. Payloads contain only worker/speech identity and a sanitized failure code; requested text, provider credentials, and audio never enter the event bus.
 
 New event versions must remain backward-compatible or receive a new event type/schema version. Consumers must not infer event data from log strings.
 

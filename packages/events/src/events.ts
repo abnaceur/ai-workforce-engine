@@ -83,6 +83,8 @@ export interface EventDataMap {
   };
   "speech.started": SpeechIdentityData;
   "speech.completed": SpeechIdentityData;
+  "speech.cancelled": SpeechIdentityData;
+  "speech.failed": SpeechIdentityData & { readonly errorCode: string };
   "meeting.joined": MeetingIdentityData;
   "meeting.left": MeetingIdentityData;
 }
