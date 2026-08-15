@@ -13,6 +13,7 @@ import { TaskPlanning1722000006000 } from "./migrations/1722000006000-TaskPlanni
 import { ApprovalRequests1722000007000 } from "./migrations/1722000007000-ApprovalRequests.js";
 import { MemoryRetrieval1722000008000 } from "./migrations/1722000008000-MemoryRetrieval.js";
 import { Conversations1722000009000 } from "./migrations/1722000009000-Conversations.js";
+import { KnowledgeBase1722000010000 } from "./migrations/1722000010000-KnowledgeBase.js";
 
 export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
   return new DataSource({
@@ -33,6 +34,7 @@ export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
       ApprovalRequests1722000007000,
       MemoryRetrieval1722000008000,
       Conversations1722000009000,
+      KnowledgeBase1722000010000,
     ],
     logging: false,
     extra: { max: config.poolSize },

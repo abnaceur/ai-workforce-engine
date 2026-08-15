@@ -60,6 +60,8 @@ export interface EventDataMap {
     readonly messageId: string;
     readonly role: string;
   };
+  "knowledge.ingested": KnowledgeIdentityData;
+  "knowledge.deleted": KnowledgeIdentityData;
   "workstation.ready": WorkstationIdentityData;
   "workstation.stopped": WorkstationIdentityData;
   "agent.thinking": AgentIdentityData;
@@ -112,6 +114,13 @@ interface ConversationIdentityData {
   readonly taskId?: string;
 }
 
+interface KnowledgeIdentityData {
+  readonly knowledgeId: string;
+  readonly workerId: string;
+  readonly slug: string;
+  readonly version: number;
+}
+
 interface AgentIdentityData {
   readonly workerId: string;
   readonly taskId: string;
@@ -148,6 +157,7 @@ export interface DomainEvent<Type extends EventType> {
       | "approval"
       | "memory"
       | "conversation"
+      | "knowledge"
       | "workstation"
       | "meeting"
       | "speech";

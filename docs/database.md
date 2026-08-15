@@ -42,6 +42,8 @@ conversation_participants
 conversation_messages
 conversation_tool_calls
 conversation_attachments
+knowledge_resources
+knowledge_chunks
 ```
 
 The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; domain versions, versioned skill snapshots, task runs, events, permission policies, and audit history are retained instead of soft-deleted. Skill rows contain the normalized definition path, SHA-256 content hash, allowed tools, and complete parsed definition snapshot. Tool executions append redacted success, failure, or denied records to `audit_logs`; inputs, outputs, and exception messages are excluded.
@@ -57,6 +59,8 @@ Each row in `task_plans` belongs to an exact task/run pair, so retries retain th
 Memory entries use the same composite task/worker ownership rule. A partial GIN full-text index supports active-content retrieval, while worker/importance/time and tag indexes support bounded ranking and filtering without scanning or injecting the complete history into runtime context.
 
 Conversations persist participants, messages, task/run-linked tool calls, and workspace-file attachments. Composite keys enforce exact worker, conversation, message, task, run, and file ownership. Ordered message indexes support bounded restart-safe continuation without reading an entire conversation into memory.
+
+Knowledge resources are immutable, monotonically versioned worker references. Each resource owns deterministically ordered, hashed text chunks with a PostgreSQL full-text index. Exact resource/file ownership is enforced by composite keys, and retrieval selects only the highest recorded version so deletion cannot resurrect stale guidance.
 
 ## Migrations and seed
 

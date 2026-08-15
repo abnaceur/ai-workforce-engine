@@ -28,6 +28,9 @@ export default defineConfig({
       "@1122/events": fileURLToPath(
         new URL("./packages/events/src/index.ts", import.meta.url),
       ),
+      "@1122/knowledge": fileURLToPath(
+        new URL("./packages/knowledge/src/index.ts", import.meta.url),
+      ),
       "@1122/memory": fileURLToPath(
         new URL("./packages/memory/src/index.ts", import.meta.url),
       ),

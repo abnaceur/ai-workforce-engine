@@ -28,6 +28,7 @@ task.created / claimed / started / plan.created / progress / waiting / resumed /
 approval.required / approved / rejected / expired
 memory.created / deleted
 conversation.created / message.created
+knowledge.ingested / deleted
 workstation.ready / stopped
 agent.thinking / tool.started / tool.completed
 speech.started / completed
@@ -43,6 +44,8 @@ Approval requests publish a task waiting event followed by `approval.required`. 
 Memory creation and soft deletion persist content-free `memory.created` and `memory.deleted` events. The content, metadata, retrieval query, and result text never enter the event payload.
 
 Conversation creation and message persistence emit `conversation.created` and `conversation.message.created`. These events carry conversation, worker, optional task, message, and role identifiers only; conversation text and attachments remain outside the event envelope.
+
+Knowledge ingestion and deletion emit `knowledge.ingested` and `knowledge.deleted` with resource ID, worker ID, slug, and version. Reference content, metadata, and workspace-file details do not enter the event payload.
 
 New event versions must remain backward-compatible or receive a new event type/schema version. Consumers must not infer event data from log strings.
 

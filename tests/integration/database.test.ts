@@ -69,6 +69,8 @@ describe("PostgreSQL persistence foundation", () => {
         "domains",
         "meeting_sessions",
         "memory_entries",
+        "knowledge_chunks",
+        "knowledge_resources",
         "permission_policies",
         "schema_migrations",
         "skills",
@@ -100,6 +102,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "ApprovalRequests1722000007000" },
       { name: "MemoryRetrieval1722000008000" },
       { name: "Conversations1722000009000" },
+      { name: "KnowledgeBase1722000010000" },
     ]);
   });
 
