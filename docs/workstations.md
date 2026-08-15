@@ -46,9 +46,37 @@ docker build --quiet \
 
 The profile's approved tools describe what may be exposed inside that workstation. They do not grant engine permissions: the deny-by-default permission system remains authoritative for each tool call.
 
+## Workstation manager
+
+`@1122/workstation-manager` is the dedicated Docker control-plane service. The main API communicates through `HttpWorkstationManagerClient`; it does not import the Docker runner or mount the Docker socket.
+
+The authenticated manager API provides:
+
+```text
+POST   /workstations
+GET    /workstations/:id
+DELETE /workstations/:id
+POST   /workstations/:id/start
+POST   /workstations/:id/stop
+POST   /workstations/:id/restart
+GET    /workstations/:id/health
+POST   /workstations/:id/exec
+POST   /workstations/:id/files
+GET    /workstations/:id/files
+GET    /workstations/:id/logs
+```
+
+Every request requires `x-workstation-manager-token`. The HTTP client accepts HTTPS endpoints, with loopback HTTP allowed for local development and tests, and never places its token in request bodies or errors.
+
+Containers and volumes carry `ai.1122.*` management labels. The service resolves every operation from those labels rather than an in-memory map, so a manager restart can recover and control existing workstations. Duplicate identity labels fail closed.
+
+Create applies validated CPU, RAM, and PID limits and only resolves images from the manager's configured profile registry. Exec uses argument arrays, the non-root worker identity, a `/workspace` cwd boundary, bounded time/output, and a fixed timeout wrapper. Secret-bearing environment variable names are rejected. File reads and writes are size-limited, constrained to `/workspace`, and reject symlink escapes. Log reads are tail- and byte-bounded.
+
+Destroy removes the container and its managed volume by default. `retainWorkspace=true` explicitly preserves the volume.
+
 ## Current boundary
 
-Feature 14 supplies the production image, non-root runtime contract, health check, persistent volume target, and real-container verification. Feature 15 adds the isolated workstation-manager service and create/start/stop/exec/copy/log operations. Feature 16 adds manager-enforced CPU, memory, disk, process, network, capability, and cross-worker isolation policies. The main API must not mount the Docker socket directly.
+Features 14–15 supply the production image and dedicated lifecycle manager. Feature 16 further strengthens CPU, memory, disk, process, network, filesystem, Linux-capability, and cross-worker isolation policies. The main API must never mount the Docker socket directly.
 
 ## Verification
 

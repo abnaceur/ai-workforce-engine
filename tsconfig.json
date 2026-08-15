@@ -18,6 +18,7 @@
     { "path": "packages/avatar-react" },
     { "path": "apps/avatar-lab" },
     { "path": "apps/api" },
-    { "path": "apps/realtime" }
+    { "path": "apps/realtime" },
+    { "path": "apps/workstation-manager" }
   ]
 }

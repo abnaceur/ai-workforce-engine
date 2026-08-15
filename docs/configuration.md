@@ -46,6 +46,18 @@ Secrets must be injected through the process environment or the deployment platf
 
 The Codex subprocess receives an allowlisted environment rather than the complete platform environment. Use `getSafeCodexConfigSummary()` for startup logs; it reports only whether a key and custom endpoint are configured.
 
+## Workstation manager configuration
+
+The dedicated `@1122/workstation-manager` process validates these variables before opening its listener:
+
+| Variable                     | Required | Default     | Purpose                                                        |
+| ---------------------------- | -------- | ----------- | -------------------------------------------------------------- |
+| `WORKSTATION_MANAGER_HOST`   | No       | `127.0.0.1` | Dedicated manager listener interface.                          |
+| `WORKSTATION_MANAGER_PORT`   | No       | `1125`      | Dedicated manager listener port.                               |
+| `WORKSTATION_MANAGER_SECRET` | Always   | None        | Internal request token containing at least 32 characters.      |
+
+The secret is compared using a timing-safe operation, is sent only in the internal authentication header, and is never included in response bodies or client errors.
+
 ## Safe startup diagnostics
 
 Use `getSafeConfigSummary(config)` when logging validated startup configuration. It reports only whether the internal secret is configured and never returns its value. `ConfigValidationError` also reports the variable name and constraint without echoing the rejected value.

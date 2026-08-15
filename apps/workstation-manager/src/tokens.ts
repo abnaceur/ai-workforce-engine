@@ -1,0 +1,1 @@
+export const WORKSTATION_MANAGER = Symbol("WORKSTATION_MANAGER");
