@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    { "path": "packages/agent-runtime" },
     { "path": "packages/auth" },
     { "path": "packages/config" },
     { "path": "packages/database" },
