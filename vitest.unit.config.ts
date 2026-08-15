@@ -67,6 +67,9 @@ export default defineConfig({
       "@1122/avatar-protocol": fileURLToPath(
         new URL("./packages/avatar-protocol/src/index.ts", import.meta.url),
       ),
+      "@1122/avatar-registry": fileURLToPath(
+        new URL("./packages/avatar-registry/src/index.ts", import.meta.url),
+      ),
       "@1122/avatar-core": fileURLToPath(
         new URL("./packages/avatar-core/src/index.ts", import.meta.url),
       ),

@@ -20,7 +20,7 @@ POST   /workers/:id/skills/:skillId
 DELETE /workers/:id/skills/:skillId
 ```
 
-Create and update bodies are allowlisted. Unknown fields, malformed UUIDs, invalid identifier syntax, blank required text, missing or inactive domains, and duplicate active slugs are rejected. Domain availability is checked inside the worker write transaction to prevent assignment races with domain deletion. Worker deletion is a recoverable soft delete; deleted workers no longer appear in retrieve or list operations, and their status is set to `offline`.
+Create and update bodies are allowlisted. Unknown fields, malformed UUIDs, invalid identifier syntax, blank required text, missing or inactive domains or avatars, and duplicate active slugs are rejected. Domain and avatar availability are checked inside the worker write transaction. PostgreSQL also enforces the avatar catalog relationship. Worker deletion is a recoverable soft delete; deleted workers no longer appear in retrieve or list operations, and their status is set to `offline`.
 
 Example create body:
 
@@ -30,7 +30,7 @@ Example create body:
   "name": "Mounir",
   "role": "Digital Marketing Agent",
   "domainId": "00000000-0000-4000-8000-000000000000",
-  "avatarId": "mounir-v0",
+  "avatarId": "mounir",
   "runtimeProfileId": "codex-default"
 }
 ```

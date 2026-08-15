@@ -160,6 +160,17 @@ async function requireActiveDomain(
   if (!rows[0]) throw new InvalidWorkerReferenceError();
 }
 
+async function requireActiveAvatar(
+  manager: EntityManager,
+  avatarId: string,
+): Promise<void> {
+  const rows = (await manager.query(
+    `SELECT id FROM avatars WHERE id = $1 AND deleted_at IS NULL FOR SHARE`,
+    [avatarId],
+  )) as Array<{ id: string }>;
+  if (!rows[0]) throw new InvalidWorkerReferenceError();
+}
+
 function translateWriteError(error: unknown, slug?: string): never {
   const details = databaseErrorDetails(error);
   if (
@@ -185,6 +196,7 @@ export class PostgresWorkerRepository implements WorkerRepository {
         "READ COMMITTED",
         async (manager) => {
           await requireActiveDomain(manager, input.domainId);
+          if (input.avatarId) await requireActiveAvatar(manager, input.avatarId);
           const result = await manager.query(
             `
               INSERT INTO workers (
@@ -279,6 +291,7 @@ export class PostgresWorkerRepository implements WorkerRepository {
         async (manager) => {
           if (input.domainId !== undefined)
             await requireActiveDomain(manager, input.domainId);
+          if (input.avatarId) await requireActiveAvatar(manager, input.avatarId);
           const result = await manager.query(
             `
               UPDATE workers

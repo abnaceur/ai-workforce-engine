@@ -21,6 +21,7 @@
     { "path": "packages/worker-protocol" },
     { "path": "packages/worker-core" },
     { "path": "packages/avatar-protocol" },
+    { "path": "packages/avatar-registry" },
     { "path": "packages/avatar-core" },
     { "path": "packages/avatar-three" },
     { "path": "packages/avatar-react" },

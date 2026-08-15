@@ -93,6 +93,13 @@ export interface AvatarManifest {
     additiveGestures?: AvatarGesture[];
   };
   capabilities: AvatarCapabilities;
+  clothing?: {
+    profile: string;
+    canonicalArmature: string;
+    restPose: string;
+    singleArmature: boolean;
+    slots: string[];
+  };
   defaultOutfit?: string;
   appearance?: { adapter: "native" | "mounir-v0-professional" };
   thumbnail?: string;

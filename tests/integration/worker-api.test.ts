@@ -126,7 +126,7 @@ Produce verified marketing research.
       name: "Mounir",
       role: "Digital Marketing Agent",
       domainId,
-      avatarId: "mounir-v0",
+      avatarId: "mounir",
       runtimeProfileId: "codex-default",
       ...overrides,
     });
@@ -210,7 +210,7 @@ Produce verified marketing research.
       name: "Mounir",
       status: "draft",
       domainId,
-      avatarId: "mounir-v0",
+      avatarId: "mounir",
     });
 
     const retrieved = await request<Worker>(`/workers/${created.body.id}`);
@@ -511,6 +511,12 @@ Produce verified marketing research.
       body: validWorker({ domainId: randomUUID() }),
     });
     expect(invalidDomain.status).toBe(400);
+
+    const invalidAvatar = await request("/workers", {
+      method: "POST",
+      body: validWorker({ avatarId: "missing-avatar" }),
+    });
+    expect(invalidAvatar.status).toBe(400);
 
     const created = await request<Worker>("/workers", {
       method: "POST",

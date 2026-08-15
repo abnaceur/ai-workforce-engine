@@ -14,6 +14,7 @@ import { ApprovalRequests1722000007000 } from "./migrations/1722000007000-Approv
 import { MemoryRetrieval1722000008000 } from "./migrations/1722000008000-MemoryRetrieval.js";
 import { Conversations1722000009000 } from "./migrations/1722000009000-Conversations.js";
 import { KnowledgeBase1722000010000 } from "./migrations/1722000010000-KnowledgeBase.js";
+import { AvatarRegistry1722000011000 } from "./migrations/1722000011000-AvatarRegistry.js";
 
 export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
   return new DataSource({
@@ -35,6 +36,7 @@ export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
       MemoryRetrieval1722000008000,
       Conversations1722000009000,
       KnowledgeBase1722000010000,
+      AvatarRegistry1722000011000,
     ],
     logging: false,
     extra: { max: config.poolSize },

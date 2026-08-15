@@ -60,6 +60,8 @@ describe("PostgreSQL persistence foundation", () => {
       expect.arrayContaining([
         "audit_logs",
         "approval_requests",
+        "avatar_versions",
+        "avatars",
         "conversation_attachments",
         "conversation_messages",
         "conversation_participants",
@@ -103,6 +105,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "MemoryRetrieval1722000008000" },
       { name: "Conversations1722000009000" },
       { name: "KnowledgeBase1722000010000" },
+      { name: "AvatarRegistry1722000011000" },
     ]);
   });
 
@@ -187,12 +190,15 @@ describe("PostgreSQL persistence foundation", () => {
     expect(second.digitalMarketingDomainId).toBe(
       first.digitalMarketingDomainId,
     );
+    expect(second.mounirAvatarId).toBe(first.mounirAvatarId);
     expect(rows).toEqual([{ id: first.digitalMarketingDomainId, version: 1 }]);
     const versions = (await source.query(
       "SELECT version FROM domain_versions WHERE domain_id = $1",
       [first.digitalMarketingDomainId],
     )) as Array<{ version: number }>;
     expect(versions).toEqual([{ version: 1 }]);
+    expect(await source.query("SELECT id,current_version FROM avatars WHERE id=$1",[first.mounirAvatarId])).toEqual([{id:"mounir",current_version:"0.1"}]);
+    expect(await source.query("SELECT version,license FROM avatar_versions WHERE avatar_id=$1",[first.mounirAvatarId])).toEqual([{version:"0.1",license:"CC0-1.0"}]);
   });
 
   it("enforces foreign keys, unique active slugs, and value constraints", async () => {

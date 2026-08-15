@@ -1,15 +1,50 @@
 import type { DataSource } from "typeorm";
+import { compareAvatarVersions, hashAvatarManifest, MOUNIR_AVATAR_MANIFEST } from "@1122/avatar-registry";
 
 import { withTransaction } from "./database.js";
 
 export interface SeedResult {
   readonly digitalMarketingDomainId: string;
+  readonly mounirAvatarId: string;
 }
 
 export async function seedSystemData(
   dataSource: DataSource,
 ): Promise<SeedResult> {
   return withTransaction(dataSource, async (manager) => {
+    const avatarHash = hashAvatarManifest(MOUNIR_AVATAR_MANIFEST);
+    await manager.query(
+      `INSERT INTO avatars (id, name, current_version)
+       VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
+      [MOUNIR_AVATAR_MANIFEST.id, MOUNIR_AVATAR_MANIFEST.name, MOUNIR_AVATAR_MANIFEST.version],
+    );
+    const avatarRows = (await manager.query(
+      `SELECT id, current_version, deleted_at FROM avatars WHERE id = $1`,
+      [MOUNIR_AVATAR_MANIFEST.id],
+    )) as Array<{ id: string; current_version: string; deleted_at: Date | null }>;
+    const avatar = avatarRows[0];
+    if (!avatar || avatar.deleted_at || compareAvatarVersions(avatar.current_version, MOUNIR_AVATAR_MANIFEST.version) < 0)
+      throw new Error("System avatar seed conflicts with registered Mounir metadata");
+    const animations = [...new Set(Object.values(MOUNIR_AVATAR_MANIFEST.animations.clipMap).filter((value): value is string => typeof value === "string"))].sort();
+    await manager.query(
+      `INSERT INTO avatar_versions (
+         avatar_id, name, version, model_path, license, capabilities,
+         animations, face_support, viseme_support, manifest, content_hash
+       ) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9,$10::jsonb,$11)
+       ON CONFLICT (avatar_id, version) DO NOTHING`,
+      [avatar.id, MOUNIR_AVATAR_MANIFEST.name, MOUNIR_AVATAR_MANIFEST.version,
+       MOUNIR_AVATAR_MANIFEST.model.path, MOUNIR_AVATAR_MANIFEST.source.license,
+       JSON.stringify(MOUNIR_AVATAR_MANIFEST.capabilities), JSON.stringify(animations),
+       MOUNIR_AVATAR_MANIFEST.capabilities.facialExpressions,
+       MOUNIR_AVATAR_MANIFEST.capabilities.visemes,
+       JSON.stringify(MOUNIR_AVATAR_MANIFEST), avatarHash],
+    );
+    const avatarVersions = (await manager.query(
+      `SELECT content_hash FROM avatar_versions WHERE avatar_id = $1 AND version = $2`,
+      [avatar.id, MOUNIR_AVATAR_MANIFEST.version],
+    )) as Array<{ content_hash: string }>;
+    if (avatarVersions[0]?.content_hash !== avatarHash)
+      throw new Error("System avatar seed conflicts with immutable Mounir version");
     const rows = (await manager.query(
       `
         WITH inserted AS (
@@ -93,6 +128,6 @@ export async function seedSystemData(
         domain.updated_at,
       ],
     );
-    return Object.freeze({ digitalMarketingDomainId: domain.id });
+    return Object.freeze({ digitalMarketingDomainId: domain.id, mounirAvatarId: avatar.id });
   });
 }
