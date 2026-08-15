@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    { "path": "packages/config" },
     { "path": "packages/avatar-protocol" },
     { "path": "packages/avatar-core" },
     { "path": "packages/avatar-three" },

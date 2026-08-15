@@ -4,6 +4,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "@1122/config": fileURLToPath(
+        new URL("./packages/config/src/index.ts", import.meta.url),
+      ),
       "@1122/avatar-protocol": fileURLToPath(
         new URL("./packages/avatar-protocol/src/index.ts", import.meta.url),
       ),
