@@ -31,11 +31,14 @@ domain_versions
 memory_entries
 permission_policies
 workstations
+workspace_files
 meeting_sessions
 audit_logs
 ```
 
 The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; domain versions, versioned skill snapshots, task runs, events, permission policies, and audit history are retained instead of soft-deleted. Skill rows contain the normalized definition path, SHA-256 content hash, allowed tools, and complete parsed definition snapshot. Tool executions append redacted success, failure, or denied records to `audit_logs`; inputs, outputs, and exception messages are excluded.
+
+`workspace_files` records the owning worker, optional task, canonical path, creator type and identity, source, MIME type, byte length, SHA-256 digest, arbitrary non-secret metadata, and timestamps. A composite foreign key prevents a task owned by one worker from being attached to another worker's file. Active paths are unique per worker, while soft deletion preserves provenance and permits an intentional replacement.
 
 ## Migrations and seed
 
@@ -52,4 +55,4 @@ Application services should call `initializeDatabase`, then run approved migrati
 
 ## Integration testing
 
-`npm run test:integration` starts a disposable `postgres:17-alpine` container on a random loopback port, applies the migrations twice, executes real SQL, and destroys the container. Docker is therefore required for the database integration gate. The suite verifies the complete table set, migration idempotency, seed idempotency, constraints, foreign keys, soft-delete replacement, timestamp behavior, and transaction rollback.
+`npm run test:integration` starts a disposable `postgres:17-alpine` container on a random loopback port, applies the migrations twice, executes real SQL, and destroys the container. Docker is therefore required for the database integration gate. The suite verifies the complete table set, migration idempotency, seed idempotency, constraints, foreign keys, workspace-file provenance and ownership, soft-delete replacement, timestamp behavior, and transaction rollback.

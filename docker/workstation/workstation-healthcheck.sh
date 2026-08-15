@@ -8,6 +8,21 @@ test "${WORKSPACE}" = "/workspace"
 test -r "${HOME}"
 test -w "${WORKSPACE}"
 
+old_ifs=${IFS}
+IFS=:
+for workspace_directory in ${WORKSPACE_DIRECTORIES:-inbox:current:output:archive}; do
+  case "${workspace_directory}" in
+    inbox | current | output | archive | media/incoming | media/processed)
+      ;;
+    *)
+      exit 64
+      ;;
+  esac
+  test -d "${WORKSPACE}/${workspace_directory}"
+  test -w "${WORKSPACE}/${workspace_directory}"
+done
+IFS=${old_ifs}
+
 for executable in bash node npm git chromium ffmpeg codex; do
   command -v "${executable}" >/dev/null 2>&1
 done

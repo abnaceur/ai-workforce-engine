@@ -9,6 +9,22 @@ export const WORKSTATION_USER = Object.freeze({
   home: "/home/worker",
 });
 export const WORKSTATION_WORKSPACE = "/workspace" as const;
+export const WORKSTATION_STANDARD_DIRECTORIES = Object.freeze([
+  "inbox",
+  "current",
+  "output",
+  "archive",
+] as const);
+export const WORKSTATION_MEDIA_DIRECTORIES = Object.freeze([
+  "media/incoming",
+  "media/processed",
+] as const);
+export const WORKSTATION_DIRECTORY_CATALOG = Object.freeze([
+  ...WORKSTATION_STANDARD_DIRECTORIES,
+  ...WORKSTATION_MEDIA_DIRECTORIES,
+] as const);
+export type WorkstationDirectory =
+  (typeof WORKSTATION_DIRECTORY_CATALOG)[number];
 
 export const WORKSTATION_CAPABILITIES = [
   "filesystem",
@@ -26,6 +42,7 @@ export interface WorkstationProfileInput {
   readonly image: string;
   readonly capabilities: readonly WorkstationCapability[];
   readonly approvedTools: readonly string[];
+  readonly workspaceDirectories?: readonly WorkstationDirectory[];
 }
 
 export interface WorkstationProfile {
@@ -37,6 +54,7 @@ export interface WorkstationProfile {
   readonly persistentVolumeTarget: typeof WORKSTATION_WORKSPACE;
   readonly capabilities: readonly WorkstationCapability[];
   readonly approvedTools: readonly string[];
+  readonly workspaceDirectories: readonly WorkstationDirectory[];
 }
 
 export class WorkstationProfileValidationError extends Error {
@@ -90,6 +108,20 @@ export function createWorkstationProfile(
     throw new WorkstationProfileValidationError(
       "Workstation approved tools are invalid",
     );
+  const workspaceDirectories =
+    input.workspaceDirectories ?? WORKSTATION_STANDARD_DIRECTORIES;
+  if (
+    !unique(workspaceDirectories) ||
+    WORKSTATION_STANDARD_DIRECTORIES.some(
+      (directory) => !workspaceDirectories.includes(directory),
+    ) ||
+    workspaceDirectories.some(
+      (directory) => !WORKSTATION_DIRECTORY_CATALOG.includes(directory),
+    )
+  )
+    throw new WorkstationProfileValidationError(
+      "Workstation directories are invalid",
+    );
 
   return Object.freeze({
     id: input.id,
@@ -100,6 +132,7 @@ export function createWorkstationProfile(
     persistentVolumeTarget: WORKSTATION_WORKSPACE,
     capabilities: Object.freeze([...input.capabilities]),
     approvedTools: Object.freeze([...input.approvedTools]),
+    workspaceDirectories: Object.freeze([...workspaceDirectories]),
   });
 }
 
@@ -114,5 +147,23 @@ export const DEFAULT_WORKER_WORKSTATION_PROFILE = createWorkstationProfile({
     "browser",
     "ffmpeg",
     "codex",
+  ],
+});
+
+export const MOUNIR_WORKSTATION_PROFILE = createWorkstationProfile({
+  id: "mounir-digital-marketing-v1",
+  image: WORKSTATION_IMAGE,
+  capabilities: WORKSTATION_CAPABILITIES,
+  approvedTools: [
+    "filesystem",
+    "terminal",
+    "git",
+    "browser",
+    "ffmpeg",
+    "codex",
+  ],
+  workspaceDirectories: [
+    ...WORKSTATION_STANDARD_DIRECTORIES,
+    ...WORKSTATION_MEDIA_DIRECTORIES,
   ],
 });

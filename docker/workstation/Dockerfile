@@ -37,6 +37,8 @@ RUN groupadd --gid 1122 worker \
     && install --directory --owner worker --group worker --mode 0700 /workspace \
     && install --directory --owner worker --group worker --mode 0700 /home/worker/.codex
 
+ENV WORKSPACE_DIRECTORIES=inbox:current:output:archive
+
 COPY workstation-entrypoint.sh /usr/local/bin/1122-workstation-entrypoint
 COPY workstation-healthcheck.sh /usr/local/bin/1122-workstation-healthcheck
 

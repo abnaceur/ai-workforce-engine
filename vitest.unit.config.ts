@@ -31,6 +31,9 @@ export default defineConfig({
       "@1122/workstation-client": fileURLToPath(
         new URL("./packages/workstation-client/src/index.ts", import.meta.url),
       ),
+      "@1122/workspace": fileURLToPath(
+        new URL("./packages/workspace/src/index.ts", import.meta.url),
+      ),
       "@1122/workstation-manager": fileURLToPath(
         new URL("./apps/workstation-manager/src/index.ts", import.meta.url),
       ),

@@ -43,8 +43,31 @@ docker build --quiet \
 - an image with an explicit version tag or SHA-256 digest (`:latest` is rejected);
 - unique known capabilities;
 - unique namespaced approved-tool declarations.
+- the four canonical workspace directories and any catalogued profile extensions.
 
 The profile's approved tools describe what may be exposed inside that workstation. They do not grant engine permissions: the deny-by-default permission system remains authoritative for each tool call.
+
+## Workspace layout and provenance
+
+Every workstation materializes these private, writable directories when its persistent volume starts:
+
+```text
+/workspace/inbox
+/workspace/current
+/workspace/output
+/workspace/archive
+```
+
+The Mounir digital-marketing profile additionally enables:
+
+```text
+/workspace/media/incoming
+/workspace/media/processed
+```
+
+Layouts are immutable profile data propagated through container labels and environment, so the manager can recover them after a process restart. Unknown, missing-standard, or duplicate directory metadata fails closed. The image entrypoint creates directories with mode `0700`, and the health check validates every configured directory.
+
+`@1122/workspace` coordinates physical file transfer through the manager with persistent `workspace_files` metadata. A registered file records its worker, optional task, creator, creation time, source, MIME type, byte length, SHA-256 digest, and extensible metadata. Paths must be canonical files below a configured directory. The service denies cross-worker workstation access, rolls back provisional metadata after a failed physical write, and verifies size and digest on reads so silent file replacement is detected.
 
 ## Workstation manager
 
@@ -78,7 +101,7 @@ Destroy removes the container and its managed volume by default. `retainWorkspac
 
 ## Current boundary
 
-Features 14–16 supply the production image, dedicated lifecycle manager, and enforced isolation policy. The main API must never mount the Docker socket directly. Workstations receive no platform environment or host mounts, cannot address one another because networking is disabled, and use a unique named workspace volume resolved from manager-owned labels.
+Features 14–17 supply the production image, dedicated lifecycle manager, enforced isolation policy, canonical filesystem layout, and persistent file provenance. The main API must never mount the Docker socket directly. Workstations receive no platform environment or host mounts, cannot address one another because networking is disabled, and use a unique named workspace volume resolved from manager-owned labels.
 
 ## Verification
 
@@ -90,9 +113,12 @@ The integration suite builds the real Dockerfile and verifies:
 - health-check success;
 - inability of the worker user to write to the image root;
 - absence of the Docker socket;
-- workspace ownership and persistence across container replacement.
+- workspace ownership and persistence across container replacement;
+- canonical standard and media-enabled directory materialization;
 - read-only root, zero effective capabilities, no-new-privileges, seccomp, and AppArmor;
 - private IPC, network isolation, and absence of host secrets and paths;
 - distinct container identities and workspace volumes for separate workers;
 - kernel PID cgroup limits and configured CPU, RAM, tmpfs, and shared-memory limits;
 - manager preflight and container-side workspace quota enforcement.
+- PostgreSQL file provenance, path uniqueness, and worker/task ownership;
+- compensation after failed writes and digest verification after reads.

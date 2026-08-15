@@ -15,6 +15,11 @@ import type {
   WorkstationResourceLimits,
   WriteWorkstationFileRequest,
 } from "@1122/workstation-client";
+import {
+  WORKSTATION_DIRECTORY_CATALOG,
+  WORKSTATION_STANDARD_DIRECTORIES,
+  type WorkstationDirectory,
+} from "@1122/workstation-client";
 import type { DockerCommandRunner, ProcessRunResult } from "./runner.js";
 
 const UUID_V4 =
@@ -56,6 +61,29 @@ interface DockerInspect {
     readonly Memory: number;
     readonly PidsLimit: number | null;
   };
+}
+
+function parseWorkspaceDirectories(
+  raw: string | undefined,
+): readonly WorkstationDirectory[] {
+  const directories = raw?.split(":") ?? [];
+  if (
+    WORKSTATION_STANDARD_DIRECTORIES.some(
+      (directory) => !directories.includes(directory),
+    ) ||
+    new Set(directories).size !== directories.length ||
+    directories.some(
+      (directory) =>
+        !WORKSTATION_DIRECTORY_CATALOG.includes(
+          directory as WorkstationDirectory,
+        ),
+    )
+  )
+    throw new WorkstationManagerError(
+      "WORKSTATION_METADATA_INVALID",
+      "Workstation directory metadata is invalid",
+    );
+  return Object.freeze(directories as WorkstationDirectory[]);
 }
 
 function requireUuid(name: string, value: string): void {
@@ -237,6 +265,8 @@ export class DockerWorkstationManager implements WorkstationManager {
       `ai.1122.workspace.volume=${volume}`,
       "--label",
       `ai.1122.workspace.quota=${resourceLimits.workspaceBytes}`,
+      "--label",
+      `ai.1122.workspace.directories=${profile.workspaceDirectories.join(":")}`,
       "--cpus",
       String(resourceLimits.cpus),
       "--memory",
@@ -266,6 +296,8 @@ export class DockerWorkstationManager implements WorkstationManager {
       "/home/worker:rw,nosuid,nodev,size=67108864,uid=1122,gid=1122,mode=0700",
       "--env",
       `WORKSPACE_QUOTA_BYTES=${resourceLimits.workspaceBytes}`,
+      "--env",
+      `WORKSPACE_DIRECTORIES=${profile.workspaceDirectories.join(":")}`,
       "--mount",
       `type=volume,source=${volume},target=${profile.persistentVolumeTarget}`,
       profile.image,
@@ -337,6 +369,9 @@ export class DockerWorkstationManager implements WorkstationManager {
     const profileId = labels["ai.1122.profile.id"];
     const workspaceVolume = labels["ai.1122.workspace.volume"];
     const workspaceQuota = Number(labels["ai.1122.workspace.quota"]);
+    const workspaceDirectories = parseWorkspaceDirectories(
+      labels["ai.1122.workspace.directories"],
+    );
     if (
       !workerId ||
       !profileId ||
@@ -354,6 +389,7 @@ export class DockerWorkstationManager implements WorkstationManager {
       profileId,
       containerId: inspect.Id,
       workspaceVolume,
+      workspaceDirectories,
       status: statusOf(inspect),
       health: healthOf(inspect),
       resourceLimits: Object.freeze({

@@ -10,6 +10,21 @@ test -d "${WORKSPACE}"
 test -w "${HOME}"
 test -w "${WORKSPACE}"
 
+old_ifs=${IFS}
+IFS=:
+for workspace_directory in ${WORKSPACE_DIRECTORIES:-inbox:current:output:archive}; do
+  case "${workspace_directory}" in
+    inbox | current | output | archive | media/incoming | media/processed)
+      ;;
+    *)
+      exit 64
+      ;;
+  esac
+  mkdir -p "${WORKSPACE}/${workspace_directory}"
+  chmod 0700 "${WORKSPACE}/${workspace_directory}"
+done
+IFS=${old_ifs}
+
 if [ "$#" -eq 0 ]; then
   set -- sleep infinity
 fi

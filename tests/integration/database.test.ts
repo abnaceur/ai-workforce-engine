@@ -18,6 +18,7 @@ import {
   ToolPermissionError,
   ToolRegistry,
 } from "@1122/tools";
+import { PostgresWorkspaceFileRepository } from "@1122/workspace";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -73,6 +74,7 @@ describe("PostgreSQL persistence foundation", () => {
         "worker_tools",
         "workers",
         "workstations",
+        "workspace_files",
       ]),
     );
 
@@ -84,7 +86,75 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "DomainVersioning1722000001000" },
       { name: "SkillDefinitions1722000002000" },
       { name: "PermissionPolicies1722000003000" },
+      { name: "WorkspaceFiles1722000004000" },
     ]);
+  });
+
+  it("persists file provenance and enforces worker/task ownership", async () => {
+    const source = dataSource;
+    if (!source) throw new Error("test database is not initialized");
+    const { digitalMarketingDomainId } = await seedSystemData(source);
+    const workerRows = (await source.query(
+      `
+        INSERT INTO workers (
+          slug, name, role, domain_id, runtime_profile_id
+        ) VALUES
+          ('workspace-owner', 'Workspace Owner', 'Agent', $1, 'test'),
+          ('workspace-other', 'Workspace Other', 'Agent', $1, 'test')
+        RETURNING id, slug
+      `,
+      [digitalMarketingDomainId],
+    )) as Array<{ id: string; slug: string }>;
+    const ownerId = workerRows.find(({ slug }) => slug === "workspace-owner")?.id;
+    const otherId = workerRows.find(({ slug }) => slug === "workspace-other")?.id;
+    if (!ownerId || !otherId) throw new Error("test workers were not created");
+    const taskRows = (await source.query(
+      `INSERT INTO tasks (worker_id, title, objective)
+       VALUES ($1, 'Create output', 'Create a registered workspace output')
+       RETURNING id`,
+      [ownerId],
+    )) as Array<{ id: string }>;
+    const taskId = taskRows[0]?.id;
+    if (!taskId) throw new Error("test task was not created");
+
+    const repository = new PostgresWorkspaceFileRepository(source);
+    const input = {
+      workerId: ownerId,
+      taskId,
+      path: "/workspace/output/campaign.json",
+      creator: { type: "tool" as const, id: "content-writer-v1" },
+      source: "task-output",
+      mediaType: "application/json",
+      sizeBytes: 17,
+      sha256: "a".repeat(64),
+      metadata: { taskRunId: "run-1" },
+    };
+    const file = await repository.register(input);
+    expect(file).toMatchObject(input);
+    expect(file.createdAt).toBeInstanceOf(Date);
+    await expect(repository.findByPath(ownerId, input.path)).resolves.toEqual(
+      file,
+    );
+    await expect(repository.list({ workerId: ownerId, taskId })).resolves.toEqual(
+      [file],
+    );
+    await expect(repository.register(input)).rejects.toMatchObject({
+      code: "WORKSPACE_FILE_CONFLICT",
+    });
+    await expect(
+      repository.register({
+        ...input,
+        workerId: otherId,
+        path: "/workspace/output/cross-worker.json",
+      }),
+    ).rejects.toMatchObject({ code: "WORKSPACE_FILE_REFERENCE_INVALID" });
+
+    await expect(repository.remove(ownerId, file.id)).resolves.toBe(true);
+    await expect(repository.findById(ownerId, file.id)).resolves.toBeUndefined();
+    await expect(repository.register(input)).resolves.toMatchObject({
+      path: input.path,
+      workerId: ownerId,
+    });
   });
 
   it("seeds system data idempotently", async () => {

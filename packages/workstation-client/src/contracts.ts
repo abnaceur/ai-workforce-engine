@@ -25,6 +25,7 @@ export interface ManagedWorkstation {
   readonly profileId: string;
   readonly containerId: string;
   readonly workspaceVolume: string;
+  readonly workspaceDirectories: readonly WorkstationDirectory[];
   readonly status: ManagedWorkstationStatus;
   readonly health: WorkstationHealthStatus;
   readonly resourceLimits: WorkstationResourceLimits;
@@ -96,3 +97,4 @@ export interface WorkstationManager {
   readFile(request: ReadWorkstationFileRequest): Promise<WorkstationFileResult>;
   readLogs(request: ReadWorkstationLogsRequest): Promise<string>;
 }
+import type { WorkstationDirectory } from "./profile.js";

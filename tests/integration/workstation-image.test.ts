@@ -110,6 +110,7 @@ describe("dedicated worker workstation image", () => {
         "HOME=/home/worker",
         "WORKSPACE=/workspace",
         "CHROME_BIN=/usr/bin/chromium",
+        "WORKSPACE_DIRECTORIES=inbox:current:output:archive",
       ]),
     );
     expect(
@@ -121,6 +122,18 @@ describe("dedicated worker workstation image", () => {
         "printf '%s:%s:%s:%s' \"$(id -u)\" \"$(id -g)\" \"$HOME\" \"$PWD\"",
       ),
     ).toBe("1122:1122:/home/worker:/workspace");
+  });
+
+  it("materializes the canonical workspace layout on a persistent volume", async () => {
+    expect(
+      await docker(
+        "exec",
+        firstContainer,
+        "sh",
+        "-c",
+        "for path in inbox current output archive; do test -d /workspace/$path && test -w /workspace/$path || exit 1; done; printf ready",
+      ),
+    ).toBe("ready");
   });
 
   it("contains the required terminal, Git, browser, media, Node, and Codex runtimes", async () => {

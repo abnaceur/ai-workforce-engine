@@ -24,9 +24,15 @@ describe("workstation manager transport", () => {
           profileId: "profile",
           containerId: "container",
           workspaceVolume: "volume",
+          workspaceDirectories: ["inbox", "current", "output", "archive"],
           status: "running",
           health: "healthy",
-          resourceLimits: { cpus: 1, memoryBytes: 1, pids: 1 },
+          resourceLimits: {
+            cpus: 1,
+            memoryBytes: 1,
+            pids: 1,
+            workspaceBytes: 1,
+          },
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );

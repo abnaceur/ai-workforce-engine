@@ -10,6 +10,7 @@
     { "path": "packages/skills" },
     { "path": "packages/tools" },
     { "path": "packages/workstation-client" },
+    { "path": "packages/workspace" },
     { "path": "packages/worker-protocol" },
     { "path": "packages/worker-core" },
     { "path": "packages/avatar-protocol" },

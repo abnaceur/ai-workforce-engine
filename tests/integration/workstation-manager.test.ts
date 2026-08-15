@@ -4,6 +4,8 @@ import { promisify } from "node:util";
 import type { AddressInfo } from "node:net";
 import {
   HttpWorkstationManagerClient,
+  WORKSTATION_MEDIA_DIRECTORIES,
+  WORKSTATION_STANDARD_DIRECTORIES,
   createWorkstationProfile,
   type WorkstationManager,
 } from "@1122/workstation-client";
@@ -33,6 +35,10 @@ const profile = createWorkstationProfile({
     "codex-runtime",
   ],
   approvedTools: ["filesystem", "terminal", "git", "browser", "ffmpeg", "codex"],
+  workspaceDirectories: [
+    ...WORKSTATION_STANDARD_DIRECTORIES,
+    ...WORKSTATION_MEDIA_DIRECTORIES,
+  ],
 });
 const token = "workstation-manager-integration-token-1234567890";
 let manager: WorkstationManager;
@@ -106,6 +112,14 @@ describe("dedicated workstation manager", () => {
         workerId,
         profileId: profile.id,
         status: "created",
+        workspaceDirectories: [
+          "inbox",
+          "current",
+          "output",
+          "archive",
+          "media/incoming",
+          "media/processed",
+        ],
         resourceLimits: {
           cpus: 0.5,
           memoryBytes: 268_435_456,
@@ -118,6 +132,16 @@ describe("dedicated workstation manager", () => {
 
       const started = await client.start(workstationId);
       expect(started).toMatchObject({ status: "running", health: "healthy" });
+      expect(
+        await client.exec({
+          workstationId,
+          command: [
+            "sh",
+            "-c",
+            "test -d inbox && test -d current && test -d output && test -d archive && test -d media/incoming && test -d media/processed",
+          ],
+        }),
+      ).toMatchObject({ exitCode: 0 });
       expect(await client.health(workstationId)).toBe("healthy");
 
       const executed = await client.exec({
