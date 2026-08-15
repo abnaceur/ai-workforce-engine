@@ -5,6 +5,7 @@ import { ThreeAvatarAdapter } from "@1122/avatar-three";
 
 export interface AvatarRuntimeProps {
   worker: WorkerDefinition;
+  outfit?: string;
   registryBaseUrl?: string;
   className?: string;
   onReady?: (controller: AvatarControllerApi) => void;
@@ -13,7 +14,7 @@ export interface AvatarRuntimeProps {
 }
 
 export const AvatarRuntime = forwardRef<AvatarControllerApi | null, AvatarRuntimeProps>(function AvatarRuntime(
-  { worker, registryBaseUrl = "/avatars", className, onReady, onEvent, onFps },
+  { worker, outfit, registryBaseUrl = "/avatars", className, onReady, onEvent, onFps },
   forwardedRef,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -44,7 +45,7 @@ export const AvatarRuntime = forwardRef<AvatarControllerApi | null, AvatarRuntim
     const registry = new HttpAvatarRegistry(registryBaseUrl);
     const controller = new AvatarController(
       new ThreeAvatarAdapter(),
-      (id) => registry.get(id),
+      (id) => registry.get(id, outfit ?? worker.avatar.outfit),
       host,
       (fps) => callbacksRef.current.onFps?.(fps),
     );
@@ -57,7 +58,7 @@ export const AvatarRuntime = forwardRef<AvatarControllerApi | null, AvatarRuntim
       controller.destroy();
       controllerRef.current = null;
     };
-  }, [registryBaseUrl, worker.avatar.id]);
+  }, [outfit, registryBaseUrl, worker.avatar.id, worker.avatar.outfit]);
 
   return <div ref={hostRef} className={className} role="img" aria-label={`${worker.name}, ${worker.role}, 3D avatar`} />;
 });

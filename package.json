@@ -8,8 +8,11 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace @1122/avatar-lab",
+    "dev": "bash scripts/dev.sh",
+    "dev:avatar-lab": "npm run dev --workspace @1122/avatar-lab",
     "assets:mounir": "node tools/build-mounir.mjs",
+    "avatar:validate": "node tools/avatar/validate-avatar.mjs",
+    "avatar:visual": "bash tools/avatar/visual_regression.sh",
     "build": "npm run build --workspaces --if-present",
     "clean": "tsc -b --clean",
     "format": "prettier --write .",

@@ -12,10 +12,10 @@ const mounir: WorkerDefinition = {
   id: "digital-marketing-agent",
   name: "Mounir",
   role: "Digital Marketing Agent",
-  avatar: { id: "mounir", model: "/avatars/mounir/production/mounir-v0.glb" },
+  avatar: { id: "mounir", model: "/avatars/mounir/base/mounir-base.glb" },
 };
 
-const STATES: AvatarState[] = ["idle", "listening", "thinking", "speaking", "presenting", "walking"];
+const STATES: AvatarState[] = ["idle", "listening", "thinking", "speaking", "presenting", "walking", "sitting"];
 const GESTURES: AvatarGesture[] = ["explain", "present", "agree", "disagree", "success"];
 const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll("-", " ").replaceAll("_", " ");
 interface LogEntry { id: number; text: string; time: string }
@@ -103,7 +103,7 @@ function MounirPage() {
       <footer className="telemetry">
         <div className="metrics">
           <Metric value={fps ? String(fps) : "—"} label="FPS" good={fps >= 30} />
-          <Metric value="5.3 MB" label="Production GLB" />
+          <Metric value="10.1 MB" label="Base GLB" />
           <Metric value={String(validation?.animations.count ?? "—")} label="Embedded clips" />
           <Metric value={label(camera).toUpperCase()} label="Camera" />
         </div>

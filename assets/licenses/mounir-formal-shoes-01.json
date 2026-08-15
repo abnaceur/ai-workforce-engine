@@ -1,0 +1,17 @@
+{
+  "id": "mounir-formal-shoes-01",
+  "name": "shoes01",
+  "author": "MakeHuman system authors",
+  "source": "MakeHuman Community — MakeHuman system assets",
+  "license": "CC0-1.0",
+  "sourceUrl": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+  "downloadUrl": "https://files2.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+  "downloadDate": "2026-08-15",
+  "modified": true,
+  "modifications": [
+    "fit to Mounir foot proportions",
+    "weight transfer to the canonical Mounir armature",
+    "PBR material conversion",
+    "GLB optimization"
+  ]
+}

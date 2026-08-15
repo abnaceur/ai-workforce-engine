@@ -4,4 +4,9 @@ dist/
 .DS_Store
 coverage/
 .vite/
+.tools/
+__pycache__/
+test-results/
+assets/avatars/mounir/blender/*.blend*
 assets/avatars/mounir/source/quaternius/original/*
+assets/avatars/mounir/source/makehuman/original/*

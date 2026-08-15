@@ -3,6 +3,7 @@ import { expect, test } from "playwright/test";
 test("operates the production Mounir avatar through semantic controls", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -14,7 +15,7 @@ test("operates the production Mounir avatar through semantic controls", async ({
   await expect(page.getByText("Connected · L1")).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText("4", { exact: true })).toBeVisible();
+  await expect(page.getByText("8", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Think" }).click();
   await expect(

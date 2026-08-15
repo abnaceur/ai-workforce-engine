@@ -10,7 +10,6 @@ import type {
 } from "@1122/avatar-protocol";
 import { CAMERA_PRESETS, EMOTION_MORPHS, REQUIRED_FACE, REQUIRED_VISEMES } from "./constants.js";
 import { createProceduralMounir, type ProceduralAvatar } from "./procedural-avatar.js";
-import { attachMounirV0Appearance } from "./MounirAppearance.js";
 import { createSkeletonAdapter, type HumanoidSkeleton } from "./SkeletonAdapter.js";
 
 type MorphMesh = THREE.Mesh & { morphTargetDictionary: Record<string, number>; morphTargetInfluences: number[] };
@@ -138,7 +137,6 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
           this.#bones.set(normalizeName(name), bone);
           this.#boneRest.set(normalizeName(name), bone.rotation.clone());
         }
-        if (manifest.appearance?.adapter === "mounir-v0-professional") attachMounirV0Appearance(this.#humanoid);
       }
       this.#fitModel(gltf.scene);
       await this.#loadExternalAnimations(manifest);

@@ -7,7 +7,13 @@ import { fileURLToPath, URL } from "node:url";
 const avatarRoot = fileURLToPath(new URL("../../assets/avatars", import.meta.url));
 
 function avatarAssets(): Plugin {
-  const productionFiles = ["mounir/manifest.json", "mounir/production/mounir-v0.glb", "mounir/thumbnail/mounir.webp"];
+  const productionFiles = [
+    "mounir/manifest.json",
+    "mounir/outfits/manifest.json",
+    "mounir/base/mounir-base.glb",
+    "mounir/production/mounir-formal-suit-01.glb",
+    "mounir/thumbnail/mounir.webp",
+  ];
   return {
     name: "1122-avatar-assets",
     configureServer(server) {

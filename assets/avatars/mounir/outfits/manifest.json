@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0",
+  "default": "formal-suit-01",
+  "outfits": {
+    "formal-suit-01": {
+      "model": "/avatars/mounir/production/mounir-formal-suit-01.glb",
+      "characterModel": "/avatars/mounir/production/mounir-formal-suit-01.glb",
+      "type": "adapted-existing-geometry",
+      "license": "CC0-1.0",
+      "source": "MakeHuman system assets: male_casualsuit06 + shoes01",
+      "active": true
+    }
+  }
+}

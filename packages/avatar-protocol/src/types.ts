@@ -1,6 +1,6 @@
 export const AVATAR_STATES = [
   "offline", "loading", "entering", "idle", "listening", "thinking",
-  "speaking", "presenting", "walking", "exiting",
+  "speaking", "presenting", "walking", "sitting", "exiting",
 ] as const;
 
 export const AVATAR_EMOTIONS = [
@@ -10,7 +10,7 @@ export const AVATAR_EMOTIONS = [
 
 export const AVATAR_GESTURES = [
   "idle", "listen", "think", "speak", "explain", "present", "agree",
-  "disagree", "success", "walk",
+  "disagree", "success", "walk", "sit",
 ] as const;
 
 export const VISEMES = [
@@ -43,7 +43,22 @@ export interface WorkerDefinition {
   id: string;
   name: string;
   role: string;
-  avatar: { id: string; model?: string };
+  avatar: { id: string; model?: string; outfit?: string };
+}
+
+export interface AvatarOutfitDefinition {
+  model: string;
+  characterModel: string;
+  type: string;
+  license: string;
+  source: string;
+  active: boolean;
+}
+
+export interface AvatarOutfitManifest {
+  schemaVersion: "1.0";
+  default?: string;
+  outfits: Record<string, AvatarOutfitDefinition>;
 }
 
 export interface AvatarCapabilities {
@@ -78,6 +93,7 @@ export interface AvatarManifest {
     additiveGestures?: AvatarGesture[];
   };
   capabilities: AvatarCapabilities;
+  defaultOutfit?: string;
   appearance?: { adapter: "native" | "mounir-v0-professional" };
   thumbnail?: string;
   defaultState: AvatarState;

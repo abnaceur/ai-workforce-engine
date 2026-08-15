@@ -9,6 +9,12 @@ npm install
 npm run dev
 ```
 
+The development server defaults to `127.0.0.1:1122`. Override it when needed:
+
+```bash
+AVATAR_LAB_HOST=0.0.0.0 AVATAR_LAB_PORT=3000 npm run dev
+```
+
 Open:
 
 - `http://localhost:1122/avatar-lab/mounir` — Mounir controls and acceptance sequence;
@@ -20,13 +26,13 @@ The lab exposes semantic state, gesture, gaze, and camera controls through `Avat
 
 - `@1122/avatar-protocol` — commands, events, manifest schema, and shared types.
 - `@1122/avatar-core` — controller, state machine, registry, capability types, and adapter contract.
-- `@1122/avatar-three` — GLB loading, Quaternius skeleton adaptation, `AnimationMixer`, crossfades, gaze, clothing layer, camera, and validation.
+- `@1122/avatar-three` — GLB loading, Quaternius skeleton adaptation, `AnimationMixer`, crossfades, gaze, camera, and validation.
 - `@1122/avatar-react` — reusable `<Avatar avatarId="mounir" />`, `<AvatarCanvas />`, and `<AvatarRuntime worker={worker} />` components.
 - `@1122/avatar-lab` — manual development and acceptance-test interface.
 
 ## Mounir asset
 
-`assets/avatars/mounir/production/mounir-v0.glb` is generated from the official CC0 Quaternius Standard downloads preserved under `source/quaternius/original/`. It is approximately 5.3 MB, normalized to roughly 1.80 m, and embeds only four source clips whose names were verified in the archive.
+`assets/avatars/mounir/base/mounir-base.glb` is generated from the official CC0 Quaternius Standard downloads preserved under `source/quaternius/original/`. It is normalized to roughly 1.80 m, includes Quaternius' rigged parted hair and beard, and embeds eight verified production clips, including sitting.
 
 Rebuild it without changing the original downloads:
 
@@ -34,7 +40,7 @@ Rebuild it without changing the original downloads:
 npm run assets:mounir
 ```
 
-The current V0 professional clothing is a non-destructive, bone-attached runtime layer informed by `design/mounir.png`. The free Standard pack does not include an editable `.blend`; the Blender source directory records that limitation and is ready for a future licensed source workflow.
+Mounir's default wardrobe loads `production/mounir-formal-suit-01.glb`, derived from the existing CC0 MakeHuman `male_casualsuit06` shirt/trouser geometry and `shoes01` footwear. The offline pipeline fits and binds those assets to the preserved Quaternius skeleton; it does not model replacement clothing. License records live under `assets/licenses/`, while `base/mounir-base.glb` remains the untouched reversible character source.
 
 ## Add another character
 
@@ -44,6 +50,8 @@ Place its assets under `assets/avatars/<id>/`, create a manifest with a model pa
 
 ```bash
 npm test
+npm run avatar:validate -- mounir
+npm run avatar:visual
 npm run typecheck
 npm run build
 ```

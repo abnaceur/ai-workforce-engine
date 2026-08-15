@@ -12,9 +12,13 @@ const originalRoot = join(assetRoot, "source/quaternius/original");
 const baseArchive = join(originalRoot, "Universal Base Characters[Standard].zip");
 const animationArchive = join(originalRoot, "Universal Animation Library[Standard].zip");
 const productionFile = join(assetRoot, "production/mounir-v0.glb");
+const baseFile = join(assetRoot, "base/mounir-base.glb");
 const workRoot = mkdtempSync(join(tmpdir(), "mounir-v0-"));
 
-const REQUIRED_CLIPS = ["Idle_Loop", "Idle_Talking_Loop", "Interact", "Walk_Formal_Loop"];
+const REQUIRED_CLIPS = [
+  "Idle_Loop", "Idle_Talking_Loop", "Interact", "Walk_Formal_Loop",
+  "Sitting_Enter", "Sitting_Idle_Loop", "Sitting_Talking_Loop", "Sitting_Exit",
+];
 
 function assertFile(path) {
   if (!existsSync(path)) throw new Error(`Missing source archive: ${path}`);
@@ -111,8 +115,9 @@ try {
   const normalizedScale = 1.8 / 1.82918;
   armature.setScale([normalizedScale, normalizedScale, normalizedScale]);
 
-  const hair = base.getRoot().listMaterials().find((material) => material.getName() === "MI_Hair_1");
-  hair?.setBaseColorFactor([0.22, 0.16, 0.14, 1]).setRoughnessFactor(0.82);
+  for (const hair of base.getRoot().listMaterials().filter((material) => material.getName() === "MI_Hair_1")) {
+    hair.setBaseColorFactor([0.1, 0.06, 0.045, 1]).setRoughnessFactor(0.84);
+  }
   base.getRoot().setExtras({
     avatarId: "mounir",
     avatarVersion: "0.1",
@@ -122,7 +127,10 @@ try {
 
   await base.transform(dedup(), prune(), unpartition());
   mkdirSync(join(assetRoot, "production"), { recursive: true });
-  writeFileSync(productionFile, await io.writeBinary(base));
+  mkdirSync(join(assetRoot, "base"), { recursive: true });
+  const binary = await io.writeBinary(base);
+  writeFileSync(productionFile, binary);
+  writeFileSync(baseFile, binary);
   console.log(`Built ${productionFile}`);
   console.log(`Included clips: ${REQUIRED_CLIPS.join(", ")}`);
 } finally {

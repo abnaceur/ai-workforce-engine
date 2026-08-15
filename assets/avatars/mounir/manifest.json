@@ -14,7 +14,7 @@
     ]
   },
   "model": {
-    "path": "/avatars/mounir/production/mounir-v0.glb",
+    "path": "/avatars/mounir/base/mounir-base.glb",
     "rig": "1122-humanoid-v1"
   },
   "skeleton": {
@@ -52,14 +52,17 @@
       "speaking": "Idle_Talking_Loop",
       "presenting": "Interact",
       "walking": "Walk_Formal_Loop",
+      "sitting": "Sitting_Idle_Loop",
       "exiting": "Idle_Loop",
       "listen": "Idle_Loop",
       "think": "Idle_Loop",
       "speak": "Idle_Talking_Loop",
       "explain": "Interact",
       "present": "Interact",
+      "agree": "Idle_Loop",
       "success": "Interact",
-      "walk": "Walk_Formal_Loop"
+      "walk": "Walk_Formal_Loop",
+      "sit": "Sitting_Enter"
     },
     "additiveGestures": ["think", "agree", "disagree", "explain", "present", "success"]
   },
@@ -74,13 +77,19 @@
     "visemes": false,
     "speech": false
   },
-  "appearance": {
-    "adapter": "mounir-v0-professional"
+  "clothing": {
+    "profile": "1122-clothing-v1",
+    "canonicalArmature": "1122-humanoid-v1",
+    "restPose": "t-pose",
+    "singleArmature": true,
+    "slots": ["upper-body", "lower-body", "feet"]
   },
+  "appearance": { "adapter": "native" },
+  "defaultOutfit": "formal-suit-01",
   "thumbnail": "/avatars/mounir/thumbnail/mounir.webp",
   "defaultState": "idle",
   "camera": {
-    "defaultDistance": 3.75,
+    "defaultDistance": 4.25,
     "defaultMode": "full-body"
   }
 }

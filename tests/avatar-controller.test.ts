@@ -41,7 +41,7 @@ describe("AvatarController", () => {
     controller.on("stateChanged", (event) => states.push(`${event.from}:${event.to}`));
     await controller.load("mounir");
     expect(adapter.load).toHaveBeenCalledWith(manifest);
-    expect(states).toEqual(["offline:entering", "entering:idle"]);
+    expect(states).toEqual(["offline:loading", "loading:entering", "entering:idle"]);
 
     controller.execute({ type: "avatar.command", avatarId: "mounir", command: { state: "speaking", emotion: "confident", gesture: "explain", lookAt: "user" } });
     expect(adapter.setState).toHaveBeenLastCalledWith("speaking", "idle");

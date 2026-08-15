@@ -48,6 +48,7 @@ export class AvatarController implements AvatarControllerApi {
     this.unload();
     this.#avatarId = id;
     try {
+      this.setState("loading");
       const manifest = await this.resolveManifest(id);
       const validation = await this.adapter.load(manifest);
       this.#emit("loaded", { type: "avatar.loaded", avatarId: id, validation, timestamp: Date.now() });

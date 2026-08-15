@@ -19,7 +19,7 @@ export const REQUIRED_VISEMES = ["sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS"
 export const CAMERA_PRESETS: Record<CameraMode, { position: [number, number, number]; target: [number, number, number] }> = {
   portrait: { position: [0, 1.58, 1.05], target: [0, 1.58, 0] },
   "half-body": { position: [0, 1.28, 2.4], target: [0, 1.25, 0] },
-  "full-body": { position: [0, 0.9, 3.75], target: [0, 0.9, 0] },
+  "full-body": { position: [0, 0.9, 4.25], target: [0, 0.9, 0] },
   meeting: { position: [0.28, 1.2, 2.85], target: [0, 1.16, 0] },
 };
 
