@@ -26,6 +26,7 @@ worker.created / provisioning / ready / idle / started / waiting
 worker.meeting / paused / error / offline
 task.created / claimed / started / plan.created / progress / waiting / resumed / completed / failed / cancelled / retried
 approval.required / approved / rejected / expired
+memory.created / deleted
 workstation.ready / stopped
 agent.thinking / tool.started / tool.completed
 speech.started / completed
@@ -37,6 +38,8 @@ Tool execution uses `agent.tool.started` and `agent.tool.completed`. Both carry 
 Task planning persists `task.plan.created` with the exact run, plan, and step count. Each step transition persists `task.progress` with run/plan/step correlation, the step status, computed percentage, and the bounded step title as its operator-facing message.
 
 Approval requests publish a task waiting event followed by `approval.required`. A decision publishes the approval terminal event followed by task resumed, all with worker/task/run/approval correlation. Task termination automatically rejects an unresolved gate and persists that rejection before the terminal task event.
+
+Memory creation and soft deletion persist content-free `memory.created` and `memory.deleted` events. The content, metadata, retrieval query, and result text never enter the event payload.
 
 New event versions must remain backward-compatible or receive a new event type/schema version. Consumers must not infer event data from log strings.
 

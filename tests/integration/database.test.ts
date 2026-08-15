@@ -93,6 +93,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "TaskEngine1722000005000" },
       { name: "TaskPlanning1722000006000" },
       { name: "ApprovalRequests1722000007000" },
+      { name: "MemoryRetrieval1722000008000" },
     ]);
   });
 

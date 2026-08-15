@@ -49,6 +49,8 @@ Each row in `task_plans` belongs to an exact task/run pair, so retries retain th
 
 `approval_requests` binds a proposed action to one worker, task, and run. It stores a bounded non-secret summary, expiry, operator decision, and one-time consumption timestamp. Composite foreign keys prevent cross-worker or cross-run attachment, while a partial unique index permits at most one unresolved gate per run.
 
+Memory entries use the same composite task/worker ownership rule. A partial GIN full-text index supports active-content retrieval, while worker/importance/time and tag indexes support bounded ranking and filtering without scanning or injecting the complete history into runtime context.
+
 ## Migrations and seed
 
 From the repository root, after setting `DATABASE_URL`:
