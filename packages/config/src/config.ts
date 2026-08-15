@@ -31,6 +31,14 @@ export interface AppConfig {
       maxConcurrency: number;
       timeoutMs: number;
     }>;
+    stt: Readonly<{
+      providerId?: string;
+      endpoint?: string;
+      apiKey?: string;
+      maxConcurrency: number;
+      timeoutMs: number;
+      maxAudioBytes: number;
+    }>;
   }>;
   readonly security: Readonly<{
     internalSecret?: string;
@@ -66,6 +74,14 @@ export interface SafeConfigSummary {
       apiKeyConfigured: boolean;
       maxConcurrency: number;
       timeoutMs: number;
+    }>;
+    stt: Readonly<{
+      providerId?: string;
+      endpointConfigured: boolean;
+      apiKeyConfigured: boolean;
+      maxConcurrency: number;
+      timeoutMs: number;
+      maxAudioBytes: number;
     }>;
   }>;
   readonly security: Readonly<{
@@ -288,6 +304,100 @@ function parseTTSConfig(
   });
 }
 
+function parseSTTConfig(
+  source: ConfigurationEnvironment,
+  environment: RuntimeEnvironment | undefined,
+  issues: ConfigIssue[],
+): AppConfig["speech"]["stt"] {
+  const providerId = source.STT_PROVIDER?.trim();
+  const endpointValue = source.STT_ENDPOINT?.trim();
+  const apiKey = source.STT_API_KEY;
+  const configured =
+    providerId !== undefined ||
+    endpointValue !== undefined ||
+    apiKey !== undefined;
+  if (
+    configured &&
+    (!providerId ||
+      !/^[a-z0-9][a-z0-9._-]*$/i.test(providerId) ||
+      providerId.length > 100)
+  )
+    issues.push({
+      key: "STT_PROVIDER",
+      message: "must be a valid provider id when STT is configured",
+    });
+  let endpoint: URL | undefined;
+  if (configured) {
+    try {
+      endpoint = endpointValue ? new URL(endpointValue) : undefined;
+    } catch {
+      endpoint = undefined;
+    }
+    if (
+      !endpoint ||
+      !["http:", "https:"].includes(endpoint.protocol) ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    )
+      issues.push({
+        key: "STT_ENDPOINT",
+        message: "must be an absolute HTTP(S) URL without embedded credentials",
+      });
+    else if (environment === "production" && endpoint.protocol !== "https:")
+      issues.push({
+        key: "STT_ENDPOINT",
+        message: "must use HTTPS in production",
+      });
+  }
+  if (
+    apiKey !== undefined &&
+    (!apiKey || apiKey.length < 16 || apiKey.length > 8_192)
+  )
+    issues.push({
+      key: "STT_API_KEY",
+      message: "must contain between 16 and 8192 characters",
+    });
+  if (configured && environment === "production" && !apiKey)
+    issues.push({
+      key: "STT_API_KEY",
+      message: "is required for configured production STT",
+    });
+  const maxConcurrency = parseIntegerRange(
+    "STT_MAX_CONCURRENCY",
+    source.STT_MAX_CONCURRENCY,
+    2,
+    1,
+    32,
+    issues,
+  );
+  const timeoutMs = parseIntegerRange(
+    "STT_TIMEOUT_MS",
+    source.STT_TIMEOUT_MS,
+    300_000,
+    1_000,
+    1_800_000,
+    issues,
+  );
+  const maxAudioBytes = parseIntegerRange(
+    "STT_MAX_AUDIO_BYTES",
+    source.STT_MAX_AUDIO_BYTES,
+    104_857_600,
+    1_024,
+    1_073_741_824,
+    issues,
+  );
+  return Object.freeze({
+    ...(providerId ? { providerId } : {}),
+    ...(endpoint ? { endpoint: endpoint.toString() } : {}),
+    ...(apiKey ? { apiKey } : {}),
+    maxConcurrency,
+    timeoutMs,
+    maxAudioBytes,
+  });
+}
+
 export function loadConfig(
   source: ConfigurationEnvironment = process.env,
 ): AppConfig {
@@ -303,6 +413,7 @@ export function loadConfig(
     issues,
   );
   const tts = parseTTSConfig(source, environment, issues);
+  const stt = parseSTTConfig(source, environment, issues);
 
   if (issues.length > 0 || !environment)
     throw new ConfigValidationError(issues);
@@ -312,7 +423,7 @@ export function loadConfig(
     server: Object.freeze({ host, port }),
     logging: Object.freeze({ level }),
     skills: Object.freeze({ root: skillsRoot }),
-    speech: Object.freeze({ tts }),
+    speech: Object.freeze({ tts, stt }),
     security: Object.freeze(internalSecret ? { internalSecret } : {}),
   });
 }
@@ -336,6 +447,16 @@ export function getSafeConfigSummary(config: AppConfig): SafeConfigSummary {
         apiKeyConfigured: config.speech.tts.apiKey !== undefined,
         maxConcurrency: config.speech.tts.maxConcurrency,
         timeoutMs: config.speech.tts.timeoutMs,
+      }),
+      stt: Object.freeze({
+        ...(config.speech.stt.providerId
+          ? { providerId: config.speech.stt.providerId }
+          : {}),
+        endpointConfigured: config.speech.stt.endpoint !== undefined,
+        apiKeyConfigured: config.speech.stt.apiKey !== undefined,
+        maxConcurrency: config.speech.stt.maxConcurrency,
+        timeoutMs: config.speech.stt.timeoutMs,
+        maxAudioBytes: config.speech.stt.maxAudioBytes,
       }),
     }),
     security: Object.freeze({

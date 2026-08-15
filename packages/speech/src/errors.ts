@@ -9,7 +9,18 @@ export type SpeechErrorCode =
   | "TTS_PROVIDER_RATE_LIMIT"
   | "TTS_PROVIDER_UNAVAILABLE"
   | "TTS_PROVIDER_RESPONSE"
-  | "TTS_AUDIO_LIMIT";
+  | "TTS_AUDIO_LIMIT"
+  | "STT_VALIDATION"
+  | "STT_PROVIDER_NOT_FOUND"
+  | "STT_MEDIA_UNSUPPORTED"
+  | "STT_QUEUE_FULL"
+  | "STT_CANCELLED"
+  | "STT_TIMEOUT"
+  | "STT_PROVIDER_AUTH"
+  | "STT_PROVIDER_RATE_LIMIT"
+  | "STT_PROVIDER_UNAVAILABLE"
+  | "STT_PROVIDER_RESPONSE"
+  | "STT_AUDIO_LIMIT";
 
 export class SpeechError extends Error {
   constructor(
@@ -29,6 +40,17 @@ export function classifyProviderFailure(error: unknown): SpeechError {
   return new SpeechError(
     "TTS_PROVIDER_UNAVAILABLE",
     "Speech provider is unavailable",
+    true,
+  );
+}
+
+export function classifySTTProviderFailure(error: unknown): SpeechError {
+  if (error instanceof SpeechError) return error;
+  if (error instanceof DOMException && error.name === "AbortError")
+    return new SpeechError("STT_CANCELLED", "Speech recognition was cancelled");
+  return new SpeechError(
+    "STT_PROVIDER_UNAVAILABLE",
+    "Speech recognition provider is unavailable",
     true,
   );
 }

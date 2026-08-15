@@ -1,8 +1,37 @@
-# Speech Synthesis
+# Speech
 
-`@1122/speech` defines the provider-neutral text-to-speech boundary and the production synthesis scheduler. Worker, chat, avatar, and task code do not import a provider SDK.
+`@1122/speech` defines provider-neutral speech boundaries and production schedulers. Worker, chat, avatar, meeting, and task code do not import provider SDKs.
 
-## Provider contract
+## Speech recognition
+
+An `STTProvider` declares its supported audio media types and whether it can preserve streaming input, timestamps, and speaker labels. It receives bounded audio as an `AsyncIterable<Uint8Array>` plus language, source, and cancellation metadata. The normalized result contains transcript text, optional confidence and duration, chronological timestamped segments, and provider/source identity.
+
+Audio sources are explicit:
+
+```text
+microphone — an operator capture session
+meeting    — a persisted meeting UUID with optional speaker identity
+upload     — a persisted workspace-file UUID
+```
+
+`HttpSTTProvider` is the first production adapter. It streams the request body to a configurable HTTP(S) endpoint and reads a bounded JSON result. Authorization remains inside the adapter. It rejects embedded URL credentials/query/fragment data, header injection, unsupported media declarations, oversized responses, provider authentication/rate-limit failures, and malformed result data using stable error codes.
+
+`SpeechRecognitionService.transcribe()` returns a cancellable handle immediately. It enforces bounded concurrency, queue depth, total timeout, declared and observed audio sizes, provider selection, and media support. Queued cancellation releases capacity and active cancellation aborts the provider signal. Timestamps and speaker labels are requested only when both the caller and provider support them.
+
+Recognition emits content-free lifecycle events:
+
+```text
+transcription.started
+transcription.completed
+transcription.cancelled
+transcription.failed
+```
+
+Events contain worker/transcription/source identity and a sanitized failure code only. Transcript text, audio, credentials, and raw provider responses never enter the event bus.
+
+## Speech synthesis
+
+### Provider contract
 
 A `TTSProvider` declares its ID, supported formats, and streaming capability, then accepts a structured request:
 
@@ -20,7 +49,7 @@ It returns content type, format, optional length/duration metadata, and an `Asyn
 
 `HttpTTSProvider` is the first production adapter. It sends a bounded JSON request to a configurable HTTP(S) endpoint and streams the response body without buffering it first. Authorization remains inside the adapter. It rejects URL credentials/query/fragment data, header injection, unsupported formats, non-audio content, oversized declared or streamed bodies, authentication failures, rate limits, and unavailable providers using stable error codes. Provider response bodies and raw error text are not retained.
 
-## Queue and cancellation
+### Queue and cancellation
 
 `SpeechSynthesisService.synthesize()` returns a handle immediately. The handle exposes the speech ID, current status, audio-result promise, and `cancel()` operation.
 
@@ -37,7 +66,7 @@ speech.failed
 
 Failure events contain a sanitized code, never requested text, credentials, provider bodies, or audio bytes.
 
-## Voice profiles
+### Voice profiles
 
 Voice profiles are provider-neutral and independently validated. Language uses a bounded BCP-47 subset; stability is 0–1, speed is 0.5–2, and pitch is -1–1. Style and tone are bounded descriptive settings.
 
@@ -45,6 +74,6 @@ Mounir's default profile is [voice.json](../workers/mounir/voice.json): professi
 
 ## Configuration
 
-Platform configuration accepts `TTS_PROVIDER`, `TTS_ENDPOINT`, `TTS_API_KEY`, `TTS_MAX_CONCURRENCY`, and `TTS_TIMEOUT_MS`. Production requires HTTPS and a provider credential whenever TTS is configured. Safe summaries expose configuration state only.
+Platform configuration accepts independent TTS and STT provider settings. Production requires HTTPS and a provider credential whenever either provider is configured. Safe summaries expose provider IDs, bounded numeric settings, and configuration booleans only.
 
-The normal integration suite uses a controlled local HTTP streaming server. It exercises the real Fetch/HTTP/stream boundary without making tests depend on a live commercial speech account.
+The normal integration suite uses controlled local HTTP streaming servers. It exercises the real Fetch/HTTP/stream boundaries in both directions without making tests depend on live commercial speech accounts.

@@ -85,6 +85,12 @@ export interface EventDataMap {
   "speech.completed": SpeechIdentityData;
   "speech.cancelled": SpeechIdentityData;
   "speech.failed": SpeechIdentityData & { readonly errorCode: string };
+  "transcription.started": TranscriptionIdentityData;
+  "transcription.completed": TranscriptionIdentityData;
+  "transcription.cancelled": TranscriptionIdentityData;
+  "transcription.failed": TranscriptionIdentityData & {
+    readonly errorCode: string;
+  };
   "meeting.joined": MeetingIdentityData;
   "meeting.left": MeetingIdentityData;
 }
@@ -141,6 +147,12 @@ interface SpeechIdentityData {
   readonly speechId: string;
 }
 
+interface TranscriptionIdentityData {
+  readonly workerId: string;
+  readonly transcriptionId: string;
+  readonly sourceKind: string;
+}
+
 interface MeetingIdentityData {
   readonly workerId: string;
   readonly meetingId: string;
@@ -169,7 +181,8 @@ export interface DomainEvent<Type extends EventType> {
       | "knowledge"
       | "workstation"
       | "meeting"
-      | "speech";
+      | "speech"
+      | "transcription";
     id: string;
   }>;
   readonly correlation?: Readonly<{

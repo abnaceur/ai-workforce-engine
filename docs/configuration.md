@@ -39,6 +39,21 @@ TTS remains optional for processes that do not synthesize audio. Supplying any p
 
 Configured production endpoints must use HTTPS. Safe diagnostics expose the provider ID, numeric limits, and configuration booleans—not the endpoint or credential value.
 
+## Speech recognition configuration
+
+STT remains optional for processes that do not transcribe audio. Supplying any provider, endpoint, or credential enables and validates the complete provider configuration.
+
+| Variable              | Required                  | Default     | Purpose                                                                  |
+| --------------------- | ------------------------- | ----------- | ------------------------------------------------------------------------ |
+| `STT_PROVIDER`        | When STT is configured    | None        | Registered provider identifier.                                          |
+| `STT_ENDPOINT`        | When STT is configured    | None        | Absolute provider HTTP endpoint without credentials, query, or fragment. |
+| `STT_API_KEY`         | Configured production STT | None        | Provider credential; 16–8192 characters.                                 |
+| `STT_MAX_CONCURRENCY` | No                        | `2`         | Simultaneous transcription streams, from 1 through 32.                   |
+| `STT_TIMEOUT_MS`      | No                        | `300000`    | Total transcription timeout, from 1000 through 1800000 ms.               |
+| `STT_MAX_AUDIO_BYTES` | No                        | `104857600` | Maximum declared or observed audio input, from 1024 through 1073741824.  |
+
+Configured production endpoints must use HTTPS. Safe diagnostics never expose STT endpoints, credentials, transcript text, or audio.
+
 ## Codex provider configuration
 
 `@1122/codex-adapter` validates provider configuration independently when the Codex runtime is composed. This avoids requiring AI credentials in platform processes that do not execute agent work.

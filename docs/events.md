@@ -33,6 +33,7 @@ workstation.ready / stopped
 agent.thinking / tool.started / tool.completed
 tool.presentation
 speech.started / completed / cancelled / failed
+transcription.started / completed / cancelled / failed
 meeting.joined / left
 ```
 
@@ -51,6 +52,8 @@ Conversational chat turns additionally persist `conversation.response.requested`
 Knowledge ingestion and deletion emit `knowledge.ingested` and `knowledge.deleted` with resource ID, worker ID, slug, and version. Reference content, metadata, and workspace-file details do not enter the event payload.
 
 Speech synthesis publishes `speech.started` before provider execution and one terminal `speech.completed`, `speech.cancelled`, or `speech.failed` event. Payloads contain only worker/speech identity and a sanitized failure code; requested text, provider credentials, and audio never enter the event bus.
+
+Speech recognition publishes `transcription.started` before provider execution and one terminal `transcription.completed`, `transcription.cancelled`, or `transcription.failed` event. Payloads contain worker/transcription/source identity and a sanitized failure code only; audio, transcript text, speaker labels, credentials, and provider response bodies stay outside the event stream.
 
 New event versions must remain backward-compatible or receive a new event type/schema version. Consumers must not infer event data from log strings.
 

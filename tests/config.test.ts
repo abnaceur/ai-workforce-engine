@@ -29,6 +29,11 @@ describe("loadConfig", () => {
         maxConcurrency: 1,
         timeoutMs: 120_000,
       });
+      expect(config.speech.stt).toEqual({
+        maxConcurrency: 2,
+        timeoutMs: 300_000,
+        maxAudioBytes: 104_857_600,
+      });
       expect(Object.isFrozen(config)).toBe(true);
       expect(Object.isFrozen(config.server)).toBe(true);
     },
@@ -135,6 +140,44 @@ describe("loadConfig", () => {
         TTS_ENDPOINT: "http://speech:8080",
       }),
     ).toThrowError(/TTS_ENDPOINT.*HTTPS.*TTS_API_KEY/s);
+  });
+
+  it("validates configurable STT providers and redacts their credentials", () => {
+    const sttSecret = "stt-provider-secret-value";
+    const config = loadConfig({
+      NODE_ENV: "production",
+      WORKFORCE_INTERNAL_SECRET: productionSecret,
+      STT_PROVIDER: "primary-transcriber",
+      STT_ENDPOINT: "https://speech.example.test/v1/transcribe",
+      STT_API_KEY: sttSecret,
+      STT_MAX_CONCURRENCY: "3",
+      STT_TIMEOUT_MS: "240000",
+      STT_MAX_AUDIO_BYTES: "52428800",
+    });
+    expect(config.speech.stt).toMatchObject({
+      providerId: "primary-transcriber",
+      maxConcurrency: 3,
+      timeoutMs: 240_000,
+      maxAudioBytes: 52_428_800,
+    });
+    const summary = getSafeConfigSummary(config);
+    expect(summary.speech.stt).toEqual({
+      providerId: "primary-transcriber",
+      endpointConfigured: true,
+      apiKeyConfigured: true,
+      maxConcurrency: 3,
+      timeoutMs: 240_000,
+      maxAudioBytes: 52_428_800,
+    });
+    expect(JSON.stringify(summary)).not.toContain(sttSecret);
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "production",
+        WORKFORCE_INTERNAL_SECRET: productionSecret,
+        STT_PROVIDER: "transcriber",
+        STT_ENDPOINT: "http://speech:8080",
+      }),
+    ).toThrowError(/STT_ENDPOINT.*HTTPS.*STT_API_KEY/s);
   });
 
   it("parses explicit non-secret values", () => {

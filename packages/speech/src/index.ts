@@ -2,4 +2,8 @@ export * from "./contracts.js";
 export * from "./errors.js";
 export * from "./http-provider.js";
 export * from "./service.js";
+export * from "./stt-contracts.js";
+export * from "./stt-http-provider.js";
+export * from "./stt-validation.js";
+export * from "./recognition-service.js";
 export * from "./validation.js";
