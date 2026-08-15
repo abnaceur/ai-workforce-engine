@@ -70,6 +70,7 @@ describe("PostgreSQL persistence foundation", () => {
     expect(migrations).toEqual([
       { name: "InitialWorkforceSchema1722000000000" },
       { name: "DomainVersioning1722000001000" },
+      { name: "SkillDefinitions1722000002000" },
     ]);
   });
 

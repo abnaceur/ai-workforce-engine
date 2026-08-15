@@ -13,6 +13,7 @@
     { "path": "../../packages/database" },
     { "path": "../../packages/events" },
     { "path": "../realtime" },
+    { "path": "../../packages/skills" },
     { "path": "../../packages/worker-core" },
     { "path": "../../packages/worker-protocol" }
   ]

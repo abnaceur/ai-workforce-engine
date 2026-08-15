@@ -2,6 +2,12 @@ import type { DynamicModule, OnApplicationShutdown } from "@nestjs/common";
 import { Inject, Injectable, Module } from "@nestjs/common";
 import { InMemoryEventBus, type EventBus } from "@1122/events";
 import {
+  PostgresSkillRepository,
+  SkillFileLoader,
+  SkillService,
+  type SkillRepository,
+} from "@1122/skills";
+import {
   DomainService,
   PostgresDomainRepository,
   PostgresWorkerRepository,
@@ -16,10 +22,16 @@ import {
   DOMAIN_REPOSITORY,
   DOMAIN_SERVICE,
   EVENT_BUS,
+  SKILL_REPOSITORY,
+  SKILL_SERVICE,
   WORKER_REPOSITORY,
   WORKER_SERVICE,
 } from "./tokens.js";
 import { DomainsController } from "./domains/domains.controller.js";
+import {
+  SkillsController,
+  WorkerSkillsController,
+} from "./skills/skills.controller.js";
 import { WorkersController } from "./workers/workers.controller.js";
 
 @Injectable()
@@ -38,13 +50,31 @@ export class ApiModule {
   static register(
     dataSource: DataSource,
     eventBus: EventBus = new InMemoryEventBus(),
+    skillsRoot = "skills",
   ): DynamicModule {
     return {
       module: ApiModule,
-      controllers: [DomainsController, WorkersController],
+      controllers: [
+        DomainsController,
+        SkillsController,
+        WorkerSkillsController,
+        WorkersController,
+      ],
       providers: [
         { provide: DATABASE_SOURCE, useValue: dataSource },
         { provide: EVENT_BUS, useValue: eventBus },
+        {
+          provide: SKILL_REPOSITORY,
+          useFactory: (source: DataSource): SkillRepository =>
+            new PostgresSkillRepository(source),
+          inject: [DATABASE_SOURCE],
+        },
+        {
+          provide: SKILL_SERVICE,
+          useFactory: (repository: SkillRepository): SkillService =>
+            new SkillService(repository, new SkillFileLoader(skillsRoot)),
+          inject: [SKILL_REPOSITORY],
+        },
         {
           provide: DOMAIN_REPOSITORY,
           useFactory: (source: DataSource): DomainRepository =>

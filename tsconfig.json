@@ -4,6 +4,7 @@
     { "path": "packages/config" },
     { "path": "packages/database" },
     { "path": "packages/events" },
+    { "path": "packages/skills" },
     { "path": "packages/worker-protocol" },
     { "path": "packages/worker-core" },
     { "path": "packages/avatar-protocol" },

@@ -20,6 +20,9 @@ export interface AppConfig {
   readonly logging: Readonly<{
     level: LogLevel;
   }>;
+  readonly skills: Readonly<{
+    root: string;
+  }>;
   readonly security: Readonly<{
     internalSecret?: string;
   }>;
@@ -46,6 +49,7 @@ export interface SafeConfigSummary {
   readonly environment: RuntimeEnvironment;
   readonly server: AppConfig["server"];
   readonly logging: AppConfig["logging"];
+  readonly skills: AppConfig["skills"];
   readonly security: Readonly<{
     internalSecretConfigured: boolean;
   }>;
@@ -94,6 +98,18 @@ function parseHost(value: string | undefined, issues: ConfigIssue[]): string {
   if (!value.trim()) {
     issues.push({ key: "WORKFORCE_HOST", message: "must not be empty" });
     return "127.0.0.1";
+  }
+  return value;
+}
+
+function parseSkillsRoot(
+  value: string | undefined,
+  issues: ConfigIssue[],
+): string {
+  if (value === undefined) return "skills";
+  if (!value.trim()) {
+    issues.push({ key: "SKILLS_ROOT", message: "must not be empty" });
+    return "skills";
   }
   return value;
 }
@@ -150,6 +166,7 @@ export function loadConfig(
   const host = parseHost(source.WORKFORCE_HOST, issues);
   const port = parsePort(source.WORKFORCE_PORT, issues);
   const level = parseLogLevel(source.LOG_LEVEL, environment, issues);
+  const skillsRoot = parseSkillsRoot(source.SKILLS_ROOT, issues);
   const internalSecret = parseInternalSecret(
     source.WORKFORCE_INTERNAL_SECRET,
     environment,
@@ -163,6 +180,7 @@ export function loadConfig(
     environment,
     server: Object.freeze({ host, port }),
     logging: Object.freeze({ level }),
+    skills: Object.freeze({ root: skillsRoot }),
     security: Object.freeze(internalSecret ? { internalSecret } : {}),
   });
 }
@@ -176,6 +194,7 @@ export function getSafeConfigSummary(config: AppConfig): SafeConfigSummary {
     environment: config.environment,
     server: config.server,
     logging: config.logging,
+    skills: config.skills,
     security: Object.freeze({
       internalSecretConfigured: config.security.internalSecret !== undefined,
     }),

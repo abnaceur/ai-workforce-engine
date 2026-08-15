@@ -1,4 +1,5 @@
 import { loadConfig } from "@1122/config";
+import { resolve } from "node:path";
 import {
   initializeDatabase,
   loadDatabaseConfig,
@@ -17,5 +18,6 @@ if (!config.security.internalSecret)
 
 const app = await createApiApplication(dataSource, {
   realtimeSecret: config.security.internalSecret,
+  skillsRoot: resolve(process.cwd(), config.skills.root),
 });
 await app.listen(config.server.port, config.server.host);

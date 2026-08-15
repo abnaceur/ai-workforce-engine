@@ -34,7 +34,7 @@ meeting_sessions
 audit_logs
 ```
 
-The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; domain versions, task runs, events, and audit history are retained instead of soft-deleted.
+The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; domain versions, versioned skill snapshots, task runs, events, and audit history are retained instead of soft-deleted. Skill rows contain the normalized definition path, SHA-256 content hash, allowed tools, and complete parsed definition snapshot.
 
 ## Migrations and seed
 

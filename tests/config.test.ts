@@ -24,6 +24,7 @@ describe("loadConfig", () => {
       expect(config.environment).toBe(environment);
       expect(config.server).toEqual({ host: "127.0.0.1", port: 1122 });
       expect(config.logging.level).toBe(defaultLogLevel);
+      expect(config.skills).toEqual({ root: "skills" });
       expect(Object.isFrozen(config)).toBe(true);
       expect(Object.isFrozen(config.server)).toBe(true);
     },
@@ -49,8 +50,11 @@ describe("loadConfig", () => {
         WORKFORCE_HOST: " ",
         WORKFORCE_PORT: "70000",
         LOG_LEVEL: "verbose",
+        SKILLS_ROOT: " ",
       }),
-    ).toThrowError(/NODE_ENV.*WORKFORCE_HOST.*WORKFORCE_PORT.*LOG_LEVEL/);
+    ).toThrowError(
+      /NODE_ENV.*WORKFORCE_HOST.*WORKFORCE_PORT.*LOG_LEVEL.*SKILLS_ROOT/,
+    );
   });
 
   it("requires a strong internal secret in production", () => {
@@ -101,10 +105,12 @@ describe("loadConfig", () => {
         WORKFORCE_HOST: "0.0.0.0",
         WORKFORCE_PORT: "3000",
         LOG_LEVEL: "warn",
+        SKILLS_ROOT: "/srv/workforce/skills",
       }),
     ).toMatchObject({
       server: { host: "0.0.0.0", port: 3000 },
       logging: { level: "warn" },
+      skills: { root: "/srv/workforce/skills" },
     });
   });
 });

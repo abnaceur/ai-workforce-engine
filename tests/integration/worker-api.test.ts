@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { createApiApplication } from "../../apps/api/src/application.js";
 import {
@@ -12,7 +15,13 @@ import {
   type AnyDomainEvent,
   type WorkerLifecycleEventType,
 } from "@1122/events";
-import type { Domain, DomainVersion, Worker } from "@1122/worker-protocol";
+import type {
+  Domain,
+  DomainVersion,
+  LoadedSkill,
+  Skill,
+  Worker,
+} from "@1122/worker-protocol";
 import type { INestApplication } from "@nestjs/common";
 import type { DataSource } from "typeorm";
 import { io, type Socket } from "socket.io-client";
@@ -33,8 +42,61 @@ describe("Worker API with PostgreSQL", () => {
   let baseUrl = "";
   let domainId = "";
   let eventBus: InMemoryEventBus;
+  let skillsRoot: string | undefined;
   const publishedEvents: AnyDomainEvent[] = [];
   const realtimeSecret = "realtime-integration-secret-000001";
+  const skillDefinition = (
+    version = 1,
+    description = "Verify sources.",
+  ) => `# Research
+
+## Metadata
+slug: social-research
+name: Social Research
+version: ${version}
+description: ${description}
+
+## Purpose
+Produce verified marketing research.
+
+## Inputs
+- A research objective
+
+## Outputs
+- A sourced brief
+
+## Constraints
+- Do not fabricate facts
+
+## Allowed tools
+- browser
+- search
+
+## Validation
+- Every factual claim has a source
+
+## Failure handling
+- Report evidence gaps
+`;
+
+  async function writeSkillFixtures(): Promise<void> {
+    if (!skillsRoot) throw new Error("skills test root is not initialized");
+    await writeFile(
+      join(skillsRoot, "research", "SKILL.md"),
+      skillDefinition(),
+      "utf8",
+    );
+    await writeFile(
+      join(skillsRoot, "research-v2", "SKILL.md"),
+      skillDefinition(2, "Verify and rank sources."),
+      "utf8",
+    );
+    await writeFile(
+      join(skillsRoot, "invalid", "SKILL.md"),
+      "# Invalid skill",
+      "utf8",
+    );
+  }
 
   async function request<T>(
     path: string,
@@ -71,6 +133,13 @@ describe("Worker API with PostgreSQL", () => {
   }
 
   beforeAll(async () => {
+    skillsRoot = await mkdtemp(join(tmpdir(), "workforce-api-skills-"));
+    await Promise.all(
+      ["research", "research-v2", "invalid"].map((path) =>
+        mkdir(join(skillsRoot ?? "", path)),
+      ),
+    );
+    await writeSkillFixtures();
     const postgres = await startTestPostgres();
     containerName = postgres.containerName;
     dataSource = await initializeDatabase({
@@ -99,6 +168,7 @@ describe("Worker API with PostgreSQL", () => {
       logger: false,
       eventBus,
       realtimeSecret,
+      skillsRoot,
     });
     await app.listen(0, "127.0.0.1");
     const address = app.getHttpServer().address() as { port: number };
@@ -107,6 +177,7 @@ describe("Worker API with PostgreSQL", () => {
 
   beforeEach(async () => {
     await dataSource?.query("TRUNCATE TABLE workers CASCADE");
+    await dataSource?.query("TRUNCATE TABLE skills CASCADE");
     await dataSource?.query(
       `DELETE FROM domain_versions
        WHERE domain_id IN (
@@ -116,12 +187,14 @@ describe("Worker API with PostgreSQL", () => {
     );
     await dataSource?.query("DELETE FROM domains WHERE id <> $1", [domainId]);
     publishedEvents.length = 0;
+    await writeSkillFixtures();
   });
 
   afterAll(async () => {
     await app?.close();
     if (dataSource?.isInitialized) await dataSource.destroy();
     await stopTestPostgres(containerName);
+    if (skillsRoot) await rm(skillsRoot, { recursive: true, force: true });
   });
 
   it("creates, retrieves, lists, updates, and soft-deletes a worker", async () => {
@@ -664,5 +737,125 @@ describe("Worker API with PostgreSQL", () => {
       ).status,
     ).toBe(404);
     expect((await request(`/domains/${randomUUID()}`)).status).toBe(404);
+  });
+
+  it("registers immutable skill versions from SKILL.md files", async () => {
+    const registered = await request<LoadedSkill>("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "research/SKILL.md" }),
+    });
+    expect(registered.status).toBe(201);
+    expect(registered.body).toMatchObject({
+      slug: "social-research",
+      version: 1,
+      definitionPath: "research/SKILL.md",
+      allowedTools: ["browser", "search"],
+      definition: {
+        purpose: "Produce verified marketing research.",
+        failureHandling: ["Report evidence gaps"],
+      },
+    });
+    expect(registered.body.contentHash).toMatch(/^[a-f0-9]{64}$/);
+
+    const idempotent = await request<LoadedSkill>("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "research/SKILL.md" }),
+    });
+    expect(idempotent.body.id).toBe(registered.body.id);
+
+    if (!skillsRoot) throw new Error("skills test root is not initialized");
+    await writeFile(
+      join(skillsRoot, "research", "SKILL.md"),
+      skillDefinition(1, "Changed without a version bump."),
+      "utf8",
+    );
+    const conflict = await request("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "research/SKILL.md" }),
+    });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body).toMatchObject({ code: "SKILL_VERSION_CONFLICT" });
+    expect(
+      (await request<LoadedSkill>(`/skills/${registered.body.id}`)).body
+        .definition.description,
+    ).toBe("Verify sources.");
+
+    const second = await request<LoadedSkill>("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "research-v2/SKILL.md" }),
+    });
+    expect(second.body).toMatchObject({ slug: "social-research", version: 2 });
+
+    const list = await request<Skill[]>("/skills");
+    expect(list.body.map(({ id, version }) => ({ id, version }))).toEqual([
+      { id: second.body.id, version: 2 },
+      { id: registered.body.id, version: 1 },
+    ]);
+    expect((await request(`/skills/${registered.body.id}`)).status).toBe(200);
+    expect((await request(`/skills/${randomUUID()}`)).status).toBe(404);
+  });
+
+  it("assigns many versioned skills to a worker idempotently", async () => {
+    const skill = await request<LoadedSkill>("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "research/SKILL.md" }),
+    });
+    const worker = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker(),
+    });
+    const assignmentPath = `/workers/${worker.body.id}/skills/${skill.body.id}`;
+    expect((await request(assignmentPath, { method: "POST" })).status).toBe(
+      204,
+    );
+    expect((await request(assignmentPath, { method: "POST" })).status).toBe(
+      204,
+    );
+    const assigned = await request<Skill[]>(
+      `/workers/${worker.body.id}/skills`,
+    );
+    expect(assigned.body.map(({ id }) => id)).toEqual([skill.body.id]);
+
+    expect((await request(assignmentPath, { method: "DELETE" })).status).toBe(
+      204,
+    );
+    expect((await request(assignmentPath, { method: "DELETE" })).status).toBe(
+      204,
+    );
+    expect(
+      (await request<Skill[]>(`/workers/${worker.body.id}/skills`)).body,
+    ).toEqual([]);
+
+    expect(
+      (
+        await request(`/workers/${randomUUID()}/skills/${skill.body.id}`, {
+          method: "POST",
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(`/workers/${worker.body.id}/skills/${randomUUID()}`, {
+          method: "POST",
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it("rejects invalid skill definitions and filesystem paths", async () => {
+    expect(
+      (
+        await request("/skills/register", {
+          method: "POST",
+          body: JSON.stringify({ definitionPath: "../outside/SKILL.md" }),
+        })
+      ).status,
+    ).toBe(400);
+    const invalid = await request("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "invalid/SKILL.md" }),
+    });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body).toMatchObject({ code: "SKILL_DEFINITION_INVALID" });
   });
 });

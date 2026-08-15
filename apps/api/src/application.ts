@@ -6,16 +6,19 @@ import { type INestApplication, Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { InMemoryEventBus, type EventBus } from "@1122/events";
 import { RealtimeGateway } from "@1122/realtime";
+import { resolve } from "node:path";
 import type { DataSource } from "typeorm";
 
 import { ApiModule } from "./api.module.js";
 import { DomainErrorFilter } from "./domains/domain-error.filter.js";
+import { SkillErrorFilter } from "./skills/skill-error.filter.js";
 import { WorkerErrorFilter } from "./workers/worker-error.filter.js";
 
 export interface ApiApplicationOptions {
   readonly logger?: false;
   readonly eventBus?: EventBus;
   readonly realtimeSecret?: string;
+  readonly skillsRoot?: string;
 }
 
 interface AccessRequest {
@@ -40,7 +43,11 @@ export async function createApiApplication(
 ): Promise<INestApplication> {
   const eventBus = options.eventBus ?? new InMemoryEventBus();
   const app = await NestFactory.create(
-    ApiModule.register(dataSource, eventBus),
+    ApiModule.register(
+      dataSource,
+      eventBus,
+      options.skillsRoot ?? resolve(process.cwd(), "skills"),
+    ),
     {
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     },
@@ -83,7 +90,11 @@ export async function createApiApplication(
       stopAtFirstError: false,
     }),
   );
-  app.useGlobalFilters(new WorkerErrorFilter(), new DomainErrorFilter());
+  app.useGlobalFilters(
+    new WorkerErrorFilter(),
+    new DomainErrorFilter(),
+    new SkillErrorFilter(),
+  );
   if (options.realtimeSecret) {
     const gateway = new RealtimeGateway(app.getHttpServer(), eventBus, {
       secret: options.realtimeSecret,

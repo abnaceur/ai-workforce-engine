@@ -20,6 +20,7 @@ There is no silent fallback to development.
 | `WORKFORCE_HOST`            | No         | `127.0.0.1`                                                    | Listener host for platform HTTP services.                                                     |
 | `WORKFORCE_PORT`            | No         | `1122`                                                         | Listener port; must be an integer from 1 through 65535.                                       |
 | `LOG_LEVEL`                 | No         | `debug` in development, `silent` in test, `info` in production | Structured-log threshold.                                                                     |
+| `SKILLS_ROOT`               | No         | `skills`                                                       | Filesystem root containing loadable `SKILL.md` definitions.                                   |
 | `WORKFORCE_INTERNAL_SECRET` | Production | None                                                           | Internal signing/authentication secret; when supplied it must contain at least 32 characters. |
 
 Secrets must be injected through the process environment or the deployment platform's secrets mechanism. They must not be placed in committed files, command-line arguments, prompts, task context, or logs.
