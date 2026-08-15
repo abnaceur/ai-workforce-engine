@@ -26,9 +26,18 @@ export interface EventDataMap {
     readonly reason: string;
   };
   "task.resumed": TaskIdentityData & { readonly runId: string };
+  "task.plan.created": TaskIdentityData & {
+    readonly runId: string;
+    readonly planId: string;
+    readonly stepCount: number;
+  };
   "task.progress": TaskIdentityData & {
     readonly progress: number;
     readonly message?: string;
+    readonly runId?: string;
+    readonly planId?: string;
+    readonly stepId?: string;
+    readonly stepStatus?: string;
   };
   "task.completed": TaskIdentityData & { readonly runId: string };
   "task.failed": TaskIdentityData & {

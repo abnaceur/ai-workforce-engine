@@ -26,6 +26,8 @@ tools
 worker_tools
 tasks
 task_runs
+task_plans
+task_plan_steps
 worker_events
 domain_versions
 memory_entries
@@ -42,6 +44,8 @@ The schema includes PostgreSQL enums, check constraints, foreign keys, partial u
 
 Task idempotency is scoped to the owning worker. `task_runs` includes an automatic update timestamp and a partial unique index that permits at most one active attempt per task while retaining every terminal attempt.
 
+Each row in `task_plans` belongs to an exact task/run pair, so retries retain their original plan and may create a new one. Ordered `task_plan_steps` have database-enforced unique positions and at most one in-progress step per plan. Plan and step status enums, progress bounds, foreign keys, timestamps, and indexes make progress queryable without reconstructing it from event text.
+
 ## Migrations and seed
 
 From the repository root, after setting `DATABASE_URL`:
@@ -57,4 +61,4 @@ Application services should call `initializeDatabase`, then run approved migrati
 
 ## Integration testing
 
-`npm run test:integration` starts a disposable `postgres:17-alpine` container on a random loopback port, applies the migrations twice, executes real SQL, and destroys the container. Docker is therefore required for the database integration gate. The suite verifies the complete table set, migration idempotency, seed idempotency, constraints, foreign keys, workspace-file provenance and ownership, soft-delete replacement, timestamp behavior, and transaction rollback.
+`npm run test:integration` starts a disposable `postgres:17-alpine` container on a random loopback port, applies the migrations twice, executes real SQL, and destroys the container. Docker is therefore required for the database integration gate. The suite verifies the complete table set, migration idempotency, seed idempotency, constraints, foreign keys, workspace-file provenance and ownership, task-plan/run isolation, soft-delete replacement, timestamp behavior, and transaction rollback.

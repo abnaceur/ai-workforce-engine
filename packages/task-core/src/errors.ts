@@ -1,4 +1,9 @@
-import type { TaskRunStatus, TaskStatus } from "@1122/task-protocol";
+import type {
+  TaskPlanStatus,
+  TaskPlanStepStatus,
+  TaskRunStatus,
+  TaskStatus,
+} from "@1122/task-protocol";
 
 export class TaskNotFoundError extends Error {
   readonly code = "TASK_NOT_FOUND";
@@ -60,5 +65,59 @@ export class DuplicateTaskIdempotencyError extends Error {
   constructor() {
     super("Task idempotency key already exists for this worker");
     this.name = "DuplicateTaskIdempotencyError";
+  }
+}
+
+export class TaskPlanNotFoundError extends Error {
+  readonly code = "TASK_PLAN_NOT_FOUND";
+
+  constructor() {
+    super("Task plan was not found");
+    this.name = "TaskPlanNotFoundError";
+  }
+}
+
+export class TaskPlanStepNotFoundError extends Error {
+  readonly code = "TASK_PLAN_STEP_NOT_FOUND";
+
+  constructor() {
+    super("Task plan step was not found");
+    this.name = "TaskPlanStepNotFoundError";
+  }
+}
+
+export class DuplicateTaskPlanError extends Error {
+  readonly code = "TASK_PLAN_CONFLICT";
+
+  constructor() {
+    super("A task plan already exists for this run");
+    this.name = "DuplicateTaskPlanError";
+  }
+}
+
+export class InvalidTaskPlanStateError extends Error {
+  readonly code = "TASK_PLAN_STATE_INVALID";
+
+  constructor(action: string, readonly status: TaskPlanStatus) {
+    super(`Cannot ${action} a task plan in ${status} state`);
+    this.name = "InvalidTaskPlanStateError";
+  }
+}
+
+export class InvalidTaskPlanStepStateError extends Error {
+  readonly code = "TASK_PLAN_STEP_STATE_INVALID";
+
+  constructor(action: string, readonly status: TaskPlanStepStatus) {
+    super(`Cannot ${action} a task plan step in ${status} state`);
+    this.name = "InvalidTaskPlanStepStateError";
+  }
+}
+
+export class TaskPlanOrderError extends Error {
+  readonly code = "TASK_PLAN_ORDER_INVALID";
+
+  constructor() {
+    super("Task plan steps must execute in order");
+    this.name = "TaskPlanOrderError";
   }
 }

@@ -66,6 +66,8 @@ describe("PostgreSQL persistence foundation", () => {
         "permission_policies",
         "schema_migrations",
         "skills",
+        "task_plan_steps",
+        "task_plans",
         "task_runs",
         "tasks",
         "tools",
@@ -88,6 +90,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "PermissionPolicies1722000003000" },
       { name: "WorkspaceFiles1722000004000" },
       { name: "TaskEngine1722000005000" },
+      { name: "TaskPlanning1722000006000" },
     ]);
   });
 

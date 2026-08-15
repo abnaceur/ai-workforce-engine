@@ -9,6 +9,7 @@ import { SkillDefinitions1722000002000 } from "./migrations/1722000002000-SkillD
 import { PermissionPolicies1722000003000 } from "./migrations/1722000003000-PermissionPolicies.js";
 import { WorkspaceFiles1722000004000 } from "./migrations/1722000004000-WorkspaceFiles.js";
 import { TaskEngine1722000005000 } from "./migrations/1722000005000-TaskEngine.js";
+import { TaskPlanning1722000006000 } from "./migrations/1722000006000-TaskPlanning.js";
 
 export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
   return new DataSource({
@@ -25,6 +26,7 @@ export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
       PermissionPolicies1722000003000,
       WorkspaceFiles1722000004000,
       TaskEngine1722000005000,
+      TaskPlanning1722000006000,
     ],
     logging: false,
     extra: { max: config.poolSize },

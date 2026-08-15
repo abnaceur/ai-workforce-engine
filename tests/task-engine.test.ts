@@ -1,16 +1,26 @@
 import {
   InvalidTaskRunStateError,
   InvalidTaskStateError,
+  InvalidTaskPlanStateError,
+  InvalidTaskPlanStepStateError,
   TaskValidationError,
+  normalizeCreateTaskPlanInput,
   normalizeCreateTaskInput,
   transitionTaskRunState,
   transitionTaskState,
+  transitionTaskPlanState,
+  transitionTaskPlanStepState,
+  validateCompleteTaskPlanStepInput,
   validateClaimTaskInput,
   validateFailTaskInput,
 } from "@1122/task-core";
 import {
   TASK_RUN_STATUSES,
   TASK_STATUSES,
+  TASK_PLAN_STATUSES,
+  TASK_PLAN_STEP_STATUSES,
+  type TaskPlanStatus,
+  type TaskPlanStepStatus,
   type TaskRunStatus,
   type TaskStatus,
 } from "@1122/task-protocol";
@@ -38,6 +48,19 @@ const runTransitions = {
   complete: { running: "completed" },
   fail: { pending: "failed", running: "failed", waiting: "failed" },
   cancel: { pending: "cancelled", running: "cancelled", waiting: "cancelled" },
+} as const;
+
+const planTransitions = {
+  complete: { active: "completed" },
+  fail: { active: "failed" },
+  cancel: { active: "cancelled" },
+} as const;
+
+const planStepTransitions = {
+  start: { pending: "in_progress" },
+  complete: { in_progress: "completed" },
+  fail: { in_progress: "failed" },
+  cancel: { pending: "cancelled", in_progress: "cancelled" },
 } as const;
 
 describe("task engine state machines", () => {
@@ -91,6 +114,43 @@ describe("task engine state machines", () => {
     }
   });
 
+  it("accepts exactly the canonical plan and step transitions", () => {
+    for (const [action, accepted] of Object.entries(planTransitions)) {
+      for (const status of TASK_PLAN_STATUSES) {
+        const expected = accepted[status as keyof typeof accepted] as
+          | TaskPlanStatus
+          | undefined;
+        if (expected)
+          expect(transitionTaskPlanState(
+            status,
+            action as Parameters<typeof transitionTaskPlanState>[1],
+          )).toBe(expected);
+        else
+          expect(() => transitionTaskPlanState(
+            status,
+            action as Parameters<typeof transitionTaskPlanState>[1],
+          )).toThrowError(InvalidTaskPlanStateError);
+      }
+    }
+    for (const [action, accepted] of Object.entries(planStepTransitions)) {
+      for (const status of TASK_PLAN_STEP_STATUSES) {
+        const expected = accepted[status as keyof typeof accepted] as
+          | TaskPlanStepStatus
+          | undefined;
+        if (expected)
+          expect(transitionTaskPlanStepState(
+            status,
+            action as Parameters<typeof transitionTaskPlanStepState>[1],
+          )).toBe(expected);
+        else
+          expect(() => transitionTaskPlanStepState(
+            status,
+            action as Parameters<typeof transitionTaskPlanStepState>[1],
+          )).toThrowError(InvalidTaskPlanStepStateError);
+      }
+    }
+  });
+
   it("normalizes safe inputs and rejects invalid task, runtime, and failure data", () => {
     const normalized = normalizeCreateTaskInput({
       workerId: randomUUID(),
@@ -125,6 +185,36 @@ describe("task engine state machines", () => {
     })).toThrowError(TaskValidationError);
     expect(() => validateFailTaskInput({
       error: { code: "BAD CODE", category: "AGENT", retryable: false },
+    })).toThrowError(TaskValidationError);
+  });
+
+  it("normalizes bounded multi-step plans and rejects unusable plans", () => {
+    expect(normalizeCreateTaskPlanInput({
+      summary: "  Research, execute, and validate  ",
+      steps: [
+        { title: " Research ", objective: " Find reliable sources " },
+        { title: " Deliver ", objective: " Produce the result " },
+      ],
+    })).toEqual({
+      summary: "Research, execute, and validate",
+      steps: [
+        { title: "Research", objective: "Find reliable sources" },
+        { title: "Deliver", objective: "Produce the result" },
+      ],
+    });
+    expect(() => normalizeCreateTaskPlanInput({
+      summary: "Too short",
+      steps: [{ title: "Only", objective: "One step" }],
+    })).toThrowError(TaskValidationError);
+    expect(() => normalizeCreateTaskPlanInput({
+      summary: "Invalid step",
+      steps: [
+        { title: "First", objective: "Valid" },
+        { title: " ", objective: "Invalid" },
+      ],
+    })).toThrowError(TaskValidationError);
+    expect(() => validateCompleteTaskPlanStepInput({
+      output: { score: Number.POSITIVE_INFINITY },
     })).toThrowError(TaskValidationError);
   });
 });

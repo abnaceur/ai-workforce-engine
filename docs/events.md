@@ -24,7 +24,7 @@ The initial registry covers:
 ```text
 worker.created / provisioning / ready / idle / started / waiting
 worker.meeting / paused / error / offline
-task.created / claimed / started / progress / waiting / resumed / completed / failed / cancelled / retried
+task.created / claimed / started / plan.created / progress / waiting / resumed / completed / failed / cancelled / retried
 workstation.ready / stopped
 agent.thinking / tool.started / tool.completed
 speech.started / completed
@@ -32,6 +32,8 @@ meeting.joined / left
 ```
 
 Tool execution uses `agent.tool.started` and `agent.tool.completed`. Both carry worker/task/run correlation and a unique tool-call ID; completion adds only a success flag. Inputs, outputs, credentials, and error messages do not enter the event envelope.
+
+Task planning persists `task.plan.created` with the exact run, plan, and step count. Each step transition persists `task.progress` with run/plan/step correlation, the step status, computed percentage, and the bounded step title as its operator-facing message.
 
 New event versions must remain backward-compatible or receive a new event type/schema version. Consumers must not infer event data from log strings.
 

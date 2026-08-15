@@ -46,3 +46,20 @@ Exhausted jobs remain inspectable in the primary queue and are copied to an expl
 Queued cancellation removes the job immediately. Active cancellation writes a short-lived Redis marker that every worker polls; it aborts the handler and is terminal without retry or dead-lettering. Handlers must honor the supplied signal for underlying work to stop promptly. Forced worker shutdown stops local polling without completing the locked job, allowing another process to recover it through BullMQ's stalled-job mechanism.
 
 `waitUntilFinished()` uses bounded state polling rather than depending on a transient completion listener, so a Redis reconnect cannot make the caller miss a terminal event. Redis itself must be deployed with persistence appropriate to the environment; the integration suite validates actual stop/start recovery using AOF.
+
+## Execution plans
+
+`TaskPlanningService` lets a running task attempt persist a plan of 2–50 ordered steps. A plan stores a bounded summary; each step stores its position, title, objective, lifecycle, optional JSON output or structured error, and execution timestamps. Plans belong to an exact task-run pair, preventing one task from attaching progress to another task's attempt.
+
+```text
+active plan
+  pending step --start--> in_progress --complete--> completed
+                                      --fail--> failed
+  all steps completed ---------------> completed plan
+  failed step ------------------------> failed plan
+  task cancelled ---------------------> cancelled plan
+```
+
+Only the first incomplete step may start, and a partial unique index prevents two in-progress steps. Row locks serialize concurrent progress writes. Completing a step recomputes persisted progress; completing the final step atomically sets the plan to 100% and records its finish time. A failed step cancels unstarted steps while preserving completed work and the structured failure.
+
+Tasks that do not create a plan are treated as trivial and retain the ordinary lifecycle. Once a run creates a plan, task completion is rejected until that plan completes. Task failure or cancellation terminates an active plan and its unfinished steps. Retrying creates a new run that may receive a new plan while every earlier plan remains reproducible. Plan creation and each progress mutation append typed events in the same transaction, then publish them for operator views.

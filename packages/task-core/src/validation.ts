@@ -1,6 +1,9 @@
 import type {
   ClaimTaskInput,
+  CompleteTaskPlanStepInput,
+  CreateTaskPlanInput,
   CreateTaskInput,
+  FailTaskPlanStepInput,
   FailTaskInput,
   JsonValue,
 } from "@1122/task-protocol";
@@ -122,4 +125,41 @@ export function validateWaitReason(reason: string): string {
 
 export function validateOutput(output: JsonValue | undefined): void {
   validateJson(output, "Task output");
+}
+
+export function normalizeCreateTaskPlanInput(
+  input: CreateTaskPlanInput,
+): CreateTaskPlanInput {
+  const summary = input.summary.trim();
+  if (!summary || summary.length > 10_000)
+    throw new TaskValidationError("Task plan summary is invalid");
+  if (!Array.isArray(input.steps) || input.steps.length < 2 || input.steps.length > 50)
+    throw new TaskValidationError("Task plan must contain between 2 and 50 steps");
+  const steps = input.steps.map((step) => {
+    if (!step || typeof step !== "object")
+      throw new TaskValidationError("Task plan step is invalid");
+    const title = step.title.trim();
+    const objective = step.objective.trim();
+    if (
+      !title ||
+      title.length > 300 ||
+      !objective ||
+      objective.length > 5_000
+    )
+      throw new TaskValidationError("Task plan step is invalid");
+    return Object.freeze({ title, objective });
+  });
+  return Object.freeze({ summary, steps: Object.freeze(steps) });
+}
+
+export function validateCompleteTaskPlanStepInput(
+  input: CompleteTaskPlanStepInput,
+): void {
+  validateJson(input.output, "Task plan step output");
+}
+
+export function validateFailTaskPlanStepInput(
+  input: FailTaskPlanStepInput,
+): void {
+  validateFailTaskInput(input);
 }

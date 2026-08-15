@@ -19,6 +19,7 @@ import type { DataSource, EntityManager } from "typeorm";
 
 import {
   DuplicateTaskIdempotencyError,
+  InvalidTaskPlanStateError,
   InvalidTaskStateError,
   TaskNotFoundError,
   TaskReferenceError,
@@ -255,6 +256,28 @@ async function activeRun(
   const row = rows[0];
   if (!row) throw new TaskRunNotFoundError();
   return row;
+}
+
+async function terminateActivePlan(
+  manager: EntityManager,
+  runId: string,
+  status: "failed" | "cancelled",
+): Promise<void> {
+  const plans = (await manager.query(
+    `SELECT id FROM task_plans WHERE run_id = $1 AND status = 'active' FOR UPDATE`,
+    [runId],
+  )) as Array<{ id: string }>;
+  const plan = plans[0];
+  if (!plan) return;
+  await manager.query(
+    `UPDATE task_plan_steps SET status = 'cancelled', finished_at = now()
+     WHERE plan_id = $1 AND status IN ('pending', 'in_progress')`,
+    [plan.id],
+  );
+  await manager.query(
+    `UPDATE task_plans SET status = $2, completed_at = now() WHERE id = $1`,
+    [plan.id, status],
+  );
 }
 
 async function changeTask(
@@ -505,6 +528,7 @@ export class PostgresTaskRepository implements TaskRepository {
       const run = await changeRun(manager, runRow, "fail", {
         error: input.error,
       });
+      await terminateActivePlan(manager, run.id, "failed");
       const event = await taskEvent(manager, task, "task.failed", {
         taskId: task.id,
         workerId: task.workerId,
@@ -524,6 +548,7 @@ export class PostgresTaskRepository implements TaskRepository {
         row.status === "queued"
           ? undefined
           : await changeRun(manager, await activeRun(manager, id), "cancel");
+      if (run) await terminateActivePlan(manager, run.id, "cancelled");
       const task = await changeTask(manager, row, "cancel");
       const event = await taskEvent(manager, task, "task.cancelled", {
         taskId: task.id,
@@ -568,6 +593,15 @@ export class PostgresTaskRepository implements TaskRepository {
       transitionTaskState(row.status, action);
       const runRow = await lockedRun(manager, id, runId);
       transitionTaskRunState(runRow.status, action);
+      if (action === "complete") {
+        const plans = (await manager.query(
+          `SELECT status FROM task_plans WHERE run_id = $1 FOR UPDATE`,
+          [runId],
+        )) as Array<{ status: "active" | "completed" | "failed" | "cancelled" }>;
+        const plan = plans[0];
+        if (plan && plan.status !== "completed")
+          throw new InvalidTaskPlanStateError("complete a task with", plan.status);
+      }
       const task = await changeTask(manager, row, action);
       const run = await changeRun(manager, runRow, action, values);
       const event = await taskEvent(manager, task, eventType, {

@@ -1,8 +1,15 @@
 import { randomUUID } from "node:crypto";
 import {
   DuplicateTaskIdempotencyError,
+  DuplicateTaskPlanError,
   InvalidTaskStateError,
+  InvalidTaskPlanStateError,
+  InvalidTaskRunStateError,
+  PostgresTaskPlanningRepository,
   PostgresTaskRepository,
+  TaskPlanOrderError,
+  TaskPlanNotFoundError,
+  TaskPlanningService,
   TaskReferenceError,
   TaskRunNotFoundError,
   TaskService,
@@ -24,6 +31,7 @@ describe("task engine with PostgreSQL", () => {
   let dataSource: DataSource;
   let repository: PostgresTaskRepository;
   let service: TaskService;
+  let planning: TaskPlanningService;
   let ownerId: string;
   let otherId: string;
   let delivered: AnyDomainEvent[];
@@ -54,6 +62,8 @@ describe("task engine with PostgreSQL", () => {
 
   beforeEach(async () => {
     await dataSource.query("DELETE FROM worker_events WHERE task_id IS NOT NULL");
+    await dataSource.query("DELETE FROM task_plan_steps");
+    await dataSource.query("DELETE FROM task_plans");
     await dataSource.query("DELETE FROM task_runs");
     await dataSource.query("DELETE FROM tasks");
     repository = new PostgresTaskRepository(dataSource);
@@ -63,6 +73,10 @@ describe("task engine with PostgreSQL", () => {
       delivered.push(event);
     });
     service = new TaskService(repository, bus);
+    planning = new TaskPlanningService(
+      new PostgresTaskPlanningRepository(dataSource),
+      bus,
+    );
   });
 
   afterAll(async () => {
@@ -275,5 +289,205 @@ describe("task engine with PostgreSQL", () => {
       [task.id],
     )) as Array<{ count: number }>;
     expect(count).toEqual([{ count: 1 }]);
+  });
+
+  it("persists an ordered execution plan, reports progress, and gates completion", async () => {
+    const task = await service.queue({
+      workerId: ownerId,
+      title: "Produce campaign",
+      objective: "Research, execute, validate, and deliver a campaign",
+    });
+    const claim = await service.claim(task.id, {
+      runtimeProvider: "test",
+      runtimeProfileVersion: "v1",
+    });
+    const planInput = {
+      summary: "  Produce a sourced and validated campaign  ",
+      steps: [
+        { title: "Research", objective: "Collect relevant sources" },
+        { title: "Plan", objective: "Create the campaign brief" },
+        { title: "Execute", objective: "Draft campaign assets" },
+        { title: "Validate", objective: "Validate and deliver output" },
+      ],
+    };
+    await expect(
+      planning.create(task.id, claim.run.id, planInput),
+    ).rejects.toBeInstanceOf(InvalidTaskRunStateError);
+    await service.run(task.id, claim.run.id);
+
+    const unrelated = await service.queue({
+      workerId: ownerId,
+      title: "Unrelated task",
+      objective: "Must not share a plan run",
+    });
+    const unrelatedClaim = await service.claim(unrelated.id, {
+      runtimeProvider: "test",
+      runtimeProfileVersion: "v1",
+    });
+    await service.run(unrelated.id, unrelatedClaim.run.id);
+    await expect(
+      planning.create(task.id, unrelatedClaim.run.id, planInput),
+    ).rejects.toBeInstanceOf(TaskPlanNotFoundError);
+
+    let plan = await planning.create(task.id, claim.run.id, planInput);
+    expect(plan).toMatchObject({
+      taskId: task.id,
+      runId: claim.run.id,
+      summary: "Produce a sourced and validated campaign",
+      status: "active",
+      progress: 0,
+    });
+    expect(plan.steps.map(({ position, title, status }) => ({
+      position,
+      title,
+      status,
+    }))).toEqual([
+      { position: 1, title: "Research", status: "pending" },
+      { position: 2, title: "Plan", status: "pending" },
+      { position: 3, title: "Execute", status: "pending" },
+      { position: 4, title: "Validate", status: "pending" },
+    ]);
+    await expect(
+      planning.create(task.id, claim.run.id, planInput),
+    ).rejects.toBeInstanceOf(DuplicateTaskPlanError);
+    await expect(
+      planning.startStep(task.id, claim.run.id, plan.steps[1]?.id ?? ""),
+    ).rejects.toBeInstanceOf(TaskPlanOrderError);
+    await expect(
+      service.complete(task.id, claim.run.id),
+    ).rejects.toBeInstanceOf(InvalidTaskPlanStateError);
+
+    for (const [index, step] of plan.steps.entries()) {
+      plan = await planning.startStep(task.id, claim.run.id, step.id);
+      expect(plan.steps[index]?.status).toBe("in_progress");
+      plan = await planning.completeStep(task.id, claim.run.id, step.id, {
+        output: { validated: true, step: index + 1 },
+      });
+      expect(plan.progress).toBe(Math.floor(((index + 1) * 100) / 4));
+    }
+    expect(plan).toMatchObject({ status: "completed", progress: 100 });
+    expect(plan.completedAt).toBeInstanceOf(Date);
+    await expect(planning.get(task.id, claim.run.id)).resolves.toEqual(plan);
+    await expect(service.complete(task.id, claim.run.id, {
+      campaign: "ready",
+    })).resolves.toMatchObject({ task: { status: "completed" } });
+
+    const events = delivered.filter(({ correlation }) =>
+      correlation?.taskId === task.id,
+    );
+    expect(events.map(({ type }) => type)).toEqual([
+      "task.created",
+      "task.claimed",
+      "task.started",
+      "task.plan.created",
+      "task.progress",
+      "task.progress",
+      "task.progress",
+      "task.progress",
+      "task.progress",
+      "task.progress",
+      "task.progress",
+      "task.progress",
+      "task.completed",
+    ]);
+    expect(events.at(-2)).toMatchObject({
+      type: "task.progress",
+      data: { progress: 100, stepStatus: "completed" },
+    });
+  });
+
+  it("preserves failed plans and creates a fresh plan for a retry run", async () => {
+    const task = await service.queue({
+      workerId: ownerId,
+      title: "Recover planned work",
+      objective: "Keep prior planning history after failure",
+    });
+    const first = await service.claim(task.id, {
+      runtimeProvider: "test",
+      runtimeProfileVersion: "v1",
+    });
+    await service.run(task.id, first.run.id);
+    let failedPlan = await planning.create(task.id, first.run.id, {
+      summary: "First attempt",
+      steps: [
+        { title: "Research", objective: "Research" },
+        { title: "Deliver", objective: "Deliver" },
+      ],
+    });
+    failedPlan = await planning.startStep(
+      task.id,
+      first.run.id,
+      failedPlan.steps[0]?.id ?? "",
+    );
+    failedPlan = await planning.failStep(
+      task.id,
+      first.run.id,
+      failedPlan.steps[0]?.id ?? "",
+      { error: { code: "SOURCE_UNAVAILABLE", category: "NETWORK", retryable: true } },
+    );
+    expect(failedPlan).toMatchObject({ status: "failed", progress: 0 });
+    expect(failedPlan.steps.map(({ status }) => status)).toEqual([
+      "failed",
+      "cancelled",
+    ]);
+    await service.fail(task.id, first.run.id, {
+      error: { code: "SOURCE_UNAVAILABLE", category: "NETWORK", retryable: true },
+    });
+    await service.retry(task.id);
+    const second = await service.claim(task.id, {
+      runtimeProvider: "test",
+      runtimeProfileVersion: "v1",
+    });
+    await service.run(task.id, second.run.id);
+    const retryPlan = await planning.create(task.id, second.run.id, {
+      summary: "Second attempt",
+      steps: [
+        { title: "Research", objective: "Use alternate source" },
+        { title: "Deliver", objective: "Deliver" },
+      ],
+    });
+    expect(retryPlan.id).not.toBe(failedPlan.id);
+    await expect(planning.get(task.id, first.run.id)).resolves.toEqual(failedPlan);
+    await expect(planning.get(task.id, second.run.id)).resolves.toEqual(retryPlan);
+
+    await service.cancel(task.id);
+    const cancelled = await planning.get(task.id, second.run.id);
+    expect(cancelled.status).toBe("cancelled");
+    expect(cancelled.steps.map(({ status }) => status)).toEqual([
+      "cancelled",
+      "cancelled",
+    ]);
+  });
+
+  it("serializes concurrent step starts so only one transition succeeds", async () => {
+    const task = await service.queue({
+      workerId: ownerId,
+      title: "Concurrent plan",
+      objective: "Serialize progress updates",
+    });
+    const claim = await service.claim(task.id, {
+      runtimeProvider: "test",
+      runtimeProfileVersion: "v1",
+    });
+    await service.run(task.id, claim.run.id);
+    const plan = await planning.create(task.id, claim.run.id, {
+      summary: "Ordered plan",
+      steps: [
+        { title: "First", objective: "Run first" },
+        { title: "Second", objective: "Run second" },
+      ],
+    });
+    const stepId = plan.steps[0]?.id ?? "";
+    const starts = await Promise.allSettled([
+      planning.startStep(task.id, claim.run.id, stepId),
+      planning.startStep(task.id, claim.run.id, stepId),
+    ]);
+    expect(starts.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    expect(starts.filter(({ status }) => status === "rejected")).toHaveLength(1);
+    const current = await planning.get(task.id, claim.run.id);
+    expect(current.steps.map(({ status }) => status)).toEqual([
+      "in_progress",
+      "pending",
+    ]);
   });
 });
