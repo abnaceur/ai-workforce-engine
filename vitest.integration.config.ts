@@ -7,6 +7,12 @@ export default defineConfig({
       "@1122/database": fileURLToPath(
         new URL("./packages/database/src/index.ts", import.meta.url),
       ),
+      "@1122/worker-protocol": fileURLToPath(
+        new URL("./packages/worker-protocol/src/index.ts", import.meta.url),
+      ),
+      "@1122/worker-core": fileURLToPath(
+        new URL("./packages/worker-core/src/index.ts", import.meta.url),
+      ),
       "@1122/avatar-protocol": fileURLToPath(
         new URL("./packages/avatar-protocol/src/index.ts", import.meta.url),
       ),

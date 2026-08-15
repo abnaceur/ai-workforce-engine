@@ -1,0 +1,54 @@
+export const WORKER_STATUSES = [
+  "draft",
+  "provisioning",
+  "ready",
+  "idle",
+  "working",
+  "waiting",
+  "meeting",
+  "paused",
+  "error",
+  "offline",
+] as const;
+
+export type WorkerStatus = (typeof WORKER_STATUSES)[number];
+
+export interface Worker {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly role: string;
+  readonly description?: string;
+  readonly domainId: string;
+  readonly avatarId?: string;
+  readonly voiceId?: string;
+  readonly runtimeProfileId: string;
+  readonly workstationProfileId?: string;
+  readonly status: WorkerStatus;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface CreateWorkerInput {
+  readonly slug: string;
+  readonly name: string;
+  readonly role: string;
+  readonly description?: string;
+  readonly domainId: string;
+  readonly avatarId?: string;
+  readonly voiceId?: string;
+  readonly runtimeProfileId: string;
+  readonly workstationProfileId?: string;
+}
+
+export interface UpdateWorkerInput {
+  readonly slug?: string;
+  readonly name?: string;
+  readonly role?: string;
+  readonly description?: string | null;
+  readonly domainId?: string;
+  readonly avatarId?: string | null;
+  readonly voiceId?: string | null;
+  readonly runtimeProfileId?: string;
+  readonly workstationProfileId?: string | null;
+}

@@ -1,0 +1,3 @@
+export const DATABASE_SOURCE = Symbol("DATABASE_SOURCE");
+export const WORKER_REPOSITORY = Symbol("WORKER_REPOSITORY");
+export const WORKER_SERVICE = Symbol("WORKER_SERVICE");

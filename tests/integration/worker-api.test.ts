@@ -1,0 +1,220 @@
+import { randomUUID } from "node:crypto";
+
+import { createApiApplication } from "../../apps/api/src/application.js";
+import {
+  initializeDatabase,
+  migrateDatabase,
+  seedSystemData,
+} from "@1122/database";
+import type { Worker } from "@1122/worker-protocol";
+import type { INestApplication } from "@nestjs/common";
+import type { DataSource } from "typeorm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { startTestPostgres, stopTestPostgres } from "../support/postgres.js";
+
+interface ApiResponse<T> {
+  readonly status: number;
+  readonly body: T;
+  readonly requestId: string | null;
+}
+
+describe("Worker API with PostgreSQL", () => {
+  let app: INestApplication | undefined;
+  let dataSource: DataSource | undefined;
+  let containerName: string | undefined;
+  let baseUrl = "";
+  let domainId = "";
+
+  async function request<T>(
+    path: string,
+    init: RequestInit = {},
+  ): Promise<ApiResponse<T>> {
+    const response = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      headers: {
+        ...(init.body === undefined
+          ? {}
+          : { "content-type": "application/json" }),
+        ...init.headers,
+      },
+    });
+    const body =
+      response.status === 204 ? undefined : ((await response.json()) as T);
+    return {
+      status: response.status,
+      body: body as T,
+      requestId: response.headers.get("x-request-id"),
+    };
+  }
+
+  function validWorker(overrides: Record<string, unknown> = {}): string {
+    return JSON.stringify({
+      slug: "mounir",
+      name: "Mounir",
+      role: "Digital Marketing Agent",
+      domainId,
+      avatarId: "mounir-v0",
+      runtimeProfileId: "codex-default",
+      ...overrides,
+    });
+  }
+
+  beforeAll(async () => {
+    const postgres = await startTestPostgres();
+    containerName = postgres.containerName;
+    dataSource = await initializeDatabase({
+      url: postgres.connectionString,
+      poolSize: 4,
+    });
+    await migrateDatabase(dataSource);
+    domainId = (await seedSystemData(dataSource)).digitalMarketingDomainId;
+    app = await createApiApplication(dataSource, { logger: false });
+    await app.listen(0, "127.0.0.1");
+    const address = app.getHttpServer().address() as { port: number };
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  }, 120_000);
+
+  beforeEach(async () => {
+    await dataSource?.query("TRUNCATE TABLE workers CASCADE");
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    if (dataSource?.isInitialized) await dataSource.destroy();
+    await stopTestPostgres(containerName);
+  });
+
+  it("creates, retrieves, lists, updates, and soft-deletes a worker", async () => {
+    const created = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker(),
+      headers: { "x-request-id": "worker-create-test" },
+    });
+    expect(created.status).toBe(201);
+    expect(created.requestId).toBe("worker-create-test");
+    expect(created.body).toMatchObject({
+      slug: "mounir",
+      name: "Mounir",
+      status: "draft",
+      domainId,
+      avatarId: "mounir-v0",
+    });
+
+    const retrieved = await request<Worker>(`/workers/${created.body.id}`);
+    expect(retrieved.status).toBe(200);
+    expect(retrieved.body).toEqual(created.body);
+
+    const list = await request<Worker[]>("/workers");
+    expect(list.status).toBe(200);
+    expect(list.body.map(({ id }) => id)).toEqual([created.body.id]);
+
+    const updated = await request<Worker>(`/workers/${created.body.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        name: "Mounir 1122",
+        description: "Reference production worker",
+        avatarId: null,
+      }),
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({
+      name: "Mounir 1122",
+      description: "Reference production worker",
+    });
+    expect(updated.body).not.toHaveProperty("avatarId");
+
+    const removed = await request<void>(`/workers/${created.body.id}`, {
+      method: "DELETE",
+    });
+    expect(removed.status).toBe(204);
+    expect((await request(`/workers/${created.body.id}`)).status).toBe(404);
+    expect((await request<Worker[]>("/workers")).body).toEqual([]);
+  });
+
+  it("activates, pauses, and resumes a worker", async () => {
+    const created = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker(),
+    });
+
+    const activated = await request<Worker>(
+      `/workers/${created.body.id}/activate`,
+      { method: "POST" },
+    );
+    expect(activated).toMatchObject({ status: 200, body: { status: "ready" } });
+
+    const paused = await request<Worker>(`/workers/${created.body.id}/pause`, {
+      method: "POST",
+    });
+    expect(paused).toMatchObject({ status: 200, body: { status: "paused" } });
+
+    const resumed = await request<Worker>(
+      `/workers/${created.body.id}/resume`,
+      {
+        method: "POST",
+      },
+    );
+    expect(resumed).toMatchObject({ status: 200, body: { status: "ready" } });
+  });
+
+  it("rejects invalid, duplicate, conflicting, and missing workers", async () => {
+    const invalid = await request("/workers", {
+      method: "POST",
+      body: validWorker({
+        slug: "Not Valid",
+        avatarId: "../../secret",
+        unexpected: true,
+      }),
+    });
+    expect(invalid.status).toBe(400);
+
+    const invalidDomain = await request("/workers", {
+      method: "POST",
+      body: validWorker({ domainId: randomUUID() }),
+    });
+    expect(invalidDomain.status).toBe(400);
+
+    const created = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker(),
+    });
+    const duplicate = await request("/workers", {
+      method: "POST",
+      body: validWorker({ name: "Duplicate" }),
+    });
+    expect(duplicate.status).toBe(409);
+
+    const invalidTransition = await request(
+      `/workers/${created.body.id}/resume`,
+      { method: "POST" },
+    );
+    expect(invalidTransition.status).toBe(409);
+
+    const missingId = randomUUID();
+    expect((await request(`/workers/${missingId}`)).status).toBe(404);
+    expect(
+      (
+        await request(`/workers/${missingId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ name: "Missing" }),
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(`/workers/${missingId}`, {
+          method: "DELETE",
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(`/workers/${created.body.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({}),
+        })
+      ).status,
+    ).toBe(400);
+  });
+});

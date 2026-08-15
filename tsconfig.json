@@ -3,10 +3,13 @@
   "references": [
     { "path": "packages/config" },
     { "path": "packages/database" },
+    { "path": "packages/worker-protocol" },
+    { "path": "packages/worker-core" },
     { "path": "packages/avatar-protocol" },
     { "path": "packages/avatar-core" },
     { "path": "packages/avatar-three" },
     { "path": "packages/avatar-react" },
-    { "path": "apps/avatar-lab" }
+    { "path": "apps/avatar-lab" },
+    { "path": "apps/api" }
   ]
 }
