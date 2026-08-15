@@ -60,6 +60,11 @@ describe("PostgreSQL persistence foundation", () => {
       expect.arrayContaining([
         "audit_logs",
         "approval_requests",
+        "conversation_attachments",
+        "conversation_messages",
+        "conversation_participants",
+        "conversation_tool_calls",
+        "conversations",
         "domain_versions",
         "domains",
         "meeting_sessions",
@@ -94,6 +99,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "TaskPlanning1722000006000" },
       { name: "ApprovalRequests1722000007000" },
       { name: "MemoryRetrieval1722000008000" },
+      { name: "Conversations1722000009000" },
     ]);
   });
 

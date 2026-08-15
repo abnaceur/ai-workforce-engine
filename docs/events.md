@@ -27,6 +27,7 @@ worker.meeting / paused / error / offline
 task.created / claimed / started / plan.created / progress / waiting / resumed / completed / failed / cancelled / retried
 approval.required / approved / rejected / expired
 memory.created / deleted
+conversation.created / message.created
 workstation.ready / stopped
 agent.thinking / tool.started / tool.completed
 speech.started / completed
@@ -40,6 +41,8 @@ Task planning persists `task.plan.created` with the exact run, plan, and step co
 Approval requests publish a task waiting event followed by `approval.required`. A decision publishes the approval terminal event followed by task resumed, all with worker/task/run/approval correlation. Task termination automatically rejects an unresolved gate and persists that rejection before the terminal task event.
 
 Memory creation and soft deletion persist content-free `memory.created` and `memory.deleted` events. The content, metadata, retrieval query, and result text never enter the event payload.
+
+Conversation creation and message persistence emit `conversation.created` and `conversation.message.created`. These events carry conversation, worker, optional task, message, and role identifiers only; conversation text and attachments remain outside the event envelope.
 
 New event versions must remain backward-compatible or receive a new event type/schema version. Consumers must not infer event data from log strings.
 

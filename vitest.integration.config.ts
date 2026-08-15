@@ -19,6 +19,9 @@ export default defineConfig({
       "@1122/database": fileURLToPath(
         new URL("./packages/database/src/index.ts", import.meta.url),
       ),
+      "@1122/conversations": fileURLToPath(
+        new URL("./packages/conversations/src/index.ts", import.meta.url),
+      ),
       "@1122/events": fileURLToPath(
         new URL("./packages/events/src/index.ts", import.meta.url),
       ),

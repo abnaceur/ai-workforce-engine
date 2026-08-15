@@ -55,6 +55,11 @@ export interface EventDataMap {
   "approval.expired": ApprovalIdentityData;
   "memory.created": MemoryIdentityData;
   "memory.deleted": MemoryIdentityData;
+  "conversation.created": ConversationIdentityData;
+  "conversation.message.created": ConversationIdentityData & {
+    readonly messageId: string;
+    readonly role: string;
+  };
   "workstation.ready": WorkstationIdentityData;
   "workstation.stopped": WorkstationIdentityData;
   "agent.thinking": AgentIdentityData;
@@ -101,6 +106,12 @@ interface MemoryIdentityData {
   readonly class: string;
 }
 
+interface ConversationIdentityData {
+  readonly conversationId: string;
+  readonly workerId: string;
+  readonly taskId?: string;
+}
+
 interface AgentIdentityData {
   readonly workerId: string;
   readonly taskId: string;
@@ -136,6 +147,7 @@ export interface DomainEvent<Type extends EventType> {
       | "task"
       | "approval"
       | "memory"
+      | "conversation"
       | "workstation"
       | "meeting"
       | "speech";

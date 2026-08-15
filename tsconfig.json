@@ -6,6 +6,7 @@
     { "path": "packages/codex-adapter" },
     { "path": "packages/auth" },
     { "path": "packages/config" },
+    { "path": "packages/conversations" },
     { "path": "packages/database" },
     { "path": "packages/events" },
     { "path": "packages/memory" },
