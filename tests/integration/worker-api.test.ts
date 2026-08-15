@@ -15,6 +15,7 @@ import {
 import type { Worker } from "@1122/worker-protocol";
 import type { INestApplication } from "@nestjs/common";
 import type { DataSource } from "typeorm";
+import { io, type Socket } from "socket.io-client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { startTestPostgres, stopTestPostgres } from "../support/postgres.js";
@@ -31,7 +32,9 @@ describe("Worker API with PostgreSQL", () => {
   let containerName: string | undefined;
   let baseUrl = "";
   let domainId = "";
+  let eventBus: InMemoryEventBus;
   const publishedEvents: AnyDomainEvent[] = [];
+  const realtimeSecret = "realtime-integration-secret-000001";
 
   async function request<T>(
     path: string,
@@ -76,7 +79,7 @@ describe("Worker API with PostgreSQL", () => {
     });
     await migrateDatabase(dataSource);
     domainId = (await seedSystemData(dataSource)).digitalMarketingDomainId;
-    const eventBus = new InMemoryEventBus();
+    eventBus = new InMemoryEventBus();
     eventBus.subscribe("worker.created", (event) => {
       publishedEvents.push(event);
     });
@@ -92,7 +95,11 @@ describe("Worker API with PostgreSQL", () => {
     eventBus.subscribe("worker.offline", (event) => {
       publishedEvents.push(event);
     });
-    app = await createApiApplication(dataSource, { logger: false, eventBus });
+    app = await createApiApplication(dataSource, {
+      logger: false,
+      eventBus,
+      realtimeSecret,
+    });
     await app.listen(0, "127.0.0.1");
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
@@ -315,6 +322,96 @@ describe("Worker API with PostgreSQL", () => {
       [created.body.id],
     )) as unknown[];
     expect(rows).toHaveLength(1);
+  });
+
+  it("authenticates, broadcasts, deduplicates, and replays for simultaneous subscribers", async () => {
+    const connect = (token: string): Promise<Socket> =>
+      new Promise((resolve, reject) => {
+        const socket = io(baseUrl, {
+          transports: ["websocket"],
+          auth: { token },
+          reconnection: false,
+        });
+        socket.once("connect", () => resolve(socket));
+        socket.once("connect_error", reject);
+      });
+    const subscribe = (
+      socket: Socket,
+      channel: string,
+      afterSequence?: string,
+    ): Promise<{ ok: boolean; replayed: number }> =>
+      new Promise((resolve) =>
+        socket.emit("subscribe", { channel, afterSequence }, resolve),
+      );
+
+    const unauthorized = io(baseUrl, {
+      transports: ["websocket"],
+      auth: { token: "wrong" },
+      reconnection: false,
+    });
+    const unauthorizedError = await new Promise<Error & { data?: unknown }>(
+      (resolve) => unauthorized.once("connect_error", resolve),
+    );
+    expect(unauthorizedError.message).toBe("unauthorized");
+    unauthorized.disconnect();
+
+    const created = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker(),
+    });
+    const channel = `worker:${created.body.id}`;
+    const first = await connect(realtimeSecret);
+    const second = await connect(realtimeSecret);
+    const firstEvents: Array<{ id: string; sequence?: string; type: string }> =
+      [];
+    const secondEvents: Array<{ id: string; sequence?: string; type: string }> =
+      [];
+    first.on("domain-event", (event) => firstEvents.push(event));
+    second.on("domain-event", (event) => secondEvents.push(event));
+    expect(await subscribe(first, "worker:not-a-uuid")).toEqual({
+      ok: false,
+      replayed: 0,
+      error: "invalid_channel",
+    });
+    expect(await subscribe(first, channel)).toEqual({ ok: true, replayed: 0 });
+    expect(await subscribe(second, channel)).toEqual({ ok: true, replayed: 0 });
+
+    await request(`/workers/${created.body.id}/activate`, { method: "POST" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(firstEvents.map(({ type }) => type)).toEqual([
+      "worker.provisioning",
+      "worker.ready",
+    ]);
+    expect(secondEvents.map(({ type }) => type)).toEqual([
+      "worker.provisioning",
+      "worker.ready",
+    ]);
+
+    const readyEvent = publishedEvents.find(
+      ({ type }) => type === "worker.ready",
+    );
+    if (!readyEvent?.sequence) throw new Error("ready event was not published");
+    await eventBus.publish(readyEvent);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(firstEvents).toHaveLength(2);
+
+    second.disconnect();
+    await request(`/workers/${created.body.id}/pause`, { method: "POST" });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(firstEvents.at(-1)?.type).toBe("worker.paused");
+
+    const reconnected = await connect(realtimeSecret);
+    const replayed: Array<{ type: string }> = [];
+    reconnected.on("domain-event", (event) => replayed.push(event));
+    expect(await subscribe(reconnected, channel, readyEvent.sequence)).toEqual({
+      ok: true,
+      replayed: 1,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(replayed.map(({ type }) => type)).toEqual(["worker.paused"]);
+
+    first.disconnect();
+    reconnected.disconnect();
   });
 
   it("rejects invalid, duplicate, conflicting, and missing workers", async () => {

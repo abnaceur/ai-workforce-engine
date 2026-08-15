@@ -105,4 +105,16 @@ describe("typed internal event architecture", () => {
     expect(failures).toHaveLength(1);
     expect(failures[0]?.event).toBe(event);
   });
+
+  it("supports transport adapters that subscribe to every event type", async () => {
+    const bus = new InMemoryEventBus();
+    const delivered: string[] = [];
+    const unsubscribe = bus.subscribeAll((event) => {
+      delivered.push(event.type);
+    });
+    await bus.publish(progressEvent(75));
+    unsubscribe();
+    await bus.publish(progressEvent(100));
+    expect(delivered).toEqual(["task.progress"]);
+  });
 });

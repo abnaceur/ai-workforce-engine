@@ -10,6 +10,12 @@ import { createApiApplication } from "./application.js";
 const config = loadConfig();
 const dataSource = await initializeDatabase(loadDatabaseConfig());
 await migrateDatabase(dataSource);
+if (!config.security.internalSecret)
+  throw new Error(
+    "WORKFORCE_INTERNAL_SECRET is required by the realtime gateway",
+  );
 
-const app = await createApiApplication(dataSource);
+const app = await createApiApplication(dataSource, {
+  realtimeSecret: config.security.internalSecret,
+});
 await app.listen(config.server.port, config.server.host);

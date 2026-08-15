@@ -12,6 +12,7 @@
     { "path": "../../packages/config" },
     { "path": "../../packages/database" },
     { "path": "../../packages/events" },
+    { "path": "../realtime" },
     { "path": "../../packages/worker-core" },
     { "path": "../../packages/worker-protocol" }
   ]

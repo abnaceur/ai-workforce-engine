@@ -11,13 +11,14 @@ export type EventHandlerErrorHandler = (
 
 export interface EventBus {
   publish(event: AnyDomainEvent): Promise<void>;
+  subscribeAll(handler: AnyEventHandler): Unsubscribe;
   subscribe<Type extends EventType>(
     type: Type,
     handler: EventHandler<Type>,
   ): Unsubscribe;
 }
 
-type AnyEventHandler = (event: AnyDomainEvent) => void | Promise<void>;
+export type AnyEventHandler = (event: AnyDomainEvent) => void | Promise<void>;
 
 function defaultHandlerErrorHandler(
   error: unknown,
@@ -36,6 +37,7 @@ function defaultHandlerErrorHandler(
 
 export class InMemoryEventBus implements EventBus {
   private readonly handlers = new Map<EventType, Set<AnyEventHandler>>();
+  private readonly allHandlers = new Set<AnyEventHandler>();
   private deliveryTail: Promise<void> = Promise.resolve();
 
   constructor(
@@ -69,8 +71,21 @@ export class InMemoryEventBus implements EventBus {
     };
   }
 
+  subscribeAll(handler: AnyEventHandler): Unsubscribe {
+    this.allHandlers.add(handler);
+    let subscribed = true;
+    return () => {
+      if (!subscribed) return;
+      subscribed = false;
+      this.allHandlers.delete(handler);
+    };
+  }
+
   private async deliver(event: AnyDomainEvent): Promise<void> {
-    const handlers = [...(this.handlers.get(event.type) ?? [])];
+    const handlers = [
+      ...(this.handlers.get(event.type) ?? []),
+      ...this.allHandlers,
+    ];
     for (const handler of handlers) {
       try {
         await handler(event);
