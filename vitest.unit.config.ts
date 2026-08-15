@@ -25,6 +25,12 @@ export default defineConfig({
       "@1122/skills": fileURLToPath(
         new URL("./packages/skills/src/index.ts", import.meta.url),
       ),
+      "@1122/task-protocol": fileURLToPath(
+        new URL("./packages/task-protocol/src/index.ts", import.meta.url),
+      ),
+      "@1122/task-core": fileURLToPath(
+        new URL("./packages/task-core/src/index.ts", import.meta.url),
+      ),
       "@1122/tools": fileURLToPath(
         new URL("./packages/tools/src/index.ts", import.meta.url),
       ),

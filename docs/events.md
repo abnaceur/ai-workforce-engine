@@ -24,7 +24,7 @@ The initial registry covers:
 ```text
 worker.created / provisioning / ready / idle / started / waiting
 worker.meeting / paused / error / offline
-task.created / started / progress / completed / failed
+task.created / claimed / started / progress / waiting / resumed / completed / failed / cancelled / retried
 workstation.ready / stopped
 agent.thinking / tool.started / tool.completed
 speech.started / completed

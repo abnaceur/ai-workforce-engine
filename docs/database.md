@@ -40,6 +40,8 @@ The schema includes PostgreSQL enums, check constraints, foreign keys, partial u
 
 `workspace_files` records the owning worker, optional task, canonical path, creator type and identity, source, MIME type, byte length, SHA-256 digest, arbitrary non-secret metadata, and timestamps. A composite foreign key prevents a task owned by one worker from being attached to another worker's file. Active paths are unique per worker, while soft deletion preserves provenance and permits an intentional replacement.
 
+Task idempotency is scoped to the owning worker. `task_runs` includes an automatic update timestamp and a partial unique index that permits at most one active attempt per task while retaining every terminal attempt.
+
 ## Migrations and seed
 
 From the repository root, after setting `DATABASE_URL`:

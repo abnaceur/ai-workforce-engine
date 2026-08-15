@@ -87,6 +87,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "SkillDefinitions1722000002000" },
       { name: "PermissionPolicies1722000003000" },
       { name: "WorkspaceFiles1722000004000" },
+      { name: "TaskEngine1722000005000" },
     ]);
   });
 

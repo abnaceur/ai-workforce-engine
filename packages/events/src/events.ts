@@ -16,7 +16,16 @@ export interface EventDataMap {
   "worker.error": WorkerTransitionData;
   "worker.offline": WorkerTransitionData;
   "task.created": TaskIdentityData;
+  "task.claimed": TaskIdentityData & {
+    readonly runId: string;
+    readonly attempt: number;
+  };
   "task.started": TaskIdentityData & { readonly runId: string };
+  "task.waiting": TaskIdentityData & {
+    readonly runId: string;
+    readonly reason: string;
+  };
+  "task.resumed": TaskIdentityData & { readonly runId: string };
   "task.progress": TaskIdentityData & {
     readonly progress: number;
     readonly message?: string;
@@ -26,6 +35,8 @@ export interface EventDataMap {
     readonly runId: string;
     readonly errorCode: string;
   };
+  "task.cancelled": TaskIdentityData & { readonly runId?: string };
+  "task.retried": TaskIdentityData & { readonly previousAttempt: number };
   "workstation.ready": WorkstationIdentityData;
   "workstation.stopped": WorkstationIdentityData;
   "agent.thinking": AgentIdentityData;
@@ -81,6 +92,7 @@ export type WorkerLifecycleEventType = Exclude<
   Extract<EventType, `worker.${string}`>,
   "worker.created"
 >;
+export type TaskLifecycleEventType = Extract<EventType, `task.${string}`>;
 
 export interface DomainEvent<Type extends EventType> {
   readonly id: string;
@@ -105,6 +117,9 @@ export interface DomainEvent<Type extends EventType> {
 export type AnyDomainEvent = {
   [Type in EventType]: DomainEvent<Type>;
 }[EventType];
+export type AnyTaskEvent = {
+  [Type in TaskLifecycleEventType]: DomainEvent<Type>;
+}[TaskLifecycleEventType];
 
 export interface CreateDomainEventInput<Type extends EventType> {
   readonly id?: string;

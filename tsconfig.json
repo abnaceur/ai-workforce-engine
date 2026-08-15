@@ -8,6 +8,8 @@
     { "path": "packages/database" },
     { "path": "packages/events" },
     { "path": "packages/skills" },
+    { "path": "packages/task-protocol" },
+    { "path": "packages/task-core" },
     { "path": "packages/tools" },
     { "path": "packages/workstation-client" },
     { "path": "packages/workspace" },
