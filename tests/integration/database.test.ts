@@ -1,4 +1,8 @@
 import { randomUUID } from "node:crypto";
+import {
+  PostgresPermissionPolicyRepository,
+  PostgresToolAuthorizer,
+} from "@1122/auth";
 
 import {
   initializeDatabase,
@@ -11,6 +15,7 @@ import { InMemoryEventBus } from "@1122/events";
 import {
   PostgresToolAuditStore,
   ToolExecutor,
+  ToolPermissionError,
   ToolRegistry,
 } from "@1122/tools";
 import type { DataSource } from "typeorm";
@@ -57,6 +62,7 @@ describe("PostgreSQL persistence foundation", () => {
         "domains",
         "meeting_sessions",
         "memory_entries",
+        "permission_policies",
         "schema_migrations",
         "skills",
         "task_runs",
@@ -77,6 +83,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "InitialWorkforceSchema1722000000000" },
       { name: "DomainVersioning1722000001000" },
       { name: "SkillDefinitions1722000002000" },
+      { name: "PermissionPolicies1722000003000" },
     ]);
   });
 
@@ -223,8 +230,12 @@ describe("PostgreSQL persistence foundation", () => {
     const { digitalMarketingDomainId } = await seedSystemData(source);
     const workers = (await source.query(
       `
-        INSERT INTO workers (slug, name, role, domain_id, runtime_profile_id)
-        VALUES ('tool-audit-worker', 'Tool Audit', 'Test Agent', $1, 'test')
+        INSERT INTO workers (
+          slug, name, role, domain_id, runtime_profile_id, status
+        )
+        VALUES (
+          'tool-audit-worker', 'Tool Audit', 'Test Agent', $1, 'test', 'working'
+        )
         RETURNING id
       `,
       [digitalMarketingDomainId],
@@ -233,8 +244,8 @@ describe("PostgreSQL persistence foundation", () => {
     if (!workerId) throw new Error("worker insert did not return an id");
     const tasks = (await source.query(
       `
-        INSERT INTO tasks (worker_id, title, objective)
-        VALUES ($1, 'Audit tools', 'Verify tool audit persistence')
+        INSERT INTO tasks (worker_id, title, objective, status)
+        VALUES ($1, 'Audit tools', 'Verify tool audit persistence', 'running')
         RETURNING id
       `,
       [workerId],
@@ -243,11 +254,13 @@ describe("PostgreSQL persistence foundation", () => {
     if (!taskId) throw new Error("task insert did not return an id");
 
     const registry = new ToolRegistry();
+    let successfulAdapterCalls = 0;
     registry.register({
       name: "research.read",
       description: "Read verified research",
       permissions: ["browser.navigate"],
       async execute() {
+        successfulAdapterCalls += 1;
         return { output: "verified" };
       },
     });
@@ -259,8 +272,32 @@ describe("PostgreSQL persistence foundation", () => {
         throw new TypeError("sensitive-provider-message");
       },
     });
+    const toolRows = (await source.query(
+      `
+        INSERT INTO tools (
+          slug, name, description, version, permissions, input_schema
+        )
+        VALUES
+          ('research.read', 'Research Read', 'Read research', 1, $1::jsonb, '{}'::jsonb),
+          ('research.fail', 'Research Fail', 'Fail research', 1, $1::jsonb, '{}'::jsonb)
+        RETURNING id
+      `,
+      [JSON.stringify(["browser.navigate"])],
+    )) as Array<{ id: string }>;
+    for (const tool of toolRows)
+      await source.query(
+        `
+          INSERT INTO worker_tools (worker_id, tool_id, permissions)
+          VALUES ($1, $2, $3::jsonb)
+        `,
+        [workerId, tool.id, JSON.stringify(["browser.navigate"])],
+      );
+    const policies = new PostgresPermissionPolicyRepository(source);
+    await policies.set("platform", undefined, "browser.navigate", "allow");
+    await policies.set("worker", workerId, "browser.navigate", "allow");
     const executor = new ToolExecutor(
       registry,
+      new PostgresToolAuthorizer(source),
       new PostgresToolAuditStore(source),
       new InMemoryEventBus(),
     );
@@ -312,5 +349,24 @@ describe("PostgreSQL persistence foundation", () => {
     ]);
     expect(audits[1]?.metadata.errorClass).toBe("TypeError");
     expect(JSON.stringify(audits)).not.toContain("sensitive");
+
+    await policies.set("task", taskId, "browser.navigate", "deny");
+    await expect(
+      executor.execute("research.read", {}, context),
+    ).rejects.toBeInstanceOf(ToolPermissionError);
+    await policies.set("task", taskId, "browser.navigate", "allow");
+    await policies.remove("worker", workerId, "browser.navigate");
+    await expect(
+      executor.execute("research.read", {}, context),
+    ).rejects.toBeInstanceOf(ToolPermissionError);
+    expect(successfulAdapterCalls).toBe(1);
+    const deniedAudits = (await source.query(
+      `
+        SELECT result FROM audit_logs
+        WHERE worker_id = $1 AND task_id = $2 AND result = 'denied'
+      `,
+      [workerId, taskId],
+    )) as Array<{ result: string }>;
+    expect(deniedAudits).toHaveLength(2);
   });
 });

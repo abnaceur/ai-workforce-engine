@@ -32,8 +32,26 @@ export interface ToolAuditRecord {
   readonly result: "success" | "failure" | "denied";
   readonly durationMs: number;
   readonly errorClass?: string;
+  readonly denialCode?: string;
 }
 
 export interface ToolAuditStore {
   record(record: ToolAuditRecord): Promise<void>;
+}
+
+export interface ToolAuthorizationRequest {
+  readonly toolName: string;
+  readonly requiredPermissions: readonly string[];
+  readonly context: ToolContext;
+}
+
+export interface ToolAuthorizationDecision {
+  readonly allowed: boolean;
+  readonly code: string;
+}
+
+export interface ToolAuthorizer {
+  authorize(
+    request: ToolAuthorizationRequest,
+  ): Promise<ToolAuthorizationDecision>;
 }

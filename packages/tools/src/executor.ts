@@ -5,12 +5,14 @@ import { createDomainEvent, type EventBus } from "@1122/events";
 import type {
   ToolAuditRecord,
   ToolAuditStore,
+  ToolAuthorizer,
   ToolContext,
   ToolResult,
 } from "./contracts.js";
 import {
   ToolAuditError,
   ToolNotFoundError,
+  ToolPermissionError,
   ToolResultError,
 } from "./errors.js";
 import type { ToolRegistry } from "./registry.js";
@@ -23,6 +25,7 @@ function errorClass(error: unknown): string {
 export class ToolExecutor {
   constructor(
     private readonly registry: ToolRegistry,
+    private readonly authorizer: ToolAuthorizer,
     private readonly audit: ToolAuditStore,
     private readonly events: EventBus,
   ) {}
@@ -52,10 +55,41 @@ export class ToolExecutor {
           result: "denied",
           durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
           errorClass: error.name,
+          denialCode: "TOOL_NOT_REGISTERED",
         });
       } catch (auditError) {
         throw new ToolAuditError(auditError);
       }
+      throw error;
+    }
+    let decision;
+    try {
+      decision = await this.authorizer.authorize({
+        toolName,
+        requiredPermissions: tool.permissions,
+        context,
+      });
+    } catch (error) {
+      await this.recordDenied(
+        toolCallId,
+        correlation,
+        toolName,
+        startedAt,
+        errorClass(error),
+        "AUTHORIZATION_ERROR",
+      );
+      throw error;
+    }
+    if (!decision.allowed) {
+      const error = new ToolPermissionError(decision.code);
+      await this.recordDenied(
+        toolCallId,
+        correlation,
+        toolName,
+        startedAt,
+        error.name,
+        decision.code,
+      );
       throw error;
     }
     await this.events.publish(
@@ -129,5 +163,32 @@ export class ToolExecutor {
         data: { ...correlation, toolName, toolCallId, success },
       }),
     );
+  }
+
+  private async recordDenied(
+    toolCallId: string,
+    correlation: Readonly<{
+      workerId: string;
+      taskId: string;
+      runId: string;
+    }>,
+    toolName: string,
+    startedAt: number,
+    deniedErrorClass: string,
+    denialCode: string,
+  ): Promise<void> {
+    try {
+      await this.audit.record({
+        toolCallId,
+        ...correlation,
+        toolName,
+        result: "denied",
+        durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+        errorClass: deniedErrorClass,
+        denialCode,
+      });
+    } catch (auditError) {
+      throw new ToolAuditError(auditError);
+    }
   }
 }

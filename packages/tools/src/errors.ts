@@ -25,3 +25,10 @@ export class ToolResultError extends Error {
     this.name = "ToolResultError";
   }
 }
+
+export class ToolPermissionError extends Error {
+  constructor(readonly code: string) {
+    super("Tool execution is not permitted");
+    this.name = "ToolPermissionError";
+  }
+}

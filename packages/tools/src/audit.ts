@@ -29,6 +29,9 @@ export class PostgresToolAuditStore implements ToolAuditStore {
           ...(record.errorClass === undefined
             ? {}
             : { errorClass: record.errorClass }),
+          ...(record.denialCode === undefined
+            ? {}
+            : { denialCode: record.denialCode }),
         }),
       ],
     );

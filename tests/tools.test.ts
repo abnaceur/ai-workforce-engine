@@ -3,10 +3,12 @@ import {
   ToolAuditError,
   ToolExecutor,
   ToolNotFoundError,
+  ToolPermissionError,
   ToolRegistry,
   ToolRegistryError,
   type ToolAuditRecord,
   type ToolAuditStore,
+  type ToolAuthorizer,
   type WorkerTool,
 } from "@1122/tools";
 import { describe, expect, it, vi } from "vitest";
@@ -25,6 +27,9 @@ const context = () => ({
   runId: "run-1",
   signal: new AbortController().signal,
 });
+const allowAll: ToolAuthorizer = {
+  authorize: async () => ({ allowed: true, code: "TEST_ALLOWED" }),
+};
 
 function testTool(
   overrides: Partial<WorkerTool> = {},
@@ -73,11 +78,12 @@ describe("ToolRegistry and ToolExecutor", () => {
       events.push(event);
     });
 
-    const result = await new ToolExecutor(registry, audit, bus).execute<string>(
-      "research.read",
-      { value: "verified" },
-      context(),
-    );
+    const result = await new ToolExecutor(
+      registry,
+      allowAll,
+      audit,
+      bus,
+    ).execute<string>("research.read", { value: "verified" }, context());
     expect(result.output).toBe("VERIFIED");
     expect(events.map(({ type }) => type)).toEqual([
       "agent.tool.started",
@@ -107,7 +113,12 @@ describe("ToolRegistry and ToolExecutor", () => {
       }),
     );
     const audit = new MemoryAuditStore();
-    const executor = new ToolExecutor(registry, audit, new InMemoryEventBus());
+    const executor = new ToolExecutor(
+      registry,
+      allowAll,
+      audit,
+      new InMemoryEventBus(),
+    );
 
     await expect(
       executor.execute(
@@ -134,7 +145,12 @@ describe("ToolRegistry and ToolExecutor", () => {
     const controller = new AbortController();
     controller.abort();
     const audit = new MemoryAuditStore();
-    const executor = new ToolExecutor(registry, audit, new InMemoryEventBus());
+    const executor = new ToolExecutor(
+      registry,
+      allowAll,
+      audit,
+      new InMemoryEventBus(),
+    );
     await expect(
       executor.execute(
         "research.read",
@@ -153,9 +169,42 @@ describe("ToolRegistry and ToolExecutor", () => {
     await expect(
       new ToolExecutor(
         registry,
+        allowAll,
         unavailableAudit,
         new InMemoryEventBus(),
       ).execute("research.read", { value: "ok" }, context()),
     ).rejects.toBeInstanceOf(ToolAuditError);
+  });
+
+  it("audits denied authorization without invoking the adapter", async () => {
+    const execute = vi.fn(async () => ({ output: "forbidden" }));
+    const registry = new ToolRegistry();
+    registry.register(testTool({ execute }));
+    const audit = new MemoryAuditStore();
+    const events: AnyDomainEvent[] = [];
+    const bus = new InMemoryEventBus();
+    bus.subscribeAll((event) => {
+      events.push(event);
+    });
+    const deny: ToolAuthorizer = {
+      authorize: async () => ({
+        allowed: false,
+        code: "PRINCIPAL_DENY_DEFAULT",
+      }),
+    };
+
+    await expect(
+      new ToolExecutor(registry, deny, audit, bus).execute(
+        "research.read",
+        {},
+        context(),
+      ),
+    ).rejects.toBeInstanceOf(ToolPermissionError);
+    expect(execute).not.toHaveBeenCalled();
+    expect(audit.records[0]).toMatchObject({
+      result: "denied",
+      denialCode: "PRINCIPAL_DENY_DEFAULT",
+    });
+    expect(events).toEqual([]);
   });
 });

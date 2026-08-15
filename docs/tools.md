@@ -19,9 +19,7 @@ Execution context includes worker, task, and run correlation plus an `AbortSigna
 
 ## Registry
 
-The in-process registry validates tool and permission identifiers, rejects duplicates, snapshots immutable permission metadata, and lists sorted descriptors without exposing executable functions. It contains only adapters explicitly registered by platform composition; workers do not automatically receive registered tools.
-
-Declared permissions are metadata in Feature 10. Deny-by-default evaluation across platform, worker, domain, tool, and task scopes is implemented by Feature 11 before agent-facing execution is enabled.
+The in-process registry validates tool and permission identifiers, rejects duplicates, snapshots immutable permission metadata, and lists sorted descriptors without exposing executable functions. It contains only adapters explicitly registered by platform composition; workers do not automatically receive registered tools. `@1122/auth` enforces deny-by-default platform, domain, worker, assignment, and task policies before this executor can invoke an adapter.
 
 ## Execution events and audit
 
@@ -40,6 +38,6 @@ duration
 error class (failure only)
 ```
 
-Inputs, outputs, returned metadata, exception messages, environment variables, and credentials are never included. If the audit store is unavailable, the executor fails closed with `ToolAuditError` rather than reporting an unaudited success.
+Inputs, outputs, returned metadata, exception messages, environment variables, and credentials are never included. Denied calls add a safe authorization code. If the authorization or audit store is unavailable, the executor fails closed rather than reporting an unaudited success.
 
 Provider adapters and their deterministic operations arrive in their relevant features (browser, filesystem, shell sandbox, meetings, social publishing, and media processing). Test-only tools are not production adapters.

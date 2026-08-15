@@ -6,6 +6,7 @@ import type { DatabaseConfig } from "./config.js";
 import { InitialWorkforceSchema1722000000000 } from "./migrations/1722000000000-InitialWorkforceSchema.js";
 import { DomainVersioning1722000001000 } from "./migrations/1722000001000-DomainVersioning.js";
 import { SkillDefinitions1722000002000 } from "./migrations/1722000002000-SkillDefinitions.js";
+import { PermissionPolicies1722000003000 } from "./migrations/1722000003000-PermissionPolicies.js";
 
 export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
   return new DataSource({
@@ -19,6 +20,7 @@ export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
       InitialWorkforceSchema1722000000000,
       DomainVersioning1722000001000,
       SkillDefinitions1722000002000,
+      PermissionPolicies1722000003000,
     ],
     logging: false,
     extra: { max: config.poolSize },
