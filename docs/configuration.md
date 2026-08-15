@@ -25,6 +25,27 @@ There is no silent fallback to development.
 
 Secrets must be injected through the process environment or the deployment platform's secrets mechanism. They must not be placed in committed files, command-line arguments, prompts, task context, or logs.
 
+## Codex provider configuration
+
+`@1122/codex-adapter` validates provider configuration independently when the Codex runtime is composed. This avoids requiring AI credentials in platform processes that do not execute agent work.
+
+| Variable                  | Required                                     | Default           | Purpose                                                                                      |
+| ------------------------- | -------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------- |
+| `CODEX_MODEL`             | When the Codex adapter is enabled            | None              | Explicit Codex model identifier recorded with usage metadata.                                |
+| `CODEX_RUNTIME_PROFILES`  | No                                           | `codex-default`   | Unique comma-separated runtime profiles accepted by the adapter.                             |
+| `CODEX_WORKING_DIRECTORY` | No                                           | Process cwd       | Git workspace supplied to Codex.                                                             |
+| `CODEX_SANDBOX_MODE`      | No                                           | `workspace-write` | `read-only` or `workspace-write`; unrestricted host mode is rejected.                        |
+| `CODEX_REASONING_EFFORT`  | No                                           | `medium`          | `minimal`, `low`, `medium`, `high`, or `xhigh`.                                               |
+| `CODEX_NETWORK_ACCESS`    | No                                           | `false`           | Enables workspace sandbox network access only when exactly `true`.                           |
+| `CODEX_WEB_SEARCH_MODE`   | No                                           | `disabled`        | `disabled`, `cached`, or `live`.                                                              |
+| `CODEX_AUTH_MODE`         | Production                                   | `api-key`         | `api-key` for injected service credentials or `host` for an explicitly provisioned session. |
+| `CODEX_API_KEY`           | When auth mode is `api-key`                  | None              | Secret passed internally to the SDK child; never serialized into context or telemetry.       |
+| `CODEX_BASE_URL`          | No                                           | SDK default       | HTTPS provider endpoint without embedded credentials, query parameters, or fragments.        |
+| `CODEX_MAX_SECTION_BYTES` | No                                           | `262144`          | Maximum serialized bytes for one context section.                                            |
+| `CODEX_MAX_CONTEXT_BYTES` | No                                           | `1048576`         | Maximum serialized bytes across all context sections.                                        |
+
+The Codex subprocess receives an allowlisted environment rather than the complete platform environment. Use `getSafeCodexConfigSummary()` for startup logs; it reports only whether a key and custom endpoint are configured.
+
 ## Safe startup diagnostics
 
 Use `getSafeConfigSummary(config)` when logging validated startup configuration. It reports only whether the internal secret is configured and never returns its value. `ConfigValidationError` also reports the variable name and constraint without echoing the rejected value.

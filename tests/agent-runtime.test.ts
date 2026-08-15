@@ -99,6 +99,7 @@ describe("AgentRuntime abstraction", () => {
       runId: started.id,
       taskId: started.taskId,
       workerId: started.workerId,
+      runtimeProfileId: "deterministic",
       continuation: { approved: true },
       signal,
     });

@@ -42,6 +42,7 @@ export interface ContinueAgentTaskRequest {
   readonly runId: string;
   readonly taskId: string;
   readonly workerId: string;
+  readonly runtimeProfileId: string;
   readonly continuation: JsonValue;
   readonly signal: AbortSignal;
 }
@@ -62,6 +63,20 @@ export interface AgentRunError {
   readonly retryable: boolean;
 }
 
+export type AgentToolCallStatus =
+  | "started"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface AgentToolCall {
+  readonly id: string;
+  readonly name: string;
+  readonly status: AgentToolCallStatus;
+  readonly startedAt: Date;
+  readonly finishedAt?: Date;
+}
+
 export interface AgentRun {
   readonly id: string;
   readonly provider: string;
@@ -73,6 +88,7 @@ export interface AgentRun {
   readonly output?: JsonValue;
   readonly usage?: AgentUsage;
   readonly error?: AgentRunError;
+  readonly toolCalls?: readonly AgentToolCall[];
 }
 
 export interface AgentRuntime {

@@ -1,0 +1,21 @@
+{
+  "name": "@1122/codex-adapter",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@1122/agent-runtime": "0.1.0",
+    "@1122/events": "0.1.0",
+    "@openai/codex-sdk": "0.147.0"
+  }
+}
