@@ -28,6 +28,9 @@ export default defineConfig({
       "@1122/tools": fileURLToPath(
         new URL("./packages/tools/src/index.ts", import.meta.url),
       ),
+      "@1122/workstation-client": fileURLToPath(
+        new URL("./packages/workstation-client/src/index.ts", import.meta.url),
+      ),
       "@1122/worker-protocol": fileURLToPath(
         new URL("./packages/worker-protocol/src/index.ts", import.meta.url),
       ),

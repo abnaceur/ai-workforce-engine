@@ -4,7 +4,7 @@
 
 - Node.js 20.19 or newer
 - npm 10 or newer
-- Docker with access to a local container engine (database integration tests)
+- Docker with access to a local container engine (database and workstation integration tests)
 - Chromium installed through Playwright for local E2E execution
 
 Install the locked dependency graph from a fresh checkout:
@@ -70,3 +70,7 @@ npm run db:seed --workspace @1122/database
 ```
 
 Never commit the connection URL or place it in documentation with real credentials.
+
+## Workstation image development
+
+The workstation integration test builds and runs `docker/workstation/Dockerfile`. A cold build downloads Chromium and FFmpeg system packages and can take several minutes; subsequent builds use BuildKit cache. The test uses quiet build output to avoid buffering the package manager transcript, creates a disposable named volume and containers, then removes those named resources after the assertions complete.

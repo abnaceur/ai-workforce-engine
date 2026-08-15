@@ -1,0 +1,4 @@
+*
+!Dockerfile
+!workstation-entrypoint.sh
+!workstation-healthcheck.sh
