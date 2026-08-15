@@ -1,0 +1,135 @@
+import { randomUUID } from "node:crypto";
+
+export interface EventDataMap {
+  "worker.created": {
+    readonly workerId: string;
+    readonly status: "draft";
+  };
+  "worker.drafted": WorkerTransitionData;
+  "worker.provisioning": WorkerTransitionData;
+  "worker.ready": WorkerTransitionData;
+  "worker.idle": WorkerTransitionData;
+  "worker.started": WorkerTransitionData;
+  "worker.waiting": WorkerTransitionData;
+  "worker.meeting": WorkerTransitionData;
+  "worker.paused": WorkerTransitionData;
+  "worker.error": WorkerTransitionData;
+  "worker.offline": WorkerTransitionData;
+  "task.created": TaskIdentityData;
+  "task.started": TaskIdentityData & { readonly runId: string };
+  "task.progress": TaskIdentityData & {
+    readonly progress: number;
+    readonly message?: string;
+  };
+  "task.completed": TaskIdentityData & { readonly runId: string };
+  "task.failed": TaskIdentityData & {
+    readonly runId: string;
+    readonly errorCode: string;
+  };
+  "workstation.ready": WorkstationIdentityData;
+  "workstation.stopped": WorkstationIdentityData;
+  "agent.thinking": AgentIdentityData;
+  "agent.tool.started": AgentIdentityData & {
+    readonly toolName: string;
+    readonly toolCallId: string;
+  };
+  "agent.tool.completed": AgentIdentityData & {
+    readonly toolName: string;
+    readonly toolCallId: string;
+    readonly success: boolean;
+  };
+  "speech.started": SpeechIdentityData;
+  "speech.completed": SpeechIdentityData;
+  "meeting.joined": MeetingIdentityData;
+  "meeting.left": MeetingIdentityData;
+}
+
+export interface WorkerTransitionData {
+  readonly workerId: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+interface TaskIdentityData {
+  readonly taskId: string;
+  readonly workerId: string;
+}
+
+interface WorkstationIdentityData {
+  readonly workstationId: string;
+  readonly workerId: string;
+}
+
+interface AgentIdentityData {
+  readonly workerId: string;
+  readonly taskId: string;
+  readonly runId: string;
+}
+
+interface SpeechIdentityData {
+  readonly workerId: string;
+  readonly speechId: string;
+}
+
+interface MeetingIdentityData {
+  readonly workerId: string;
+  readonly meetingId: string;
+}
+
+export type EventType = keyof EventDataMap;
+export type WorkerLifecycleEventType = Exclude<
+  Extract<EventType, `worker.${string}`>,
+  "worker.created"
+>;
+
+export interface DomainEvent<Type extends EventType> {
+  readonly id: string;
+  readonly sequence?: string;
+  readonly type: Type;
+  readonly schemaVersion: 1;
+  readonly occurredAt: Date;
+  readonly subject: Readonly<{
+    kind: "worker" | "task" | "workstation" | "meeting" | "speech";
+    id: string;
+  }>;
+  readonly correlation?: Readonly<{
+    requestId?: string;
+    workerId?: string;
+    taskId?: string;
+    runId?: string;
+    meetingId?: string;
+  }>;
+  readonly data: Readonly<EventDataMap[Type]>;
+}
+
+export type AnyDomainEvent = {
+  [Type in EventType]: DomainEvent<Type>;
+}[EventType];
+
+export interface CreateDomainEventInput<Type extends EventType> {
+  readonly id?: string;
+  readonly sequence?: string;
+  readonly type: Type;
+  readonly occurredAt?: Date;
+  readonly subject: DomainEvent<Type>["subject"];
+  readonly correlation?: DomainEvent<Type>["correlation"];
+  readonly data: EventDataMap[Type];
+}
+
+export function createDomainEvent<Type extends EventType>(
+  input: CreateDomainEventInput<Type>,
+): DomainEvent<Type> {
+  const event: DomainEvent<Type> = {
+    id: input.id ?? randomUUID(),
+    ...(input.sequence === undefined ? {} : { sequence: input.sequence }),
+    type: input.type,
+    schemaVersion: 1,
+    occurredAt: input.occurredAt ?? new Date(),
+    subject: Object.freeze({ ...input.subject }),
+    ...(input.correlation === undefined
+      ? {}
+      : { correlation: Object.freeze({ ...input.correlation }) }),
+    data: Object.freeze({ ...input.data }) as Readonly<EventDataMap[Type]>,
+  };
+  return Object.freeze(event);
+}

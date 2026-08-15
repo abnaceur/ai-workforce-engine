@@ -1,0 +1,54 @@
+# Domain Events
+
+`@1122/events` defines the transport-independent event envelope and internal event bus. Business packages publish domain events through `EventBus`; they do not import WebSocket, Socket.IO, or a client gateway.
+
+## Envelope
+
+Every event contains:
+
+```text
+id
+sequence (when persisted)
+type
+schemaVersion
+occurredAt
+subject
+correlation
+data
+```
+
+Event data is selected from the TypeScript `EventDataMap`, so a handler subscribed to `task.progress`, for example, receives the task-progress contract rather than `unknown`. Envelopes and their immediate data, subject, and correlation objects are immutable copies.
+
+The initial registry covers:
+
+```text
+worker.created / provisioning / ready / idle / started / waiting
+worker.meeting / paused / error / offline
+task.created / started / progress / completed / failed
+workstation.ready / stopped
+agent.thinking / tool.started / tool.completed
+speech.started / completed
+meeting.joined / left
+```
+
+New event versions must remain backward-compatible or receive a new event type/schema version. Consumers must not infer event data from log strings.
+
+## Internal bus
+
+`InMemoryEventBus` is the first production bus implementation. It provides typed subscription, idempotent unsubscribe, and deterministic publication ordering even when callers publish concurrently. Subscribers run in registration order.
+
+A failing subscriber is reported through the bus error hook and does not block later subscribers or turn an already-committed business operation into an HTTP failure. The default reporter logs only safe event identity and error class—not payloads or arbitrary error messages.
+
+The bus is deliberately not a WebSocket implementation. Feature 07 will subscribe a realtime adapter to this contract.
+
+## Persistence boundary
+
+Worker creation and lifecycle transitions persist `worker_events` in the same PostgreSQL transaction as the worker mutation. Only after the transaction commits does `WorkerService` publish the exact persisted envelope, including its database event ID, sequence, and occurrence time.
+
+This ordering provides:
+
+- no published worker lifecycle event for a rolled-back mutation;
+- an ordered database record suitable for replay and reconnect handling;
+- no direct dependency from worker business logic to a delivery transport.
+
+The current in-process bus does not claim durable delivery across a process crash between commit and publication. Durable outbox dispatch belongs with the later queue/restart-recovery features; persisted `worker_events` are the replay source.

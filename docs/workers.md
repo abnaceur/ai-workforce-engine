@@ -46,6 +46,8 @@ The activation endpoint traverses `draft → provisioning → ready`. Controller
 
 Each successful transition writes both the worker status and a versioned `worker_events` record in one database transaction. The event payload records `schemaVersion`, `from`, and `to`; event ordering uses the database sequence. Conditional updates prevent two simultaneous requests from applying the same stale transition. If event persistence fails, the status update rolls back. Soft deletion atomically moves the worker to `offline` and emits `worker.offline`.
 
+After commit, `WorkerService` publishes the exact persisted envelope through the `@1122/events` internal bus. Worker code has no WebSocket dependency; realtime delivery is a subscriber concern.
+
 A missing worker returns `404`; a state conflict or duplicate slug returns `409`; invalid input or an unavailable domain returns `400`.
 
 ## Runtime operation

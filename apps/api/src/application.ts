@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { type INestApplication, Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { EventBus } from "@1122/events";
 import type { DataSource } from "typeorm";
 
 import { ApiModule } from "./api.module.js";
@@ -11,6 +12,7 @@ import { WorkerErrorFilter } from "./workers/worker-error.filter.js";
 
 export interface ApiApplicationOptions {
   readonly logger?: false;
+  readonly eventBus?: EventBus;
 }
 
 interface AccessRequest {
@@ -33,9 +35,12 @@ export async function createApiApplication(
   dataSource: DataSource,
   options: ApiApplicationOptions = {},
 ): Promise<INestApplication> {
-  const app = await NestFactory.create(ApiModule.register(dataSource), {
-    ...(options.logger === undefined ? {} : { logger: options.logger }),
-  });
+  const app = await NestFactory.create(
+    ApiModule.register(dataSource, options.eventBus),
+    {
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    },
+  );
   const accessLogger = new Logger("HttpAccess");
   app.use(
     (

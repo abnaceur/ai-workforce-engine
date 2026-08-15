@@ -6,6 +6,12 @@ import {
   WorkerService,
   type WorkerRepository,
 } from "@1122/worker-core";
+import {
+  createDomainEvent,
+  InMemoryEventBus,
+  type AnyDomainEvent,
+  type WorkerLifecycleEventType,
+} from "@1122/events";
 import type {
   CreateWorkerInput,
   UpdateWorkerInput,
@@ -38,9 +44,16 @@ class MemoryWorkerRepository implements WorkerRepository {
     readonly to: WorkerStatus;
   }> = [];
 
-  async create(input: CreateWorkerInput): Promise<Worker> {
+  async create(input: CreateWorkerInput) {
     this.worker = makeWorker(input);
-    return this.worker;
+    return {
+      worker: this.worker,
+      event: createDomainEvent({
+        type: "worker.created",
+        subject: { kind: "worker", id: this.worker.id },
+        data: { workerId: this.worker.id, status: "draft" },
+      }),
+    };
   }
 
   async list(): Promise<readonly Worker[]> {
@@ -63,26 +76,41 @@ class MemoryWorkerRepository implements WorkerRepository {
   async softDelete(
     id: string,
     expected: WorkerStatus,
-    eventType?: string,
-  ): Promise<boolean> {
-    if (this.worker?.id !== id || this.worker.status !== expected) return false;
+    eventType?: WorkerLifecycleEventType,
+  ) {
+    if (this.worker?.id !== id || this.worker.status !== expected)
+      return { deleted: false };
+    let event: AnyDomainEvent | undefined;
     if (eventType)
       this.events.push({ type: eventType, from: expected, to: "offline" });
+    if (eventType)
+      event = createDomainEvent({
+        type: eventType,
+        subject: { kind: "worker", id },
+        data: { workerId: id, from: expected, to: "offline" },
+      });
     this.worker = undefined;
-    return true;
+    return { deleted: true, ...(event ? { event } : {}) };
   }
 
   async transitionStatus(
     id: string,
     expected: WorkerStatus,
     target: WorkerStatus,
-    eventType: string,
-  ): Promise<Worker | undefined> {
+    eventType: WorkerLifecycleEventType,
+  ) {
     if (this.worker?.id !== id || this.worker.status !== expected)
       return undefined;
     this.worker = { ...this.worker, status: target };
     this.events.push({ type: eventType, from: expected, to: target });
-    return this.worker;
+    return {
+      worker: this.worker,
+      event: createDomainEvent({
+        type: eventType,
+        subject: { kind: "worker", id },
+        data: { workerId: id, from: expected, to: target },
+      }),
+    };
   }
 }
 
@@ -92,7 +120,7 @@ describe("WorkerService", () => {
 
   beforeEach(() => {
     repository = new MemoryWorkerRepository();
-    service = new WorkerService(repository);
+    service = new WorkerService(repository, new InMemoryEventBus());
   });
 
   it("delegates worker CRUD while enforcing missing-worker errors", async () => {

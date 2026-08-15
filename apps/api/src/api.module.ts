@@ -1,5 +1,6 @@
 import type { DynamicModule, OnApplicationShutdown } from "@nestjs/common";
 import { Inject, Injectable, Module } from "@nestjs/common";
+import { InMemoryEventBus, type EventBus } from "@1122/events";
 import {
   PostgresWorkerRepository,
   WorkerService,
@@ -9,6 +10,7 @@ import type { DataSource } from "typeorm";
 
 import {
   DATABASE_SOURCE,
+  EVENT_BUS,
   WORKER_REPOSITORY,
   WORKER_SERVICE,
 } from "./tokens.js";
@@ -27,12 +29,16 @@ class DatabaseLifecycle implements OnApplicationShutdown {
 
 @Module({})
 export class ApiModule {
-  static register(dataSource: DataSource): DynamicModule {
+  static register(
+    dataSource: DataSource,
+    eventBus: EventBus = new InMemoryEventBus(),
+  ): DynamicModule {
     return {
       module: ApiModule,
       controllers: [WorkersController],
       providers: [
         { provide: DATABASE_SOURCE, useValue: dataSource },
+        { provide: EVENT_BUS, useValue: eventBus },
         {
           provide: WORKER_REPOSITORY,
           useFactory: (source: DataSource): WorkerRepository =>
@@ -41,9 +47,11 @@ export class ApiModule {
         },
         {
           provide: WORKER_SERVICE,
-          useFactory: (repository: WorkerRepository): WorkerService =>
-            new WorkerService(repository),
-          inject: [WORKER_REPOSITORY],
+          useFactory: (
+            repository: WorkerRepository,
+            eventBus: EventBus,
+          ): WorkerService => new WorkerService(repository, eventBus),
+          inject: [WORKER_REPOSITORY, EVENT_BUS],
         },
         DatabaseLifecycle,
       ],

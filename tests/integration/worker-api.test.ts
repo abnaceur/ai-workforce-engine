@@ -7,6 +7,11 @@ import {
   seedSystemData,
 } from "@1122/database";
 import { PostgresWorkerRepository } from "@1122/worker-core";
+import {
+  InMemoryEventBus,
+  type AnyDomainEvent,
+  type WorkerLifecycleEventType,
+} from "@1122/events";
 import type { Worker } from "@1122/worker-protocol";
 import type { INestApplication } from "@nestjs/common";
 import type { DataSource } from "typeorm";
@@ -26,6 +31,7 @@ describe("Worker API with PostgreSQL", () => {
   let containerName: string | undefined;
   let baseUrl = "";
   let domainId = "";
+  const publishedEvents: AnyDomainEvent[] = [];
 
   async function request<T>(
     path: string,
@@ -70,7 +76,23 @@ describe("Worker API with PostgreSQL", () => {
     });
     await migrateDatabase(dataSource);
     domainId = (await seedSystemData(dataSource)).digitalMarketingDomainId;
-    app = await createApiApplication(dataSource, { logger: false });
+    const eventBus = new InMemoryEventBus();
+    eventBus.subscribe("worker.created", (event) => {
+      publishedEvents.push(event);
+    });
+    eventBus.subscribe("worker.provisioning", (event) => {
+      publishedEvents.push(event);
+    });
+    eventBus.subscribe("worker.ready", (event) => {
+      publishedEvents.push(event);
+    });
+    eventBus.subscribe("worker.paused", (event) => {
+      publishedEvents.push(event);
+    });
+    eventBus.subscribe("worker.offline", (event) => {
+      publishedEvents.push(event);
+    });
+    app = await createApiApplication(dataSource, { logger: false, eventBus });
     await app.listen(0, "127.0.0.1");
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
@@ -78,6 +100,7 @@ describe("Worker API with PostgreSQL", () => {
 
   beforeEach(async () => {
     await dataSource?.query("TRUNCATE TABLE workers CASCADE");
+    publishedEvents.length = 0;
   });
 
   afterAll(async () => {
@@ -137,8 +160,21 @@ describe("Worker API with PostgreSQL", () => {
     )) as Array<{ type: string; payload: { from: string; to: string } }>;
     expect(deleteEvents).toEqual([
       {
+        type: "worker.created",
+        payload: {
+          schemaVersion: 1,
+          workerId: created.body.id,
+          status: "draft",
+        },
+      },
+      {
         type: "worker.offline",
-        payload: { schemaVersion: 1, from: "draft", to: "offline" },
+        payload: {
+          schemaVersion: 1,
+          workerId: created.body.id,
+          from: "draft",
+          to: "offline",
+        },
       },
     ]);
   });
@@ -178,22 +214,61 @@ describe("Worker API with PostgreSQL", () => {
     }>;
     expect(events).toEqual([
       {
+        type: "worker.created",
+        payload: {
+          schemaVersion: 1,
+          workerId: created.body.id,
+          status: "draft",
+        },
+      },
+      {
         type: "worker.provisioning",
-        payload: { schemaVersion: 1, from: "draft", to: "provisioning" },
+        payload: {
+          schemaVersion: 1,
+          workerId: created.body.id,
+          from: "draft",
+          to: "provisioning",
+        },
       },
       {
         type: "worker.ready",
-        payload: { schemaVersion: 1, from: "provisioning", to: "ready" },
+        payload: {
+          schemaVersion: 1,
+          workerId: created.body.id,
+          from: "provisioning",
+          to: "ready",
+        },
       },
       {
         type: "worker.paused",
-        payload: { schemaVersion: 1, from: "ready", to: "paused" },
+        payload: {
+          schemaVersion: 1,
+          workerId: created.body.id,
+          from: "ready",
+          to: "paused",
+        },
       },
       {
         type: "worker.ready",
-        payload: { schemaVersion: 1, from: "paused", to: "ready" },
+        payload: {
+          schemaVersion: 1,
+          workerId: created.body.id,
+          from: "paused",
+          to: "ready",
+        },
       },
     ]);
+    expect(
+      publishedEvents.map(({ id, sequence, type }) => ({ id, sequence, type })),
+    ).toEqual(
+      (
+        (await dataSource?.query(
+          `SELECT id, sequence, type FROM worker_events
+           WHERE worker_id = $1 ORDER BY sequence`,
+          [created.body.id],
+        )) as Array<{ id: string; sequence: string; type: string }>
+      ).map(({ id, sequence, type }) => ({ id, sequence, type })),
+    );
   });
 
   it("serializes concurrent transitions and emits one winning event", async () => {
@@ -225,7 +300,12 @@ describe("Worker API with PostgreSQL", () => {
     const repository = new PostgresWorkerRepository(dataSource);
 
     await expect(
-      repository.transitionStatus(created.body.id, "draft", "provisioning", ""),
+      repository.transitionStatus(
+        created.body.id,
+        "draft",
+        "provisioning",
+        "" as WorkerLifecycleEventType,
+      ),
     ).rejects.toMatchObject({ code: "23514" });
 
     const worker = await request<Worker>(`/workers/${created.body.id}`);
@@ -234,7 +314,7 @@ describe("Worker API with PostgreSQL", () => {
       "SELECT id FROM worker_events WHERE worker_id = $1",
       [created.body.id],
     )) as unknown[];
-    expect(rows).toHaveLength(0);
+    expect(rows).toHaveLength(1);
   });
 
   it("rejects invalid, duplicate, conflicting, and missing workers", async () => {

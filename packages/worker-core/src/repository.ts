@@ -1,10 +1,18 @@
+import {
+  createDomainEvent,
+  type AnyDomainEvent,
+  type DomainEvent,
+  type EventDataMap,
+  type EventType,
+  type WorkerLifecycleEventType,
+} from "@1122/events";
 import type {
   CreateWorkerInput,
   UpdateWorkerInput,
   Worker,
   WorkerStatus,
 } from "@1122/worker-protocol";
-import type { DataSource } from "typeorm";
+import type { DataSource, EntityManager } from "typeorm";
 
 import {
   DuplicateWorkerSlugError,
@@ -27,22 +35,32 @@ interface WorkerRow {
   readonly updated_at: Date;
 }
 
+export interface WorkerMutationResult {
+  readonly worker: Worker;
+  readonly event: AnyDomainEvent;
+}
+
+export interface WorkerDeleteResult {
+  readonly deleted: boolean;
+  readonly event?: AnyDomainEvent;
+}
+
 export interface WorkerRepository {
-  create(input: CreateWorkerInput): Promise<Worker>;
+  create(input: CreateWorkerInput): Promise<WorkerMutationResult>;
   list(): Promise<readonly Worker[]>;
   findById(id: string): Promise<Worker | undefined>;
   update(id: string, input: UpdateWorkerInput): Promise<Worker | undefined>;
   softDelete(
     id: string,
     expected: WorkerStatus,
-    eventType?: string,
-  ): Promise<boolean>;
+    eventType?: WorkerLifecycleEventType,
+  ): Promise<WorkerDeleteResult>;
   transitionStatus(
     id: string,
     expected: WorkerStatus,
     target: WorkerStatus,
-    eventType: string,
-  ): Promise<Worker | undefined>;
+    eventType: WorkerLifecycleEventType,
+  ): Promise<WorkerMutationResult | undefined>;
 }
 
 function toWorker(row: WorkerRow): Worker {
@@ -92,6 +110,41 @@ function extractRows<Row>(result: unknown): Row[] {
   return result as Row[];
 }
 
+type WorkerEventType = Extract<EventType, `worker.${string}`>;
+
+interface WorkerEventRow {
+  readonly id: string;
+  readonly sequence: string;
+  readonly occurred_at: Date;
+}
+
+async function insertWorkerEvent<Type extends WorkerEventType>(
+  manager: EntityManager,
+  workerId: string,
+  type: Type,
+  data: EventDataMap[Type],
+): Promise<DomainEvent<Type>> {
+  const rows = (await manager.query(
+    `
+      INSERT INTO worker_events (worker_id, type, payload)
+      VALUES ($1, $2, $3::jsonb)
+      RETURNING id, sequence, occurred_at
+    `,
+    [workerId, type, JSON.stringify({ schemaVersion: 1, ...data })],
+  )) as WorkerEventRow[];
+  const row = rows[0];
+  if (!row) throw new Error("Worker event insert did not return a row");
+  return createDomainEvent({
+    id: row.id,
+    sequence: row.sequence,
+    type,
+    occurredAt: row.occurred_at,
+    subject: { kind: "worker", id: workerId },
+    correlation: { workerId },
+    data,
+  });
+}
+
 function translateWriteError(error: unknown, slug?: string): never {
   const details = databaseErrorDetails(error);
   if (
@@ -111,33 +164,45 @@ const RETURNING_WORKER = `
 export class PostgresWorkerRepository implements WorkerRepository {
   constructor(private readonly dataSource: DataSource) {}
 
-  async create(input: CreateWorkerInput): Promise<Worker> {
+  async create(input: CreateWorkerInput): Promise<WorkerMutationResult> {
     try {
-      const result = await this.dataSource.query(
-        `
-          INSERT INTO workers (
-            slug, name, role, description, domain_id, avatar_id, voice_id,
-            runtime_profile_id, workstation_profile_id
-          )
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-          RETURNING ${RETURNING_WORKER}
-        `,
-        [
-          input.slug,
-          input.name,
-          input.role,
-          input.description ?? null,
-          input.domainId,
-          input.avatarId ?? null,
-          input.voiceId ?? null,
-          input.runtimeProfileId,
-          input.workstationProfileId ?? null,
-        ],
+      return await this.dataSource.transaction(
+        "READ COMMITTED",
+        async (manager) => {
+          const result = await manager.query(
+            `
+              INSERT INTO workers (
+                slug, name, role, description, domain_id, avatar_id, voice_id,
+                runtime_profile_id, workstation_profile_id
+              )
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+              RETURNING ${RETURNING_WORKER}
+            `,
+            [
+              input.slug,
+              input.name,
+              input.role,
+              input.description ?? null,
+              input.domainId,
+              input.avatarId ?? null,
+              input.voiceId ?? null,
+              input.runtimeProfileId,
+              input.workstationProfileId ?? null,
+            ],
+          );
+          const rows = extractRows<WorkerRow>(result);
+          const workerRow = rows[0];
+          if (!workerRow) throw new Error("Worker insert did not return a row");
+          const worker = toWorker(workerRow);
+          const event = await insertWorkerEvent(
+            manager,
+            worker.id,
+            "worker.created",
+            { workerId: worker.id, status: "draft" },
+          );
+          return Object.freeze({ worker, event });
+        },
       );
-      const rows = extractRows<WorkerRow>(result);
-      const worker = rows[0];
-      if (!worker) throw new Error("Worker insert did not return a row");
-      return toWorker(worker);
     } catch (error) {
       translateWriteError(error, input.slug);
     }
@@ -213,8 +278,8 @@ export class PostgresWorkerRepository implements WorkerRepository {
   async softDelete(
     id: string,
     expected: WorkerStatus,
-    eventType?: string,
-  ): Promise<boolean> {
+    eventType?: WorkerLifecycleEventType,
+  ): Promise<WorkerDeleteResult> {
     return this.dataSource.transaction("READ COMMITTED", async (manager) => {
       const result = await manager.query(
         `
@@ -226,24 +291,18 @@ export class PostgresWorkerRepository implements WorkerRepository {
         [id, expected],
       );
       const rows = extractRows<{ id: string }>(result);
-      if (rows.length !== 1) return false;
-      if (eventType)
-        await manager.query(
-          `
-            INSERT INTO worker_events (worker_id, type, payload)
-            VALUES ($1, $2, $3::jsonb)
-          `,
-          [
-            id,
-            eventType,
-            JSON.stringify({
-              schemaVersion: 1,
-              from: expected,
-              to: "offline",
-            }),
-          ],
-        );
-      return true;
+      if (rows.length !== 1) return Object.freeze({ deleted: false });
+      const event = eventType
+        ? await insertWorkerEvent(manager, id, eventType, {
+            workerId: id,
+            from: expected,
+            to: "offline",
+          })
+        : undefined;
+      return Object.freeze({
+        deleted: true,
+        ...(event === undefined ? {} : { event }),
+      });
     });
   }
 
@@ -251,8 +310,8 @@ export class PostgresWorkerRepository implements WorkerRepository {
     id: string,
     expected: WorkerStatus,
     target: WorkerStatus,
-    eventType: string,
-  ): Promise<Worker | undefined> {
+    eventType: WorkerLifecycleEventType,
+  ): Promise<WorkerMutationResult | undefined> {
     return this.dataSource.transaction("READ COMMITTED", async (manager) => {
       const result = await manager.query(
         `
@@ -264,21 +323,16 @@ export class PostgresWorkerRepository implements WorkerRepository {
         [id, target, expected],
       );
       const rows = extractRows<WorkerRow>(result);
-      const worker = rows[0];
-      if (!worker) return undefined;
+      const workerRow = rows[0];
+      if (!workerRow) return undefined;
 
-      await manager.query(
-        `
-          INSERT INTO worker_events (worker_id, type, payload)
-          VALUES ($1, $2, $3::jsonb)
-        `,
-        [
-          id,
-          eventType,
-          JSON.stringify({ schemaVersion: 1, from: expected, to: target }),
-        ],
-      );
-      return toWorker(worker);
+      const worker = toWorker(workerRow);
+      const event = await insertWorkerEvent(manager, id, eventType, {
+        workerId: id,
+        from: expected,
+        to: target,
+      });
+      return Object.freeze({ worker, event });
     });
   }
 }

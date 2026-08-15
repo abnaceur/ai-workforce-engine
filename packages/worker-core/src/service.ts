@@ -4,16 +4,22 @@ import type {
   Worker,
   WorkerStatus,
 } from "@1122/worker-protocol";
+import type { EventBus } from "@1122/events";
 
 import { InvalidWorkerStateError, WorkerNotFoundError } from "./errors.js";
 import type { WorkerRepository } from "./repository.js";
 import { transitionWorkerState } from "./state-machine.js";
 
 export class WorkerService {
-  constructor(private readonly repository: WorkerRepository) {}
+  constructor(
+    private readonly repository: WorkerRepository,
+    private readonly eventBus: EventBus,
+  ) {}
 
-  create(input: CreateWorkerInput): Promise<Worker> {
-    return this.repository.create(input);
+  async create(input: CreateWorkerInput): Promise<Worker> {
+    const result = await this.repository.create(input);
+    await this.eventBus.publish(result.event);
+    return result.worker;
   }
 
   list(): Promise<readonly Worker[]> {
@@ -39,14 +45,13 @@ export class WorkerService {
       current.status === "offline"
         ? undefined
         : transitionWorkerState(current.status, "offline");
-    if (
-      !(await this.repository.softDelete(
-        id,
-        current.status,
-        transition?.eventType,
-      ))
-    )
-      throw new WorkerNotFoundError(id);
+    const result = await this.repository.softDelete(
+      id,
+      current.status,
+      transition?.eventType,
+    );
+    if (!result.deleted) throw new WorkerNotFoundError(id);
+    if (result.event) await this.eventBus.publish(result.event);
   }
 
   async activate(id: string): Promise<Worker> {
@@ -66,13 +71,16 @@ export class WorkerService {
     const current = await this.repository.findById(id);
     if (!current) throw new WorkerNotFoundError(id);
     const transition = transitionWorkerState(current.status, target);
-    const worker = await this.repository.transitionStatus(
+    const result = await this.repository.transitionStatus(
       id,
       transition.from,
       transition.to,
       transition.eventType,
     );
-    if (worker) return worker;
+    if (result) {
+      await this.eventBus.publish(result.event);
+      return result.worker;
+    }
 
     const latest = await this.repository.findById(id);
     if (!latest) throw new WorkerNotFoundError(id);

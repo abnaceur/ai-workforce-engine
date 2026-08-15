@@ -1,3 +1,4 @@
+import type { WorkerLifecycleEventType } from "@1122/events";
 import type { WorkerStatus } from "@1122/worker-protocol";
 
 import { InvalidWorkerStateError } from "./errors.js";
@@ -13,7 +14,7 @@ export const WORKER_STATUS_EVENT_TYPES = Object.freeze({
   paused: "worker.paused",
   error: "worker.error",
   offline: "worker.offline",
-} satisfies Readonly<Record<WorkerStatus, string>>);
+} satisfies Readonly<Record<WorkerStatus, WorkerLifecycleEventType>>);
 
 const ALL_STATUSES: readonly WorkerStatus[] = [
   "draft",
@@ -48,7 +49,7 @@ export const WORKER_TRANSITIONS = Object.freeze({
 export interface WorkerStateTransition {
   readonly from: WorkerStatus;
   readonly to: WorkerStatus;
-  readonly eventType: string;
+  readonly eventType: WorkerLifecycleEventType;
 }
 
 export function canTransitionWorker(
