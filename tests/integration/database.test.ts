@@ -81,6 +81,7 @@ describe("PostgreSQL persistence foundation", () => {
         "marketing_research_sources",
         "media_inbox_items",
         "media_short_outputs",
+        "schedule_runs",
         "permission_policies",
         "schema_migrations",
         "skills",
@@ -92,6 +93,7 @@ describe("PostgreSQL persistence foundation", () => {
         "worker_events",
         "worker_readiness_checks",
         "worker_recruitments",
+        "worker_schedules",
         "worker_template_versions",
         "worker_templates",
         "worker_skills",
@@ -124,6 +126,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "MarketingResearch1722000015000" },
       { name: "MarketingContent1722000016000" },
       { name: "MediaInbox1722000017000" },
+      { name: "Scheduling1722000018000" },
     ]);
   });
 

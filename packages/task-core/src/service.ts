@@ -38,6 +38,13 @@ export class TaskService {
     return task;
   }
 
+  findByIdempotency(
+    workerId: string,
+    idempotencyKey: string,
+  ): Promise<Task | undefined> {
+    return this.repository.findByIdempotency(workerId, idempotencyKey);
+  }
+
   list(workerId: string): Promise<readonly Task[]> {
     return this.repository.list(workerId);
   }

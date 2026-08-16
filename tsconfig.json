@@ -15,6 +15,7 @@
     { "path": "packages/media" },
     { "path": "packages/memory" },
     { "path": "packages/recruitment" },
+    { "path": "packages/scheduling" },
     { "path": "packages/skills" },
     { "path": "packages/social" },
     { "path": "packages/speech" },

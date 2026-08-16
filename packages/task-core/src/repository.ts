@@ -25,6 +25,7 @@ import {
   TaskNotFoundError,
   TaskReferenceError,
   TaskRunNotFoundError,
+  TaskValidationError,
 } from "./errors.js";
 import {
   transitionTaskRunState,
@@ -88,10 +89,18 @@ export interface TaskCancelResult extends TaskMutationResult {
 export interface TaskRepository {
   queue(input: CreateTaskInput): Promise<TaskMutationResult>;
   findById(id: string): Promise<Task | undefined>;
+  findByIdempotency(
+    workerId: string,
+    idempotencyKey: string,
+  ): Promise<Task | undefined>;
   list(workerId: string): Promise<readonly Task[]>;
   claim(id: string, input: ClaimTaskInput): Promise<TaskRunMutationResult>;
   start(id: string, runId: string): Promise<TaskRunMutationResult>;
-  wait(id: string, runId: string, reason: string): Promise<TaskRunMutationResult>;
+  wait(
+    id: string,
+    runId: string,
+    reason: string,
+  ): Promise<TaskRunMutationResult>;
   resume(id: string, runId: string): Promise<TaskRunMutationResult>;
   complete(
     id: string,
@@ -117,7 +126,8 @@ const RETURNING_RUN = `
 `;
 
 function extractRows<Row>(result: unknown): Row[] {
-  if (!Array.isArray(result)) throw new Error("Task mutation returned invalid data");
+  if (!Array.isArray(result))
+    throw new Error("Task mutation returned invalid data");
   if (Array.isArray(result[0]) && typeof result[1] === "number")
     return result[0] as Row[];
   return result as Row[];
@@ -127,7 +137,9 @@ function toTask(row: TaskRow): Task {
   return Object.freeze({
     id: row.id,
     workerId: row.worker_id,
-    ...(row.parent_task_id === null ? {} : { parentTaskId: row.parent_task_id }),
+    ...(row.parent_task_id === null
+      ? {}
+      : { parentTaskId: row.parent_task_id }),
     title: row.title,
     objective: row.objective,
     ...(row.input === null ? {} : { input: row.input }),
@@ -198,9 +210,8 @@ async function taskEvent<Type extends TaskLifecycleEventType>(
   )) as Array<{ id: string; sequence: string; occurred_at: Date }>;
   const row = rows[0];
   if (!row) throw new Error("Task event insert returned no data");
-  const runId = "runId" in data && typeof data.runId === "string"
-    ? data.runId
-    : undefined;
+  const runId =
+    "runId" in data && typeof data.runId === "string" ? data.runId : undefined;
   return createDomainEvent({
     id: row.id,
     sequence: row.sequence,
@@ -377,46 +388,49 @@ export class PostgresTaskRepository implements TaskRepository {
   async queue(input: CreateTaskInput): Promise<TaskMutationResult> {
     const normalized = normalizeCreateTaskInput(input);
     try {
-      return await this.dataSource.transaction("READ COMMITTED", async (manager) => {
-        const workers = (await manager.query(
-          `SELECT id FROM workers WHERE id = $1 AND deleted_at IS NULL FOR SHARE`,
-          [normalized.workerId],
-        )) as Array<{ id: string }>;
-        if (!workers[0]) throw new TaskReferenceError();
-        if (normalized.parentTaskId) {
-          const parents = (await manager.query(
-            `SELECT id FROM tasks WHERE id = $1 AND worker_id = $2 FOR SHARE`,
-            [normalized.parentTaskId, normalized.workerId],
+      return await this.dataSource.transaction(
+        "READ COMMITTED",
+        async (manager) => {
+          const workers = (await manager.query(
+            `SELECT id FROM workers WHERE id = $1 AND deleted_at IS NULL FOR SHARE`,
+            [normalized.workerId],
           )) as Array<{ id: string }>;
-          if (!parents[0]) throw new TaskReferenceError();
-        }
-        const rows = (await manager.query(
-          `INSERT INTO tasks (
+          if (!workers[0]) throw new TaskReferenceError();
+          if (normalized.parentTaskId) {
+            const parents = (await manager.query(
+              `SELECT id FROM tasks WHERE id = $1 AND worker_id = $2 FOR SHARE`,
+              [normalized.parentTaskId, normalized.workerId],
+            )) as Array<{ id: string }>;
+            if (!parents[0]) throw new TaskReferenceError();
+          }
+          const rows = (await manager.query(
+            `INSERT INTO tasks (
              worker_id, parent_task_id, title, objective, input, priority,
              idempotency_key
            ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
            RETURNING ${RETURNING_TASK}`,
-          [
-            normalized.workerId,
-            normalized.parentTaskId ?? null,
-            normalized.title,
-            normalized.objective,
-            normalized.input === undefined
-              ? null
-              : JSON.stringify(normalized.input),
-            normalized.priority,
-            normalized.idempotencyKey ?? null,
-          ],
-        )) as TaskRow[];
-        const row = rows[0];
-        if (!row) throw new Error("Task insert returned no data");
-        const task = toTask(row);
-        const event = await taskEvent(manager, task, "task.created", {
-          taskId: task.id,
-          workerId: task.workerId,
-        });
-        return Object.freeze({ task, event });
-      });
+            [
+              normalized.workerId,
+              normalized.parentTaskId ?? null,
+              normalized.title,
+              normalized.objective,
+              normalized.input === undefined
+                ? null
+                : JSON.stringify(normalized.input),
+              normalized.priority,
+              normalized.idempotencyKey ?? null,
+            ],
+          )) as TaskRow[];
+          const row = rows[0];
+          if (!row) throw new Error("Task insert returned no data");
+          const task = toTask(row);
+          const event = await taskEvent(manager, task, "task.created", {
+            taskId: task.id,
+            workerId: task.workerId,
+          });
+          return Object.freeze({ task, event });
+        },
+      );
     } catch (error) {
       const details = databaseDetails(error);
       if (
@@ -438,6 +452,22 @@ export class PostgresTaskRepository implements TaskRepository {
     return rows[0] ? toTask(rows[0]) : undefined;
   }
 
+  async findByIdempotency(
+    workerId: string,
+    idempotencyKey: string,
+  ): Promise<Task | undefined> {
+    validateTaskId(workerId);
+    const normalized = idempotencyKey.trim();
+    if (!normalized || normalized.length > 200)
+      throw new TaskValidationError("Task idempotency key is invalid");
+    const rows = (await this.dataSource.query(
+      `SELECT ${RETURNING_TASK} FROM tasks
+       WHERE worker_id = $1 AND idempotency_key = $2`,
+      [workerId, normalized],
+    )) as TaskRow[];
+    return rows[0] ? toTask(rows[0]) : undefined;
+  }
+
   async list(workerId: string): Promise<readonly Task[]> {
     validateTaskId(workerId);
     const rows = (await this.dataSource.query(
@@ -448,7 +478,10 @@ export class PostgresTaskRepository implements TaskRepository {
     return Object.freeze(rows.map(toTask));
   }
 
-  async claim(id: string, input: ClaimTaskInput): Promise<TaskRunMutationResult> {
+  async claim(
+    id: string,
+    input: ClaimTaskInput,
+  ): Promise<TaskRunMutationResult> {
     validateTaskId(id);
     validateClaimTaskInput(input);
     return this.dataSource.transaction("READ COMMITTED", async (manager) => {
@@ -493,7 +526,8 @@ export class PostgresTaskRepository implements TaskRepository {
     validateTaskId(runId);
     return this.dataSource.transaction("READ COMMITTED", async (manager) => {
       const row = await lockedTask(manager, id);
-      if (row.status !== "running") throw new InvalidTaskStateError("run", row.status);
+      if (row.status !== "running")
+        throw new InvalidTaskStateError("run", row.status);
       const task = toTask(row);
       const run = await changeRun(
         manager,
@@ -647,10 +681,15 @@ export class PostgresTaskRepository implements TaskRepository {
         const plans = (await manager.query(
           `SELECT status FROM task_plans WHERE run_id = $1 FOR UPDATE`,
           [runId],
-        )) as Array<{ status: "active" | "completed" | "failed" | "cancelled" }>;
+        )) as Array<{
+          status: "active" | "completed" | "failed" | "cancelled";
+        }>;
         const plan = plans[0];
         if (plan && plan.status !== "completed")
-          throw new InvalidTaskPlanStateError("complete a task with", plan.status);
+          throw new InvalidTaskPlanStateError(
+            "complete a task with",
+            plan.status,
+          );
       }
       const task = await changeTask(manager, row, action);
       const run = await changeRun(manager, runRow, action, values);
