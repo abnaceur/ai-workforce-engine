@@ -7,6 +7,53 @@ import {
 
 import { withTransaction } from "./database.js";
 
+export const MOUNIR_DIGITAL_MARKETING_RESPONSIBILITIES = Object.freeze([
+  "Research AI trends",
+  "Research topics relevant to 1122",
+  "Develop content ideas",
+  "Plan campaigns",
+  "Prepare social posts",
+  "Generate visual briefs",
+  "Process video",
+  "Review campaign analytics",
+]);
+
+export const MOUNIR_DIGITAL_MARKETING_TARGETS = Object.freeze([
+  Object.freeze({
+    metric: "content-opportunities",
+    value: 3,
+    period: "day" as const,
+    enabled: true,
+  }),
+]);
+
+function canonicalJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, item]) => [key, canonicalJson(item)]),
+    );
+  return value;
+}
+
+function sameJson(left: unknown, right: unknown): boolean {
+  return (
+    JSON.stringify(canonicalJson(left)) === JSON.stringify(canonicalJson(right))
+  );
+}
+
+function mutationRows<Row>(result: unknown): Row[] {
+  if (!Array.isArray(result))
+    throw new Error("Seed mutation returned invalid data");
+  return (
+    Array.isArray(result[0]) && typeof result[1] === "number"
+      ? result[0]
+      : result
+  ) as Row[];
+}
+
 export interface SeedResult {
   readonly digitalMarketingDomainId: string;
   readonly mounirAvatarId: string;
@@ -87,23 +134,26 @@ export async function seedSystemData(
         WITH inserted AS (
           INSERT INTO domains (
             slug, name, description, objectives, constraints, policies,
-            default_skill_ids, default_tool_ids, version
+            responsibilities, targets, default_skill_ids, default_tool_ids,
+            version
           )
           VALUES (
             $1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb,
-            '[]'::jsonb, '[]'::jsonb, 1
+            $7::jsonb, $8::jsonb, '[]'::jsonb, '[]'::jsonb, 1
           )
           ON CONFLICT (slug) WHERE deleted_at IS NULL DO NOTHING
           RETURNING *
         )
         SELECT
           id, slug, name, description, objectives, constraints, policies,
-          default_skill_ids, default_tool_ids, version, updated_at
+          responsibilities, targets, default_skill_ids, default_tool_ids,
+          version, updated_at
         FROM inserted
         UNION ALL
         SELECT
           id, slug, name, description, objectives, constraints, policies,
-          default_skill_ids, default_tool_ids, version, updated_at
+          responsibilities, targets, default_skill_ids, default_tool_ids,
+          version, updated_at
         FROM domains
         WHERE slug = $1 AND deleted_at IS NULL
         LIMIT 1
@@ -121,6 +171,8 @@ export async function seedSystemData(
           "Cite sources",
           "Protect credentials and audience data",
         ]),
+        JSON.stringify(MOUNIR_DIGITAL_MARKETING_RESPONSIBILITIES),
+        JSON.stringify(MOUNIR_DIGITAL_MARKETING_TARGETS),
       ],
     )) as Array<{
       id: string;
@@ -130,24 +182,55 @@ export async function seedSystemData(
       objectives: unknown;
       constraints: unknown;
       policies: unknown;
+      responsibilities: unknown;
+      targets: unknown;
       default_skill_ids: unknown;
       default_tool_ids: unknown;
       version: number;
       updated_at: Date;
     }>;
 
-    const domain = rows[0];
+    let domain = rows[0];
     if (!domain) throw new Error("System domain seed did not return an id");
+
+    if (
+      !sameJson(
+        domain.responsibilities,
+        MOUNIR_DIGITAL_MARKETING_RESPONSIBILITIES,
+      ) ||
+      !sameJson(domain.targets, MOUNIR_DIGITAL_MARKETING_TARGETS)
+    ) {
+      const updated = mutationRows<typeof domain>(
+        await manager.query(
+          `UPDATE domains
+           SET responsibilities=$2::jsonb, targets=$3::jsonb,
+               version=version+1
+           WHERE id=$1
+           RETURNING id, slug, name, description, objectives, constraints,
+             policies, responsibilities, targets, default_skill_ids,
+             default_tool_ids, version, updated_at`,
+          [
+            domain.id,
+            JSON.stringify(MOUNIR_DIGITAL_MARKETING_RESPONSIBILITIES),
+            JSON.stringify(MOUNIR_DIGITAL_MARKETING_TARGETS),
+          ],
+        ),
+      );
+      domain = updated[0];
+      if (!domain)
+        throw new Error("System domain operating configuration failed");
+    }
 
     await manager.query(
       `
         INSERT INTO domain_versions (
           domain_id, version, slug, name, description, objectives, constraints,
-          policies, default_skill_ids, default_tool_ids, created_at
+          policies, responsibilities, targets, default_skill_ids,
+          default_tool_ids, created_at
         )
         VALUES (
           $1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb,
-          $9::jsonb, $10::jsonb, $11
+          $9::jsonb, $10::jsonb, $11::jsonb, $12::jsonb, $13
         )
         ON CONFLICT (domain_id, version) DO NOTHING
       `,
@@ -160,6 +243,8 @@ export async function seedSystemData(
         JSON.stringify(domain.objectives),
         JSON.stringify(domain.constraints),
         JSON.stringify(domain.policies),
+        JSON.stringify(domain.responsibilities),
+        JSON.stringify(domain.targets),
         JSON.stringify(domain.default_skill_ids),
         JSON.stringify(domain.default_tool_ids),
         domain.updated_at,

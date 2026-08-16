@@ -112,6 +112,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "AvatarRegistry1722000011000" },
       { name: "Recruitment1722000012000" },
       { name: "WorkerTemplates1722000013000" },
+      { name: "DomainOperatingConfiguration1722000014000" },
     ]);
   });
 
@@ -243,6 +244,33 @@ describe("PostgreSQL persistence foundation", () => {
         [first.digitalMarketingTemplateId],
       ),
     ).toEqual([{ version: 1 }]);
+    expect(
+      await source.query(
+        `SELECT responsibilities, targets FROM domains WHERE id = $1`,
+        [first.digitalMarketingDomainId],
+      ),
+    ).toEqual([
+      {
+        responsibilities: [
+          "Research AI trends",
+          "Research topics relevant to 1122",
+          "Develop content ideas",
+          "Plan campaigns",
+          "Prepare social posts",
+          "Generate visual briefs",
+          "Process video",
+          "Review campaign analytics",
+        ],
+        targets: [
+          {
+            metric: "content-opportunities",
+            value: 3,
+            period: "day",
+            enabled: true,
+          },
+        ],
+      },
+    ]);
   });
 
   it("enforces foreign keys, unique active slugs, and value constraints", async () => {

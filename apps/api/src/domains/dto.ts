@@ -1,17 +1,23 @@
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   ArrayMaxSize,
+  ArrayUnique,
+  IsBoolean,
+  IsIn,
   IsArray,
   IsInt,
   IsNotEmpty,
   IsOptional,
+  IsNumber,
   IsString,
   IsUUID,
   Matches,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from "class-validator";
+import { DOMAIN_TARGET_PERIODS } from "@1122/worker-protocol";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -21,6 +27,25 @@ function trim(value: unknown): unknown {
 
 function trimArray(value: unknown): unknown {
   return Array.isArray(value) ? value.map(trim) : value;
+}
+
+class DomainTargetDto {
+  @Transform(({ value }: { value: unknown }) => trim(value))
+  @IsString()
+  @Matches(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+  @MaxLength(100)
+  declare metric: string;
+
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0.0001)
+  @Max(1_000_000)
+  declare value: number;
+
+  @IsIn(DOMAIN_TARGET_PERIODS)
+  declare period: "hour" | "day" | "week" | "month";
+
+  @IsBoolean()
+  declare enabled: boolean;
 }
 
 class DomainFieldsDto {
@@ -50,6 +75,23 @@ class DomainFieldsDto {
   @IsNotEmpty({ each: true })
   @MaxLength(1_000, { each: true })
   declare policies?: string[];
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => trimArray(value))
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @MaxLength(1_000, { each: true })
+  declare responsibilities?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => DomainTargetDto)
+  declare targets?: DomainTargetDto[];
 
   @IsOptional()
   @IsArray()

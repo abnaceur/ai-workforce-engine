@@ -31,6 +31,8 @@ const marketing: Domain = {
   objectives: [],
   constraints: [],
   policies: [],
+  responsibilities: [],
+  targets: [],
   defaultSkillIds: [],
   defaultToolIds: [],
   version: 1,

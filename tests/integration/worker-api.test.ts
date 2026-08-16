@@ -599,6 +599,10 @@ Produce verified marketing research.
         objectives: ["Find reliable sources"],
         constraints: ["Do not fabricate facts"],
         policies: ["Cite sources"],
+        responsibilities: ["Collect evidence", "Rank findings"],
+        targets: [
+          { metric: "research-briefs", value: 2, period: "day", enabled: true },
+        ],
         defaultSkillIds: [skillId],
         defaultToolIds: [toolId],
       }),
@@ -610,6 +614,10 @@ Produce verified marketing research.
       objectives: ["Find reliable sources"],
       defaultSkillIds: [skillId],
       defaultToolIds: [toolId],
+      responsibilities: ["Collect evidence", "Rank findings"],
+      targets: [
+        { metric: "research-briefs", value: 2, period: "day", enabled: true },
+      ],
     });
 
     expect((await request<Domain>(`/domains/${created.body.id}`)).body).toEqual(
@@ -627,6 +635,14 @@ Produce verified marketing research.
         version: 1,
         name: "Applied Research",
         objectives: ["Produce verified findings"],
+        targets: [
+          {
+            metric: "research-briefs",
+            value: 5,
+            period: "week",
+            enabled: true,
+          },
+        ],
       }),
     });
     expect(updated.status).toBe(200);
@@ -634,6 +650,9 @@ Produce verified marketing research.
       name: "Applied Research",
       version: 2,
       objectives: ["Produce verified findings"],
+      targets: [
+        { metric: "research-briefs", value: 5, period: "week", enabled: true },
+      ],
     });
 
     const versions = await request<DomainVersion[]>(
@@ -642,21 +661,33 @@ Produce verified marketing research.
     expect(versions.status).toBe(200);
     expect(versions.body).toHaveLength(2);
     expect(
-      versions.body.map(({ version, name, objectives }) => ({
+      versions.body.map(({ version, name, objectives, targets }) => ({
         version,
         name,
         objectives,
+        targets,
       })),
     ).toEqual([
       {
         version: 1,
         name: "Research",
         objectives: ["Find reliable sources"],
+        targets: [
+          { metric: "research-briefs", value: 2, period: "day", enabled: true },
+        ],
       },
       {
         version: 2,
         name: "Applied Research",
         objectives: ["Produce verified findings"],
+        targets: [
+          {
+            metric: "research-briefs",
+            value: 5,
+            period: "week",
+            enabled: true,
+          },
+        ],
       },
     ]);
 
@@ -704,6 +735,22 @@ Produce verified marketing research.
             description: "Invalid",
             objectives: [""],
             unexpected: true,
+          }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request("/domains", {
+          method: "POST",
+          body: JSON.stringify({
+            slug: "invalid-targets",
+            name: "Invalid targets",
+            description: "Invalid operating configuration",
+            targets: [
+              { metric: "briefs", value: 0, period: "year", enabled: true },
+              { metric: "briefs", value: 1, period: "day", enabled: true },
+            ],
           }),
         })
       ).status,

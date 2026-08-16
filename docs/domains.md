@@ -1,6 +1,6 @@
 # Domains
 
-A domain defines a worker's operating responsibility, objectives, constraints, policies, and default skill/tool assignments. Domains are workforce definitions in `@1122/worker-protocol` and remain independent of avatars, renderers, and role-specific implementations.
+A domain defines a worker's operating responsibility, objectives, constraints, policies, measurable targets, and default skill/tool assignments. Domains are workforce definitions in `@1122/worker-protocol` and remain independent of avatars, renderers, and role-specific implementations.
 
 ## API
 
@@ -27,10 +27,24 @@ Example create body:
   "objectives": ["Produce verified findings"],
   "constraints": ["Do not fabricate facts"],
   "policies": ["Cite sources"],
+  "responsibilities": ["Collect evidence", "Rank findings"],
+  "targets": [
+    {
+      "metric": "research-briefs",
+      "value": 2,
+      "period": "day",
+      "enabled": true
+    }
+  ],
   "defaultSkillIds": [],
   "defaultToolIds": []
 }
 ```
+
+Responsibility entries are unique, non-empty strings. Target metric names are
+unique kebab-case identifiers; values must be positive and bounded, periods are
+`hour`, `day`, `week`, or `month`, and targets can be disabled without deleting
+their versioned definition.
 
 ## Immutable versions
 

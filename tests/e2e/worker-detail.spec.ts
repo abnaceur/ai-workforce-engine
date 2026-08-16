@@ -32,6 +32,15 @@ test("operator inspects every live worker detail tab", async ({ page }) => {
           objectives: [],
           constraints: [],
           policies: [],
+          responsibilities: ["Research AI trends", "Prepare social posts"],
+          targets: [
+            {
+              metric: "content-opportunities",
+              value: 3,
+              period: "day",
+              enabled: true,
+            },
+          ],
           defaultSkillIds: [],
           defaultToolIds: [],
           version: 1,
@@ -126,6 +135,8 @@ test("operator inspects every live worker detail tab", async ({ page }) => {
   await expect(
     page.getByText("Digital Marketing", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("Research AI trends")).toBeVisible();
+  await expect(page.getByText("3 / day")).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "Worker detail" });
   await expect(tabs.getByRole("link")).toHaveCount(10);
   await expect(page.getByText("Active tasks")).toBeVisible();

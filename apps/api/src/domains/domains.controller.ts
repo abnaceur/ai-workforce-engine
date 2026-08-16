@@ -20,6 +20,16 @@ import { CreateDomainDto, UpdateDomainDto } from "./dto.js";
 
 const domainIdPipe = new ParseUUIDPipe({ version: "4" });
 
+function requireUniqueTargetMetrics(
+  targets: readonly { readonly metric: string }[] | undefined,
+): void {
+  if (
+    targets &&
+    new Set(targets.map(({ metric }) => metric)).size !== targets.length
+  )
+    throw new BadRequestException("Domain target metrics must be unique");
+}
+
 @Controller("domains")
 export class DomainsController {
   constructor(
@@ -28,6 +38,7 @@ export class DomainsController {
 
   @Post()
   create(@Body() input: CreateDomainDto): Promise<Domain> {
+    requireUniqueTargetMetrics(input.targets);
     return this.domains.create(input);
   }
 
@@ -56,6 +67,7 @@ export class DomainsController {
     const { version: expectedVersion, ...changes } = input;
     if (Object.keys(changes).length === 0)
       throw new BadRequestException("At least one domain field is required");
+    requireUniqueTargetMetrics(changes.targets);
     return this.domains.update(id, { expectedVersion, ...changes });
   }
 

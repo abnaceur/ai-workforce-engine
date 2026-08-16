@@ -2,6 +2,7 @@ import type {
   CreateDomainInput,
   Domain,
   DomainVersion,
+  DomainTarget,
   UpdateDomainInput,
 } from "@1122/worker-protocol";
 import type { DataSource, EntityManager } from "typeorm";
@@ -20,6 +21,8 @@ interface DomainRow {
   readonly objectives: string[];
   readonly constraints: string[];
   readonly policies: string[];
+  readonly responsibilities: string[];
+  readonly targets: DomainTarget[];
   readonly default_skill_ids: string[];
   readonly default_tool_ids: string[];
   readonly version: number;
@@ -42,11 +45,18 @@ export interface DomainRepository {
 
 const RETURNING_DOMAIN = `
   id, slug, name, description, objectives, constraints, policies,
-  default_skill_ids, default_tool_ids, version, created_at, updated_at
+  responsibilities, targets, default_skill_ids, default_tool_ids, version,
+  created_at, updated_at
 `;
 
 function frozenStrings(values: readonly string[]): readonly string[] {
   return Object.freeze([...values]);
+}
+
+function frozenTargets(
+  values: readonly DomainTarget[],
+): readonly DomainTarget[] {
+  return Object.freeze(values.map((target) => Object.freeze({ ...target })));
 }
 
 function toDomain(row: DomainRow): Domain {
@@ -58,6 +68,8 @@ function toDomain(row: DomainRow): Domain {
     objectives: frozenStrings(row.objectives),
     constraints: frozenStrings(row.constraints),
     policies: frozenStrings(row.policies),
+    responsibilities: frozenStrings(row.responsibilities),
+    targets: frozenTargets(row.targets),
     defaultSkillIds: frozenStrings(row.default_skill_ids),
     defaultToolIds: frozenStrings(row.default_tool_ids),
     version: row.version,
@@ -76,6 +88,8 @@ function toDomainVersion(row: DomainVersionRow): DomainVersion {
     objectives: frozenStrings(row.objectives),
     constraints: frozenStrings(row.constraints),
     policies: frozenStrings(row.policies),
+    responsibilities: frozenStrings(row.responsibilities),
+    targets: frozenTargets(row.targets),
     defaultSkillIds: frozenStrings(row.default_skill_ids),
     defaultToolIds: frozenStrings(row.default_tool_ids),
     version: row.version,
@@ -128,11 +142,12 @@ async function insertVersion(
     `
       INSERT INTO domain_versions (
         domain_id, version, slug, name, description, objectives, constraints,
-        policies, default_skill_ids, default_tool_ids
+        policies, responsibilities, targets, default_skill_ids,
+        default_tool_ids
       )
       VALUES (
         $1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb,
-        $9::jsonb, $10::jsonb
+        $9::jsonb, $10::jsonb, $11::jsonb, $12::jsonb
       )
     `,
     [
@@ -144,6 +159,8 @@ async function insertVersion(
       JSON.stringify(domain.objectives),
       JSON.stringify(domain.constraints),
       JSON.stringify(domain.policies),
+      JSON.stringify(domain.responsibilities),
+      JSON.stringify(domain.targets),
       JSON.stringify(domain.default_skill_ids),
       JSON.stringify(domain.default_tool_ids),
     ],
@@ -162,11 +179,11 @@ export class PostgresDomainRepository implements DomainRepository {
             `
               INSERT INTO domains (
                 slug, name, description, objectives, constraints, policies,
-                default_skill_ids, default_tool_ids
+                responsibilities, targets, default_skill_ids, default_tool_ids
               )
               VALUES (
                 $1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb,
-                $7::jsonb, $8::jsonb
+                $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb
               )
               RETURNING ${RETURNING_DOMAIN}
             `,
@@ -177,6 +194,8 @@ export class PostgresDomainRepository implements DomainRepository {
               JSON.stringify(input.objectives ?? []),
               JSON.stringify(input.constraints ?? []),
               JSON.stringify(input.policies ?? []),
+              JSON.stringify(input.responsibilities ?? []),
+              JSON.stringify(input.targets ?? []),
               JSON.stringify(input.defaultSkillIds ?? []),
               JSON.stringify(input.defaultToolIds ?? []),
             ],
@@ -250,8 +269,10 @@ export class PostgresDomainRepository implements DomainRepository {
                 objectives = $5::jsonb,
                 constraints = $6::jsonb,
                 policies = $7::jsonb,
-                default_skill_ids = $8::jsonb,
-                default_tool_ids = $9::jsonb,
+                responsibilities = $8::jsonb,
+                targets = $9::jsonb,
+                default_skill_ids = $10::jsonb,
+                default_tool_ids = $11::jsonb,
                 version = version + 1
               WHERE id = $1 AND deleted_at IS NULL
               RETURNING ${RETURNING_DOMAIN}
@@ -264,6 +285,10 @@ export class PostgresDomainRepository implements DomainRepository {
               JSON.stringify(input.objectives ?? current.objectives),
               JSON.stringify(input.constraints ?? current.constraints),
               JSON.stringify(input.policies ?? current.policies),
+              JSON.stringify(
+                input.responsibilities ?? current.responsibilities,
+              ),
+              JSON.stringify(input.targets ?? current.targets),
               JSON.stringify(
                 input.defaultSkillIds ?? current.default_skill_ids,
               ),
@@ -294,8 +319,8 @@ export class PostgresDomainRepository implements DomainRepository {
       `
         SELECT
           id, domain_id, slug, name, description, objectives, constraints,
-          policies, default_skill_ids, default_tool_ids, version, created_at,
-          created_at AS updated_at
+          policies, responsibilities, targets, default_skill_ids,
+          default_tool_ids, version, created_at, created_at AS updated_at
         FROM domain_versions
         WHERE domain_id = $1
         ORDER BY version ASC

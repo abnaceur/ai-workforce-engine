@@ -24,6 +24,8 @@ function makeDomain(overrides: Partial<Domain> = {}): Domain {
     objectives: [],
     constraints: [],
     policies: [],
+    responsibilities: [],
+    targets: [],
     defaultSkillIds: [],
     defaultToolIds: [],
     version: 1,

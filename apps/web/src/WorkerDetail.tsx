@@ -96,6 +96,28 @@ function Overview({ detail }: { readonly detail: WorkerDetailView }) {
           {detail.activity.length === 0 && <Empty>No activity recorded.</Empty>}
         </section>
       </div>
+      <div className="detail-columns">
+        <section className="detail-card">
+          <h2>Responsibilities</h2>
+          <Chips values={detail.domain.responsibilities ?? []} />
+        </section>
+        <section className="detail-card">
+          <h2>Operating targets</h2>
+          {(detail.domain.targets ?? []).map((target) => (
+            <div className="activity-row" key={target.metric}>
+              <b>{target.metric.replaceAll("-", " ")}</b>
+              <span>
+                {target.enabled
+                  ? `${target.value} / ${target.period}`
+                  : "Disabled"}
+              </span>
+            </div>
+          ))}
+          {(detail.domain.targets ?? []).length === 0 && (
+            <Empty>No operating targets configured.</Empty>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
