@@ -168,6 +168,7 @@ interface VoiceTurnIdentityData {
 interface MeetingIdentityData {
   readonly workerId: string;
   readonly meetingId: string;
+  readonly providerId?: string;
 }
 
 export type EventType = keyof EventDataMap;

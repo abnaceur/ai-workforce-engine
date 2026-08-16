@@ -13,6 +13,7 @@
     { "path": "packages/events" },
     { "path": "packages/knowledge" },
     { "path": "packages/marketing" },
+    { "path": "packages/meeting-protocol" },
     { "path": "packages/media" },
     { "path": "packages/memory" },
     { "path": "packages/recruitment" },
