@@ -13,6 +13,7 @@ import {
 } from "@1122/avatar-protocol";
 import { AvatarRuntime } from "@1122/avatar-react";
 import { validateAvatarGLB } from "@1122/avatar-three";
+import { MeetingVideoPreview } from "./MeetingVideoPreview";
 
 const mounir: WorkerDefinition = {
   id: "digital-marketing-agent",
@@ -66,6 +67,9 @@ function MounirPage() {
   const [look, setLookValue] = useState("camera");
   const [validation, setValidation] = useState<AvatarValidationResult>();
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [avatarCanvas, setAvatarCanvas] = useState<HTMLCanvasElement | null>(
+    null,
+  );
   const stopLipPreview = useRef<() => void>(() => undefined);
 
   const log = useCallback((text: string) => {
@@ -173,6 +177,19 @@ function MounirPage() {
             }}
             onEvent={onEvent}
             onFps={setFps}
+            onCanvasReady={setAvatarCanvas}
+          />
+          <MeetingVideoPreview
+            canvas={avatarCanvas}
+            renderFps={fps}
+            onActiveChange={(active) => {
+              if (active) {
+                controller.current?.setCamera("meeting");
+                log("Meeting avatar video active");
+              } else {
+                controller.current?.setCamera(camera);
+              }
+            }}
           />
           <div className="identity-card">
             <div className="avatar-index">01</div>

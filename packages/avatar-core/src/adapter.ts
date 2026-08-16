@@ -30,6 +30,7 @@ export interface AvatarAdapter {
   setCameraMode(mode: CameraMode): void;
   enter(): void;
   exit(): void;
+  getCanvas?(): HTMLCanvasElement | undefined;
 }
 
 export type ManifestResolver = (id: string) => Promise<AvatarManifest>;

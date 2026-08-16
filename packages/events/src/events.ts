@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 export interface EventDataMap {
   "worker.created": {
     readonly workerId: string;
@@ -135,6 +133,13 @@ export interface EventDataMap {
     readonly participantId: string;
     readonly responseId: string;
   };
+  "meeting.avatar.video.started": MeetingAvatarVideoData;
+  "meeting.avatar.video.adapted": MeetingAvatarVideoData & {
+    readonly previousWidth: number;
+    readonly previousHeight: number;
+    readonly previousFramesPerSecond: number;
+  };
+  "meeting.avatar.video.stopped": MeetingAvatarVideoData;
 }
 
 export interface WorkerTransitionData {
@@ -207,6 +212,13 @@ interface MeetingIdentityData {
   readonly providerId?: string;
 }
 
+interface MeetingAvatarVideoData extends MeetingIdentityData {
+  readonly avatarId: string;
+  readonly width: number;
+  readonly height: number;
+  readonly framesPerSecond: number;
+}
+
 export type EventType = keyof EventDataMap;
 export type WorkerLifecycleEventType = Exclude<
   Extract<EventType, `worker.${string}`>,
@@ -267,7 +279,7 @@ export function createDomainEvent<Type extends EventType>(
   input: CreateDomainEventInput<Type>,
 ): DomainEvent<Type> {
   const event: DomainEvent<Type> = {
-    id: input.id ?? randomUUID(),
+    id: input.id ?? globalThis.crypto.randomUUID(),
     ...(input.sequence === undefined ? {} : { sequence: input.sequence }),
     type: input.type,
     schemaVersion: 1,

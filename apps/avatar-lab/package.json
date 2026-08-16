@@ -13,6 +13,8 @@
     "@1122/avatar-protocol": "0.1.0",
     "@1122/avatar-react": "0.1.0",
     "@1122/avatar-three": "0.1.0",
+    "@1122/events": "0.1.0",
+    "@1122/meeting-avatar": "0.1.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

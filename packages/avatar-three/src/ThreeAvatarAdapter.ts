@@ -95,6 +95,10 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   #fpsFrames = 0;
   #disposed = false;
 
+  getCanvas(): HTMLCanvasElement | undefined {
+    return this.#renderer?.domElement;
+  }
+
   mount(container: HTMLElement, callbacks: AvatarAdapterCallbacks): void {
     this.#container = container;
     this.#callbacks = callbacks;

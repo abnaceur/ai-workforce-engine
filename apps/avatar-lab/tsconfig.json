@@ -10,7 +10,9 @@
   "references": [
     { "path": "../../packages/avatar-protocol" },
     { "path": "../../packages/avatar-core" },
-    { "path": "../../packages/avatar-react" }
-    ,{ "path": "../../packages/avatar-three" }
+    { "path": "../../packages/avatar-react" },
+    { "path": "../../packages/events" },
+    { "path": "../../packages/avatar-three" },
+    { "path": "../../packages/meeting-avatar" }
   ]
 }

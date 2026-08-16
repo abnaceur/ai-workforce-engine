@@ -16,6 +16,7 @@
     { "path": "packages/meeting-protocol" },
     { "path": "packages/meeting-audio" },
     { "path": "packages/meeting-turns" },
+    { "path": "packages/meeting-avatar" },
     { "path": "packages/jitsi-adapter" },
     { "path": "packages/media" },
     { "path": "packages/memory" },

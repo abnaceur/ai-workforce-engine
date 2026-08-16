@@ -124,3 +124,26 @@ before the turn arbiter.
 State changes, queue positions, and interruption requests are typed events with
 worker/meeting/response correlation. They deliberately exclude transcripts and
 audio content.
+
+## Meeting avatar video
+
+`@1122/meeting-avatar` publishes an existing avatar renderer canvas through a
+provider-neutral `MeetingAvatarVideoPublisher`. The browser bridge copies the
+portrait renderer into a dedicated, opaque 16:9 relay canvas so the avatar scene
+is preserved while the meeting receives a genuine 1280×720 video track. The
+relay uses `captureStream(30)` and an RTP publisher swaps that track onto a
+standard `RTCRtpSender`; it never imports Three.js or a meeting provider SDK.
+
+The production profile starts at 720p/30 FPS. Sustained renderer pressure steps
+down through 540p/24 FPS and 360p/15 FPS, updates the relay dimensions and track
+constraints, and emits a typed adaptation event. Transient low samples do not
+change the profile. Stop and failed publication paths abort the publisher, stop
+all media tracks, cancel the animation pump, and remove the RTP sender track.
+
+Avatar Lab exposes the complete boundary as a real local WebRTC participant:
+the active Three.js canvas becomes the source track, a second peer connection
+receives decoded moving frames, and meeting camera mode is selected while the
+track is live. The browser acceptance test requires a live remote track, three
+decoded frames, and a valid adaptive 16:9 participant video before considering
+the feature operational. The UI separately verifies that publication begins at
+the requested 1280×720 profile.

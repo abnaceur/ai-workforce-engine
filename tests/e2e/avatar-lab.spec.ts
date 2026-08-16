@@ -1,5 +1,7 @@
 import { expect, test } from "playwright/test";
 
+test.describe.configure({ mode: "serial" });
+
 test("operates the production Mounir avatar through semantic controls", async ({
   page,
 }) => {
@@ -67,4 +69,71 @@ test("exposes the local GLB validator", async ({ page }) => {
   await expect(
     page.getByText("Local inspection only · the file is not uploaded"),
   ).toBeVisible();
+});
+
+test("publishes the animated avatar as a remote meeting video track", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("/avatar-lab/mounir");
+  await expect(page.getByText("Connected · L1")).toBeVisible({
+    timeout: 30_000,
+  });
+  const start = page.getByRole("button", { name: "Start meeting video" });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(page.getByText("1280 × 720 · 30 FPS")).toBeVisible();
+
+  const video = page.getByTestId("meeting-avatar-video");
+  await expect(video).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        video.evaluate((element: HTMLVideoElement) => ({
+          readyState: element.readyState,
+          width: element.videoWidth,
+          height: element.videoHeight,
+          liveTracks:
+            element.srcObject instanceof MediaStream
+              ? element.srcObject
+                  .getVideoTracks()
+                  .filter((track) => track.readyState === "live").length
+              : 0,
+        })),
+      { timeout: 15_000 },
+    )
+    .toMatchObject({
+      readyState: expect.any(Number),
+      width: expect.any(Number),
+      height: expect.any(Number),
+      liveTracks: 1,
+    });
+  const decodedFrames = await video.evaluate(
+    (element: HTMLVideoElement) =>
+      new Promise<number>((resolve) => {
+        let frames = 0;
+        const deadline = window.setTimeout(() => resolve(frames), 5_000);
+        const frame = () => {
+          frames += 1;
+          if (frames >= 3) {
+            window.clearTimeout(deadline);
+            resolve(frames);
+          } else element.requestVideoFrameCallback(frame);
+        };
+        element.requestVideoFrameCallback(frame);
+      }),
+  );
+  expect(decodedFrames).toBeGreaterThanOrEqual(3);
+  const dimensions = await video.evaluate((element: HTMLVideoElement) => ({
+    width: element.videoWidth,
+    height: element.videoHeight,
+  }));
+  expect(dimensions.width).toBeGreaterThanOrEqual(320);
+  expect(dimensions.height).toBeGreaterThanOrEqual(180);
+  expect(dimensions.width / dimensions.height).toBeCloseTo(16 / 9, 1);
+  await page.getByRole("button", { name: "Stop video" }).click();
+  await expect(page.getByText("Meeting camera offline")).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });

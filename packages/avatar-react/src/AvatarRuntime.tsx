@@ -29,6 +29,7 @@ export interface AvatarRuntimeProps {
   onReady?: (controller: AvatarControllerApi) => void;
   onEvent?: (event: AvatarEvent) => void;
   onFps?: (fps: number) => void;
+  onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
 }
 
 export const AvatarRuntime = forwardRef<
@@ -44,13 +45,14 @@ export const AvatarRuntime = forwardRef<
     onReady,
     onEvent,
     onFps,
+    onCanvasReady,
   },
   forwardedRef,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<AvatarController | null>(null);
-  const callbacksRef = useRef({ onReady, onEvent, onFps });
-  callbacksRef.current = { onReady, onEvent, onFps };
+  const callbacksRef = useRef({ onReady, onEvent, onFps, onCanvasReady });
+  callbacksRef.current = { onReady, onEvent, onFps, onCanvasReady };
   const publicApi = useMemo<AvatarControllerApi>(
     () => ({
       load: (id) =>
@@ -88,8 +90,9 @@ export const AvatarRuntime = forwardRef<
     const host = hostRef.current;
     if (!host) return;
     const registry = new HttpAvatarRegistry(registryBaseUrl);
+    const adapter = new ThreeAvatarAdapter();
     const controller = new AvatarController(
-      new ThreeAvatarAdapter(),
+      adapter,
       (id) => registry.get(id, outfit ?? worker.avatar.outfit),
       host,
       (fps) => callbacksRef.current.onFps?.(fps),
@@ -126,6 +129,7 @@ export const AvatarRuntime = forwardRef<
       .then(() => {
         if (disposed) return;
         ready = true;
+        callbacksRef.current.onCanvasReady?.(adapter.getCanvas() ?? null);
         pending.splice(0).forEach((command) => controller.execute(command));
         callbacksRef.current.onReady?.(controller);
       })
@@ -135,6 +139,7 @@ export const AvatarRuntime = forwardRef<
       unsubscribeBridge();
       unsubscribe.forEach((off) => off());
       controller.destroy();
+      callbacksRef.current.onCanvasReady?.(null);
       controllerRef.current = null;
     };
   }, [
