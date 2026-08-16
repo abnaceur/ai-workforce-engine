@@ -331,6 +331,189 @@ input::placeholder {
     opacity: 0.25;
   }
 }
+.dashboard-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 80% 0%, #302715 0, transparent 30rem), #101114;
+}
+.dashboard-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto auto;
+}
+.dashboard-content {
+  width: min(1280px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 48px 0 72px;
+}
+.dashboard-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 30px;
+}
+.dashboard-heading span,
+.dashboard-heading time {
+  color: #89857d;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.dashboard-heading h1 {
+  margin: 5px 0;
+  font-family: Georgia, serif;
+  font-size: clamp(38px, 5vw, 62px);
+  font-weight: 400;
+}
+.dashboard-heading p {
+  margin: 0;
+  color: #99958d;
+}
+.dashboard-error {
+  padding: 12px 15px;
+  border: 1px solid #803f39;
+  border-radius: 8px;
+  color: #efaaa2;
+  background: #2c1919;
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(92px, 1fr));
+  gap: 10px;
+  margin-bottom: 34px;
+}
+.summary-grid article {
+  padding: 17px 15px;
+  border: 1px solid #303136;
+  border-radius: 10px;
+  background: #17181b;
+}
+.summary-grid strong,
+.summary-grid span {
+  display: block;
+}
+.summary-grid strong {
+  color: #e4c585;
+  font-family: Georgia, serif;
+  font-size: 30px;
+  font-weight: 400;
+}
+.summary-grid span {
+  margin-top: 6px;
+  color: #8e8a82;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.worker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 18px;
+}
+.worker-card {
+  display: grid;
+  grid-template-columns: 122px 1fr;
+  min-height: 270px;
+  overflow: hidden;
+  border: 1px solid #303136;
+  border-radius: 14px;
+  color: inherit;
+  background: #17181b;
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+.worker-card:hover {
+  border-color: #9d7a3c;
+  transform: translateY(-2px);
+}
+.worker-portrait {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, #3a3020, #17181b 65%);
+}
+.worker-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.worker-portrait > span {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #dfbd76;
+  font-family: Georgia, serif;
+  font-size: 38px;
+}
+.worker-portrait .status {
+  position: absolute;
+  bottom: 12px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  padding: 5px 7px;
+  border: 1px solid #625231;
+  border-radius: 4px;
+  color: #dfc27e;
+  background: #15130fdd;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.worker-portrait .status-error,
+.worker-portrait .status-offline {
+  border-color: #74413c;
+  color: #e99c94;
+}
+.worker-card-body {
+  padding: 22px;
+}
+.worker-card-body h2 {
+  margin: 0 0 4px;
+  font-family: Georgia, serif;
+  font-size: 27px;
+  font-weight: 400;
+}
+.worker-card-body > p {
+  min-height: 34px;
+  margin: 0 0 18px;
+  color: #a39f96;
+  font-size: 12px;
+}
+.worker-card dl {
+  margin: 0;
+}
+.worker-card dl div {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid #292a2e;
+}
+.worker-card dt {
+  color: #77746e;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+.worker-card dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #c8c4bc;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-empty {
+  padding: 52px;
+  border: 1px dashed #3b3c40;
+  border-radius: 12px;
+  color: #89857d;
+  text-align: center;
+}
 @media (max-width: 760px) {
   .workforce-shell {
     grid-template: 58px auto 1fr / 1fr;
@@ -378,5 +561,24 @@ input::placeholder {
   }
   .composer-actions input {
     width: 145px;
+  }
+  .dashboard-topbar {
+    display: flex;
+  }
+  .dashboard-content {
+    width: min(100% - 28px, 1280px);
+    padding-top: 30px;
+  }
+  .dashboard-heading time {
+    display: none;
+  }
+  .summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .worker-grid {
+    grid-template-columns: 1fr;
+  }
+  .worker-card {
+    grid-template-columns: 96px 1fr;
   }
 }

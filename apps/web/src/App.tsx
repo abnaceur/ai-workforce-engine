@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Worker } from "@1122/worker-protocol";
 import { workforceApi, type ChatTask, type Message } from "./api.js";
+import { Dashboard } from "./Dashboard.js";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function App() {
+  const query = new URLSearchParams(window.location.search);
+  if (query.get("view") !== "chat" && !query.has("conversation"))
+    return <Dashboard />;
+  return <WorkerChat />;
+}
+
+function WorkerChat() {
   const [worker, setWorker] = useState<Worker>();
   const [conversationId, setConversationId] = useState<string>();
   const [messages, setMessages] = useState<readonly Message[]>([]);

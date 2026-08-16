@@ -1,4 +1,4 @@
-import type { Worker } from "@1122/worker-protocol";
+import type { Domain, Worker } from "@1122/worker-protocol";
 
 export interface Attachment {
   readonly id: string;
@@ -54,6 +54,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const workforceApi = {
   workers: (): Promise<readonly Worker[]> => request("/workers"),
+  domains: (): Promise<readonly Domain[]> => request("/domains"),
   tasks: (workerId: string): Promise<readonly ChatTask[]> =>
     request(`/workers/${workerId}/tasks`),
   context: (

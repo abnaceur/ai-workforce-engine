@@ -74,7 +74,7 @@ test("operator assigns work from persisted worker chat", async ({ page }) => {
       }),
   );
 
-  await page.goto("/");
+  await page.goto(`/?view=chat&worker=${workerId}`);
   await expect(
     page.getByRole("heading", { name: "Mounir", exact: true }),
   ).toBeVisible();
