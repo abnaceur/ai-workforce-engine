@@ -1,6 +1,7 @@
 import type { CreateWorkerInput } from "@1122/worker-protocol";
 
 export interface WorkerWizardState {
+  readonly templateId: string;
   readonly name: string;
   readonly slug: string;
   readonly description: string;
@@ -21,10 +22,26 @@ export interface WizardToolShape {
   readonly permissions: readonly string[];
 }
 
+export interface WizardTemplateShape {
+  readonly id: string;
+  readonly role: string;
+  readonly domainId: string;
+  readonly avatarId?: string;
+  readonly voiceId?: string;
+  readonly runtimeProfileId: string;
+  readonly workstationProfileId?: string;
+  readonly defaultSkillIds: readonly string[];
+  readonly defaultTools: readonly {
+    readonly toolId: string;
+    readonly permissions: readonly string[];
+  }[];
+}
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REFERENCE = /^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/;
 
 export const EMPTY_WORKER_WIZARD: WorkerWizardState = Object.freeze({
+  templateId: "",
   name: "",
   slug: "",
   description: "",
@@ -39,6 +56,42 @@ export const EMPTY_WORKER_WIZARD: WorkerWizardState = Object.freeze({
   workstationEnabled: false,
   workstationProfileId: "linux-standard",
 });
+
+export function applyWorkerTemplate(
+  state: WorkerWizardState,
+  template: WizardTemplateShape,
+  availableSkillIds: readonly string[],
+  availableTools: readonly WizardToolShape[],
+): WorkerWizardState {
+  const skillIds = template.defaultSkillIds.filter((id) =>
+    availableSkillIds.includes(id),
+  );
+  const defaultTools = template.defaultTools.filter(({ toolId }) =>
+    availableTools.some(({ id }) => id === toolId),
+  );
+  return Object.freeze({
+    ...state,
+    templateId: template.id,
+    role: template.role,
+    domainId: template.domainId,
+    avatarId: template.avatarId ?? "",
+    voiceId: template.voiceId ?? "",
+    runtimeProfileId: template.runtimeProfileId,
+    skillIds: Object.freeze(skillIds),
+    toolIds: Object.freeze(defaultTools.map(({ toolId }) => toolId)),
+    permissions: Object.freeze(
+      Object.fromEntries(
+        defaultTools.map(({ toolId, permissions }) => [
+          toolId,
+          Object.freeze([...permissions]),
+        ]),
+      ),
+    ),
+    workstationEnabled: Boolean(template.workstationProfileId),
+    workstationProfileId:
+      template.workstationProfileId ?? state.workstationProfileId,
+  });
+}
 
 export function slugifyWorkerName(value: string): string {
   return value

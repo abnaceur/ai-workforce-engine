@@ -24,6 +24,7 @@
     { "path": "packages/workspace" },
     { "path": "packages/worker-protocol" },
     { "path": "packages/worker-core" },
+    { "path": "packages/worker-templates" },
     { "path": "packages/avatar-protocol" },
     { "path": "packages/avatar-registry" },
     { "path": "packages/avatar-core" },

@@ -84,6 +84,8 @@ describe("PostgreSQL persistence foundation", () => {
         "worker_events",
         "worker_readiness_checks",
         "worker_recruitments",
+        "worker_template_versions",
+        "worker_templates",
         "worker_skills",
         "worker_tools",
         "workers",
@@ -109,6 +111,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "KnowledgeBase1722000010000" },
       { name: "AvatarRegistry1722000011000" },
       { name: "Recruitment1722000012000" },
+      { name: "WorkerTemplates1722000013000" },
     ]);
   });
 
@@ -200,6 +203,9 @@ describe("PostgreSQL persistence foundation", () => {
       first.digitalMarketingDomainId,
     );
     expect(second.mounirAvatarId).toBe(first.mounirAvatarId);
+    expect(second.digitalMarketingTemplateId).toBe(
+      first.digitalMarketingTemplateId,
+    );
     expect(rows).toEqual([{ id: first.digitalMarketingDomainId, version: 1 }]);
     const versions = (await source.query(
       "SELECT version FROM domain_versions WHERE domain_id = $1",
@@ -217,6 +223,26 @@ describe("PostgreSQL persistence foundation", () => {
         [first.mounirAvatarId],
       ),
     ).toEqual([{ version: "0.1", license: "CC0-1.0" }]);
+    expect(
+      await source.query(
+        `SELECT slug, role, version FROM worker_templates
+         WHERE id = $1 AND deleted_at IS NULL`,
+        [first.digitalMarketingTemplateId],
+      ),
+    ).toEqual([
+      {
+        slug: "digital-marketing-agent",
+        role: "Digital Marketing Agent",
+        version: 1,
+      },
+    ]);
+    expect(
+      await source.query(
+        `SELECT version FROM worker_template_versions
+         WHERE template_id = $1`,
+        [first.digitalMarketingTemplateId],
+      ),
+    ).toEqual([{ version: 1 }]);
   });
 
   it("enforces foreign keys, unique active slugs, and value constraints", async () => {

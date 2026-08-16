@@ -16,6 +16,7 @@ import { Conversations1722000009000 } from "./migrations/1722000009000-Conversat
 import { KnowledgeBase1722000010000 } from "./migrations/1722000010000-KnowledgeBase.js";
 import { AvatarRegistry1722000011000 } from "./migrations/1722000011000-AvatarRegistry.js";
 import { Recruitment1722000012000 } from "./migrations/1722000012000-Recruitment.js";
+import { WorkerTemplates1722000013000 } from "./migrations/1722000013000-WorkerTemplates.js";
 
 export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
   return new DataSource({
@@ -39,6 +40,7 @@ export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
       KnowledgeBase1722000010000,
       AvatarRegistry1722000011000,
       Recruitment1722000012000,
+      WorkerTemplates1722000013000,
     ],
     logging: false,
     extra: { max: config.poolSize },

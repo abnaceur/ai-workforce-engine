@@ -4,8 +4,10 @@ import {
   workforceApi,
   type CreationTool,
   type WorkerCreationCatalog,
+  type WorkerTemplateView,
 } from "./api.js";
 import {
+  applyWorkerTemplate,
   buildWorkerInput,
   EMPTY_WORKER_WIZARD,
   slugifyWorkerName,
@@ -64,6 +66,7 @@ export function WorkerWizard() {
     avatars: [],
     tools: [],
   });
+  const [templates, setTemplates] = useState<readonly WorkerTemplateView[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<Worker>();
@@ -74,11 +77,13 @@ export function WorkerWizard() {
       workforceApi.domains(),
       workforceApi.skills(),
       workforceApi.creationCatalog(),
+      workforceApi.workerTemplates(),
     ])
-      .then(([loadedDomains, loadedSkills, loadedCatalog]) => {
+      .then(([loadedDomains, loadedSkills, loadedCatalog, loadedTemplates]) => {
         setDomains(loadedDomains);
         setSkills(loadedSkills);
         setCatalog(loadedCatalog);
+        setTemplates(loadedTemplates);
       })
       .catch((reason: unknown) =>
         setError(
@@ -216,6 +221,34 @@ export function WorkerWizard() {
           )}
           {step === 1 && (
             <div className="wizard-fields">
+              <div className="wizard-choices" aria-label="Worker templates">
+                <Choice
+                  active={!state.templateId}
+                  onClick={() => update({ templateId: "" })}
+                >
+                  <strong>Custom worker</strong>
+                  <span>Configure every operating default manually.</span>
+                </Choice>
+                {templates.map((template) => (
+                  <Choice
+                    active={state.templateId === template.id}
+                    key={template.id}
+                    onClick={() =>
+                      setState((current) =>
+                        applyWorkerTemplate(
+                          current,
+                          template,
+                          skills.map(({ id }) => id),
+                          catalog.tools,
+                        ),
+                      )
+                    }
+                  >
+                    <strong>{template.name}</strong>
+                    <span>{template.description}</span>
+                  </Choice>
+                ))}
+              </div>
               <label>
                 Job role
                 <input
@@ -398,6 +431,11 @@ export function WorkerWizard() {
                 ["Identity", `${state.name} (${state.slug})`],
                 ["Role", state.role],
                 [
+                  "Template",
+                  templates.find(({ id }) => id === state.templateId)?.name ??
+                    "Custom",
+                ],
+                [
                   "Domain",
                   domains.find(({ id }) => id === state.domainId)?.name ?? "—",
                 ],
@@ -432,7 +470,9 @@ export function WorkerWizard() {
                   </p>
                   <a
                     className="primary-action"
-                    href={`/?view=recruit-worker&worker=${created.id}`}
+                    href={`/?view=recruit-worker&worker=${created.id}${
+                      state.templateId ? `&template=${state.templateId}` : ""
+                    }`}
                   >
                     Continue recruitment
                   </a>

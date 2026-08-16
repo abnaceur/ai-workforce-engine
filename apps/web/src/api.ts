@@ -122,6 +122,24 @@ export interface WorkerCreationCatalog {
   readonly avatars: readonly CreationAvatar[];
   readonly tools: readonly CreationTool[];
 }
+export interface WorkerTemplateView {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly role: string;
+  readonly domainId: string;
+  readonly avatarId?: string;
+  readonly voiceId?: string;
+  readonly runtimeProfileId: string;
+  readonly workstationProfileId?: string;
+  readonly defaultSkillIds: readonly string[];
+  readonly defaultTools: readonly {
+    readonly toolId: string;
+    readonly permissions: readonly string[];
+  }[];
+  readonly version: number;
+}
 export interface ReadinessCheckView {
   readonly id?: string;
   readonly name: string;
@@ -198,6 +216,8 @@ export const workforceApi = {
   skills: (): Promise<readonly Skill[]> => request("/skills"),
   creationCatalog: (): Promise<WorkerCreationCatalog> =>
     request("/worker-creation/catalog"),
+  workerTemplates: (): Promise<readonly WorkerTemplateView[]> =>
+    request("/worker-templates"),
   assignSkill: (workerId: string, skillId: string): Promise<void> =>
     request(`/workers/${workerId}/skills/${skillId}`, { method: "POST" }),
   configureTool: (

@@ -151,3 +151,59 @@ test("operator cannot hire until recruitment readiness passes", async ({
     page.getByRole("link", { name: "Open active worker" }),
   ).toHaveAttribute("href", `/?view=worker&worker=${workerId}`);
 });
+
+test("carries the selected template into a new recruitment", async ({
+  page,
+}) => {
+  const templateId = "55555555-5555-4555-8555-555555555555";
+  let submitted: Record<string, unknown> | undefined;
+  await page.route(`**/workers/${workerId}/detail`, (route) =>
+    route.fulfill({
+      json: {
+        worker,
+        domain: {
+          id: domainId,
+          name: "Research",
+          slug: "research",
+          description: "Evidence work",
+          objectives: [],
+          constraints: [],
+          policies: [],
+          defaultSkillIds: [],
+          defaultToolIds: [],
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        },
+        tasks: [],
+        skills: [],
+        tools: [],
+        memory: [],
+        workstations: [],
+        meetings: [],
+        activity: [],
+      },
+    }),
+  );
+  await page.route(`**/workers/${workerId}/recruitment`, async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        status: 404,
+        json: { code: "RECRUITMENT_NOT_FOUND" },
+      });
+      return;
+    }
+    submitted = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({
+      status: 201,
+      json: { ...recruitment("draft"), templateId },
+    });
+  });
+  await page.goto(
+    `/?view=recruit-worker&worker=${workerId}&template=${templateId}`,
+  );
+  await expect(page.getByLabel(/Template ID/)).toHaveValue(templateId);
+  await page.getByLabel("Job description").fill("Template-backed research");
+  await page.getByRole("button", { name: "Start recruitment" }).click();
+  expect(submitted).toMatchObject({ templateId, operatorId: "operator-web" });
+});

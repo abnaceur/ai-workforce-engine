@@ -4,6 +4,7 @@ const domainId = "11111111-1111-4111-8111-111111111111";
 const workerId = "22222222-2222-4222-8222-222222222222";
 const skillId = "33333333-3333-4333-8333-333333333333";
 const toolId = "44444444-4444-4444-8444-444444444444";
+const templateId = "55555555-5555-4555-8555-555555555555";
 
 test("operator creates a configured draft worker through all twelve steps", async ({
   page,
@@ -74,6 +75,27 @@ test("operator creates a configured draft worker through all twelve steps", asyn
       },
     }),
   );
+  await page.route("**/worker-templates", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: templateId,
+          slug: "digital-marketing-agent",
+          name: "Digital Marketing Agent",
+          description: "Evidence-backed marketing defaults",
+          role: "Digital Marketing Agent",
+          domainId,
+          avatarId: "mounir",
+          voiceId: "mounir-professional",
+          runtimeProfileId: "codex-default",
+          workstationProfileId: "linux-media",
+          defaultSkillIds: [skillId],
+          defaultTools: [{ toolId, permissions: ["browser.navigate"] }],
+          version: 1,
+        },
+      ],
+    }),
+  );
   await page.route("**/workers", async (route) => {
     workerInput = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({
@@ -110,6 +132,10 @@ test("operator creates a configured draft worker through all twelve steps", asyn
   await expect(page.getByLabel("URL slug")).toHaveValue("research-partner");
   await page.getByLabel("Description").fill("Finds verified opportunities");
   await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: /Digital Marketing Agent/ }).click();
+  await expect(page.getByLabel("Job role")).toHaveValue(
+    "Digital Marketing Agent",
+  );
   await page.getByLabel("Job role").fill("Research Agent");
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: /Digital Marketing/ }).click();
@@ -122,13 +148,20 @@ test("operator creates a configured draft worker through all twelve steps", asyn
     "codex-default",
   );
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: /Social Research/ }).click();
+  await expect(
+    page.getByRole("button", { name: /Social Research/ }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: /Browser/ }).click();
+  await expect(page.getByRole("button", { name: /Browser/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByLabel("browser.navigate")).toBeChecked();
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Configure a dedicated workstation profile").check();
+  await expect(
+    page.getByLabel("Configure a dedicated workstation profile"),
+  ).toBeChecked();
   await page.getByLabel("Workstation profile ID").fill("linux-media");
   await page.getByRole("button", { name: "Next" }).click();
   await expect(
@@ -140,7 +173,10 @@ test("operator creates a configured draft worker through all twelve steps", asyn
   await expect(page.getByText("Worker created")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Continue recruitment" }),
-  ).toHaveAttribute("href", `/?view=recruit-worker&worker=${workerId}`);
+  ).toHaveAttribute(
+    "href",
+    `/?view=recruit-worker&worker=${workerId}&template=${templateId}`,
+  );
   expect(workerInput).toMatchObject({
     name: "Research Partner",
     slug: "research-partner",

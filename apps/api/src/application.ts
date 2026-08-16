@@ -15,6 +15,7 @@ import { SkillErrorFilter } from "./skills/skill-error.filter.js";
 import { WorkerErrorFilter } from "./workers/worker-error.filter.js";
 import { ChatErrorFilter } from "./chat/chat-error.filter.js";
 import { RecruitmentErrorFilter } from "./recruitment/recruitment-error.filter.js";
+import { WorkerTemplateErrorFilter } from "./worker-templates/worker-template-error.filter.js";
 
 export interface ApiApplicationOptions {
   readonly logger?: false;
@@ -95,6 +96,7 @@ export async function createApiApplication(
     }),
   );
   app.useGlobalFilters(
+    new WorkerTemplateErrorFilter(),
     new RecruitmentErrorFilter(),
     new ChatErrorFilter(),
     new WorkerErrorFilter(),

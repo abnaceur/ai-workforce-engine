@@ -20,6 +20,7 @@
     { "path": "../../packages/task-core" },
     { "path": "../../packages/task-protocol" },
     { "path": "../../packages/worker-core" },
+    { "path": "../../packages/worker-templates" },
     { "path": "../../packages/worker-protocol" }
   ]
 }

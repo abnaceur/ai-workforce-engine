@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyWorkerTemplate,
   buildWorkerInput,
   EMPTY_WORKER_WIZARD,
   slugifyWorkerName,
@@ -83,6 +84,46 @@ describe("worker creation wizard model", () => {
     });
     expect(buildWorkerInput(state())).not.toHaveProperty(
       "workstationProfileId",
+    );
+  });
+
+  it("applies only available template defaults and keeps them editable", () => {
+    const configured = applyWorkerTemplate(
+      state({ role: "Original role" }),
+      {
+        id: "template-id",
+        role: "Research Agent",
+        domainId: "research-domain",
+        avatarId: "mounir",
+        voiceId: "professional-en",
+        runtimeProfileId: "codex-default",
+        workstationProfileId: "linux-research",
+        defaultSkillIds: ["available-skill", "removed-skill"],
+        defaultTools: [
+          {
+            toolId: "browser-id",
+            permissions: ["browser.navigate"],
+          },
+          { toolId: "removed-tool", permissions: ["shell.execute"] },
+        ],
+      },
+      ["available-skill"],
+      [{ id: "browser-id", permissions: ["browser.navigate"] }],
+    );
+    expect(configured).toMatchObject({
+      templateId: "template-id",
+      role: "Research Agent",
+      domainId: "research-domain",
+      avatarId: "mounir",
+      voiceId: "professional-en",
+      skillIds: ["available-skill"],
+      toolIds: ["browser-id"],
+      permissions: { "browser-id": ["browser.navigate"] },
+      workstationEnabled: true,
+      workstationProfileId: "linux-research",
+    });
+    expect({ ...configured, role: "Customized Agent" }.role).toBe(
+      "Customized Agent",
     );
   });
 });

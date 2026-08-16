@@ -8,13 +8,13 @@ import {
 } from "./api.js";
 
 export function WorkerRecruitment() {
-  const workerId =
-    new URLSearchParams(window.location.search).get("worker") ?? "";
+  const search = new URLSearchParams(window.location.search);
+  const workerId = search.get("worker") ?? "";
   const [detail, setDetail] = useState<WorkerDetailView>();
   const [recruitment, setRecruitment] = useState<RecruitmentView>();
   const [worker, setWorker] = useState<Worker>();
   const [jobDescription, setJobDescription] = useState("");
-  const [templateId, setTemplateId] = useState("");
+  const [templateId, setTemplateId] = useState(search.get("template") ?? "");
   const [workerProfileId, setWorkerProfileId] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);

@@ -22,6 +22,10 @@ import type {
   Skill,
   Worker,
 } from "@1122/worker-protocol";
+import type {
+  WorkerTemplate,
+  WorkerTemplateVersion,
+} from "@1122/worker-templates";
 import type { INestApplication } from "@nestjs/common";
 import type { DataSource } from "typeorm";
 import { io, type Socket } from "socket.io-client";
@@ -1236,6 +1240,127 @@ Produce verified marketing research.
       { action: "recruitment.readiness", result: "success" },
       { action: "recruitment.hire", result: "success" },
     ]);
+  });
+
+  it("creates customizable worker templates with immutable versions and safe defaults", async () => {
+    const skill = await request<LoadedSkill>("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "research/SKILL.md" }),
+    });
+    const toolRows = (await dataSource?.query(
+      `INSERT INTO tools
+         (slug, name, description, permissions, input_schema)
+       VALUES ('template-browser', 'Template Browser', 'Controlled browser',
+               '["browser.navigate","browser.screenshot"]'::jsonb,
+               '{}'::jsonb)
+       RETURNING id`,
+    )) as Array<{ id: string }>;
+    const toolId = toolRows[0]?.id ?? "";
+    const templateInput = {
+      slug: "researcher",
+      name: "Researcher",
+      description: "Research worker defaults",
+      role: "Research Agent",
+      domainId,
+      avatarId: "mounir",
+      voiceId: "professional-en",
+      runtimeProfileId: "codex-default",
+      workstationProfileId: "linux-research",
+      defaultSkillIds: [skill.body.id],
+      defaultTools: [{ toolId, permissions: ["browser.navigate"] }],
+    };
+    const created = await request<WorkerTemplate>("/worker-templates", {
+      method: "POST",
+      body: JSON.stringify(templateInput),
+    });
+    expect(created).toMatchObject({
+      status: 201,
+      body: { ...templateInput, version: 1 },
+    });
+    expect(
+      (await request<WorkerTemplate>(`/worker-templates/${created.body.id}`))
+        .body,
+    ).toEqual(created.body);
+    expect(
+      (await request<WorkerTemplate[]>("/worker-templates")).body.map(
+        ({ slug }) => slug,
+      ),
+    ).toEqual(["digital-marketing-agent", "researcher"]);
+
+    const updated = await request<WorkerTemplate>(
+      `/worker-templates/${created.body.id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ version: 1, role: "Senior Research Agent" }),
+      },
+    );
+    expect(updated).toMatchObject({
+      status: 200,
+      body: { role: "Senior Research Agent", version: 2 },
+    });
+    const versions = await request<WorkerTemplateVersion[]>(
+      `/worker-templates/${created.body.id}/versions`,
+    );
+    expect(
+      versions.body.map(({ version, role }) => ({ version, role })),
+    ).toEqual([
+      { version: 1, role: "Research Agent" },
+      { version: 2, role: "Senior Research Agent" },
+    ]);
+    expect(
+      (
+        await request(`/worker-templates/${created.body.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ version: 1, role: "Stale edit" }),
+        })
+      ).body,
+    ).toMatchObject({ code: "WORKER_TEMPLATE_VERSION_CONFLICT" });
+    expect(
+      (
+        await request("/worker-templates", {
+          method: "POST",
+          body: JSON.stringify(templateInput),
+        })
+      ).body,
+    ).toMatchObject({ code: "WORKER_TEMPLATE_DUPLICATE" });
+    expect(
+      (
+        await request("/worker-templates", {
+          method: "POST",
+          body: JSON.stringify({
+            ...templateInput,
+            slug: "privilege-escalation",
+            defaultTools: [{ toolId, permissions: ["shell.execute"] }],
+          }),
+        })
+      ).body,
+    ).toMatchObject({ code: "WORKER_TEMPLATE_REFERENCE_INVALID" });
+    expect(
+      (
+        await request("/worker-templates", {
+          method: "POST",
+          body: JSON.stringify({ name: "Incomplete" }),
+        })
+      ).status,
+    ).toBe(400);
+
+    expect(
+      (
+        await request(`/worker-templates/${created.body.id}`, {
+          method: "DELETE",
+        })
+      ).status,
+    ).toBe(204);
+    expect((await request(`/worker-templates/${created.body.id}`)).status).toBe(
+      404,
+    );
+    expect(
+      (
+        await request<WorkerTemplateVersion[]>(
+          `/worker-templates/${created.body.id}/versions`,
+        )
+      ).body,
+    ).toHaveLength(2);
   });
 
   it("rejects invalid skill definitions and filesystem paths", async () => {
