@@ -43,6 +43,9 @@ export default defineConfig({
       "@1122/speech": fileURLToPath(
         new URL("./packages/speech/src/index.ts", import.meta.url),
       ),
+      "@1122/voice-conversation": fileURLToPath(
+        new URL("./packages/voice-conversation/src/index.ts", import.meta.url),
+      ),
       "@1122/task-protocol": fileURLToPath(
         new URL("./packages/task-protocol/src/index.ts", import.meta.url),
       ),

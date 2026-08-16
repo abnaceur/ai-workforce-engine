@@ -77,3 +77,23 @@ Mounir's default profile is [voice.json](../workers/mounir/voice.json): professi
 Platform configuration accepts independent TTS and STT provider settings. Production requires HTTPS and a provider credential whenever either provider is configured. Safe summaries expose provider IDs, bounded numeric settings, and configuration booleans only.
 
 The normal integration suite uses controlled local HTTP streaming servers. It exercises the real Fetch/HTTP/stream boundaries in both directions without making tests depend on live commercial speech accounts.
+
+## Voice conversation loop
+
+`@1122/voice-conversation` composes the two speech schedulers without coupling them to a specific AI provider or persistence implementation:
+
+```text
+streamed user audio
+→ STT
+→ persist user transcript
+→ AgentRuntime reasoning with structured context
+→ persist worker response
+→ TTS
+→ streamed response audio
+```
+
+`AgentRuntimeVoiceReasoner` gives each turn a unique task identity and passes the transcript as the structured task objective. Worker, domain, memory, policy, and recent-conversation sections come from a `VoiceAgentContextPort`; they are not concatenated into an uncontrolled prompt. Runtime output must be a string or a structured `{ response }` value and is validated before persistence or synthesis.
+
+Only one turn may be active for a worker. Starting another turn performs barge-in: queued or active STT/TTS is cancelled, the reasoning signal is aborted, the old turn becomes `interrupted`, and the new turn publishes `listening`. Cancelling or failing speech also releases the avatar from its speaking state.
+
+Latency measurements are emitted for STT, reasoning, TTS first audio, total time to first audio, and complete turn duration. Telemetry failures do not break a conversation. Turn events contain IDs, state, and sanitized failure codes only; transcript/response text and audio remain in their dedicated persistence and streaming boundaries.

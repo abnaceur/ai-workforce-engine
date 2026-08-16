@@ -14,6 +14,7 @@
     { "path": "packages/memory" },
     { "path": "packages/skills" },
     { "path": "packages/speech" },
+    { "path": "packages/voice-conversation" },
     { "path": "packages/task-protocol" },
     { "path": "packages/task-core" },
     { "path": "packages/task-queue" },

@@ -91,6 +91,12 @@ export interface EventDataMap {
   "transcription.failed": TranscriptionIdentityData & {
     readonly errorCode: string;
   };
+  "voice.turn.listening": VoiceTurnIdentityData;
+  "voice.turn.thinking": VoiceTurnIdentityData;
+  "voice.turn.speaking": VoiceTurnIdentityData;
+  "voice.turn.completed": VoiceTurnIdentityData;
+  "voice.turn.interrupted": VoiceTurnIdentityData;
+  "voice.turn.failed": VoiceTurnIdentityData & { readonly errorCode: string };
   "meeting.joined": MeetingIdentityData;
   "meeting.left": MeetingIdentityData;
 }
@@ -153,6 +159,12 @@ interface TranscriptionIdentityData {
   readonly sourceKind: string;
 }
 
+interface VoiceTurnIdentityData {
+  readonly workerId: string;
+  readonly conversationId: string;
+  readonly turnId: string;
+}
+
 interface MeetingIdentityData {
   readonly workerId: string;
   readonly meetingId: string;
@@ -182,7 +194,8 @@ export interface DomainEvent<Type extends EventType> {
       | "workstation"
       | "meeting"
       | "speech"
-      | "transcription";
+      | "transcription"
+      | "voice-turn";
     id: string;
   }>;
   readonly correlation?: Readonly<{
