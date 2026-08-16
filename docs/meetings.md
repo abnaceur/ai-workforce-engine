@@ -79,5 +79,27 @@ emit provider-neutral `meeting.joined` and `meeting.left` events.
 ## Current boundary
 
 Feature 50 supplies a real controlled Jitsi session and provider controls. The
-meeting audio processing pipeline, avatar canvas track, approved screen sharing,
-and turn management are separate layers added by Features 51–55.
+avatar canvas track, approved screen sharing, and turn management are separate
+layers added by Features 53–55.
+
+## Meeting audio pipeline
+
+`@1122/meeting-audio` connects a meeting media transport to the existing voice
+conversation pipeline. It accepts ordered signed-16-bit PCM frames with explicit
+meeting, participant, timestamp, sample-rate, channel, and provenance metadata.
+An energy VAD groups each participant's frames into bounded utterances. Complete
+utterances enter the canonical STT, persisted conversation, agent reasoning, and
+TTS flow with `source.kind = meeting` and the source participant preserved as
+speaker metadata. Synthesized audio is streamed back through the meeting
+transport rather than buffered in orchestration memory.
+
+Sessions enforce one pipeline per meeting, strictly increasing per-participant
+sequences, bounded utterance duration and queue depth, cancellation, and clean
+restart after stop or failure. Different participants have independent VAD
+buffers, so their raw frames are never combined into one transcription.
+
+Feedback prevention is explicit and deny-oriented: worker-owned and transport-
+tagged loopback frames are rejected before VAD; all incoming frames are suppressed
+while synthesized audio is playing; and a configurable post-playback guard covers
+device/transport tail latency. Feature 52 adds full-duplex interruption and turn
+arbitration on top of this safe half-duplex baseline.

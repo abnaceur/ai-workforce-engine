@@ -109,8 +109,8 @@ describe("dedicated workstation manager", () => {
       profileId: profile.id,
       resourceLimits: {
         cpus: 0.5,
-          memoryBytes: 536_870_912,
-        pids: 64,
+        memoryBytes: 536_870_912,
+        pids: 256,
       },
     });
     expect(created).toMatchObject({
@@ -128,8 +128,8 @@ describe("dedicated workstation manager", () => {
       ],
       resourceLimits: {
         cpus: 0.5,
-          memoryBytes: 536_870_912,
-        pids: 64,
+        memoryBytes: 536_870_912,
+        pids: 256,
       },
     });
     await expect(
@@ -185,7 +185,7 @@ describe("dedicated workstation manager", () => {
       command: [
         "sh",
         "-c",
-        "chromium --no-sandbox --disable-gpu --disable-dev-shm-usage --single-process --no-zygote --user-data-dir=/tmp/chromium-profile --window-size=1280,720 'data:text/html,<title>1122 Browser</title><h1>Worker Browser</h1>' >/tmp/1122-browser.log 2>&1 </dev/null &",
+        "nohup chromium --no-sandbox --disable-gpu --disable-dev-shm-usage --no-zygote --user-data-dir=/tmp/chromium-profile --window-size=1280,720 'data:text/html,<title>1122 Browser</title><h1>Worker Browser</h1>' >/tmp/1122-browser.log 2>&1 </dev/null &",
       ],
     });
     await new Promise((resolve) => setTimeout(resolve, 1_000));

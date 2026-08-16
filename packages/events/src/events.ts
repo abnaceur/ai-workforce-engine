@@ -99,6 +99,23 @@ export interface EventDataMap {
   "voice.turn.failed": VoiceTurnIdentityData & { readonly errorCode: string };
   "meeting.joined": MeetingIdentityData;
   "meeting.left": MeetingIdentityData;
+  "meeting.audio.receiving": MeetingIdentityData;
+  "meeting.audio.utterance": MeetingIdentityData & {
+    readonly participantId: string;
+    readonly durationMs: number;
+  };
+  "meeting.audio.sending": MeetingIdentityData & {
+    readonly participantId: string;
+    readonly turnId: string;
+  };
+  "meeting.audio.sent": MeetingIdentityData & {
+    readonly participantId: string;
+    readonly turnId: string;
+  };
+  "meeting.audio.dropped": MeetingIdentityData & {
+    readonly participantId: string;
+    readonly reason: string;
+  };
 }
 
 export interface WorkerTransitionData {
