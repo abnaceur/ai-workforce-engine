@@ -6,7 +6,11 @@ import type {
 } from "@1122/worker-protocol";
 import type { EventBus } from "@1122/events";
 
-import { InvalidWorkerStateError, WorkerNotFoundError } from "./errors.js";
+import {
+  InvalidWorkerStateError,
+  WorkerNotFoundError,
+  WorkerNotReadyError,
+} from "./errors.js";
 import type { WorkerRepository } from "./repository.js";
 import { transitionWorkerState } from "./state-machine.js";
 
@@ -55,6 +59,9 @@ export class WorkerService {
   }
 
   async activate(id: string): Promise<Worker> {
+    await this.get(id);
+    if (!(await this.repository.isReadyForActivation(id)))
+      throw new WorkerNotReadyError();
     const provisioning = await this.transition(id, "provisioning");
     return this.transition(provisioning.id, "ready");
   }

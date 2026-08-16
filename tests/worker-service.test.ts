@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   InvalidWorkerStateError,
   WorkerNotFoundError,
+  WorkerNotReadyError,
   WorkerService,
   type WorkerRepository,
 } from "@1122/worker-core";
@@ -38,6 +39,7 @@ function makeWorker(overrides: Partial<Worker> = {}): Worker {
 
 class MemoryWorkerRepository implements WorkerRepository {
   worker: Worker | undefined;
+  readyForActivation = true;
   readonly events: Array<{
     readonly type: string;
     readonly from: WorkerStatus;
@@ -62,6 +64,10 @@ class MemoryWorkerRepository implements WorkerRepository {
 
   async findById(id: string): Promise<Worker | undefined> {
     return this.worker?.id === id ? this.worker : undefined;
+  }
+
+  async isReadyForActivation(id: string): Promise<boolean> {
+    return this.readyForActivation && this.worker?.id === id;
   }
 
   async update(
@@ -166,6 +172,16 @@ describe("WorkerService", () => {
 
     await expect(service.resume(repository.worker.id)).rejects.toBeInstanceOf(
       InvalidWorkerStateError,
+    );
+    expect(repository.worker.status).toBe("draft");
+  });
+
+  it("blocks activation until recruitment readiness passes", async () => {
+    repository.worker = makeWorker();
+    repository.readyForActivation = false;
+
+    await expect(service.activate(repository.worker.id)).rejects.toBeInstanceOf(
+      WorkerNotReadyError,
     );
     expect(repository.worker.status).toBe("draft");
   });

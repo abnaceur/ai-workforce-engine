@@ -122,6 +122,36 @@ export interface WorkerCreationCatalog {
   readonly avatars: readonly CreationAvatar[];
   readonly tools: readonly CreationTool[];
 }
+export interface ReadinessCheckView {
+  readonly id?: string;
+  readonly name: string;
+  readonly status: "passed" | "failed";
+  readonly message: string;
+  readonly checkedAt?: string;
+}
+export interface RecruitmentView {
+  readonly id: string;
+  readonly workerId: string;
+  readonly jobDescription: string;
+  readonly templateId?: string;
+  readonly workerProfileId?: string;
+  readonly status: "draft" | "readiness_failed" | "ready_to_hire" | "hired";
+  readonly checks: readonly ReadinessCheckView[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly hiredAt?: string;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
 export type ChatResult =
   | {
       readonly outcome: "task";
@@ -144,9 +174,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${origin}${path}`, init);
   if (!response.ok) {
     const problem = (await response.json().catch(() => undefined)) as
-      | { message?: string }
+      | { message?: string; code?: string }
       | undefined;
-    throw new Error(problem?.message ?? `Request failed (${response.status})`);
+    throw new ApiError(
+      response.status,
+      problem?.code,
+      problem?.message ?? `Request failed (${response.status})`,
+    );
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -175,6 +209,38 @@ export const workforceApi = {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ permissions, operatorId: "operator-web" }),
+    }),
+  recruitment: (workerId: string): Promise<RecruitmentView> =>
+    request(`/workers/${workerId}/recruitment`),
+  startRecruitment: (
+    workerId: string,
+    input: {
+      readonly jobDescription: string;
+      readonly templateId?: string;
+      readonly workerProfileId?: string;
+    },
+  ): Promise<RecruitmentView> =>
+    request(`/workers/${workerId}/recruitment`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...input, operatorId: "operator-web" }),
+    }),
+  evaluateRecruitment: (workerId: string): Promise<RecruitmentView> =>
+    request(`/workers/${workerId}/recruitment/readiness`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ operatorId: "operator-web" }),
+    }),
+  hireRecruitment: (
+    workerId: string,
+  ): Promise<{
+    readonly recruitment: RecruitmentView;
+    readonly worker: Worker;
+  }> =>
+    request(`/workers/${workerId}/recruitment/hire`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ operatorId: "operator-web" }),
     }),
   detail: (workerId: string): Promise<WorkerDetailView> =>
     request(`/workers/${workerId}/detail`),

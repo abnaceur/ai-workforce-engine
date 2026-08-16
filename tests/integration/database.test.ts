@@ -82,6 +82,8 @@ describe("PostgreSQL persistence foundation", () => {
         "tasks",
         "tools",
         "worker_events",
+        "worker_readiness_checks",
+        "worker_recruitments",
         "worker_skills",
         "worker_tools",
         "workers",
@@ -106,6 +108,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "Conversations1722000009000" },
       { name: "KnowledgeBase1722000010000" },
       { name: "AvatarRegistry1722000011000" },
+      { name: "Recruitment1722000012000" },
     ]);
   });
 
@@ -124,8 +127,12 @@ describe("PostgreSQL persistence foundation", () => {
       `,
       [digitalMarketingDomainId],
     )) as Array<{ id: string; slug: string }>;
-    const ownerId = workerRows.find(({ slug }) => slug === "workspace-owner")?.id;
-    const otherId = workerRows.find(({ slug }) => slug === "workspace-other")?.id;
+    const ownerId = workerRows.find(
+      ({ slug }) => slug === "workspace-owner",
+    )?.id;
+    const otherId = workerRows.find(
+      ({ slug }) => slug === "workspace-other",
+    )?.id;
     if (!ownerId || !otherId) throw new Error("test workers were not created");
     const taskRows = (await source.query(
       `INSERT INTO tasks (worker_id, title, objective)
@@ -154,9 +161,9 @@ describe("PostgreSQL persistence foundation", () => {
     await expect(repository.findByPath(ownerId, input.path)).resolves.toEqual(
       file,
     );
-    await expect(repository.list({ workerId: ownerId, taskId })).resolves.toEqual(
-      [file],
-    );
+    await expect(
+      repository.list({ workerId: ownerId, taskId }),
+    ).resolves.toEqual([file]);
     await expect(repository.register(input)).rejects.toMatchObject({
       code: "WORKSPACE_FILE_CONFLICT",
     });
@@ -169,7 +176,9 @@ describe("PostgreSQL persistence foundation", () => {
     ).rejects.toMatchObject({ code: "WORKSPACE_FILE_REFERENCE_INVALID" });
 
     await expect(repository.remove(ownerId, file.id)).resolves.toBe(true);
-    await expect(repository.findById(ownerId, file.id)).resolves.toBeUndefined();
+    await expect(
+      repository.findById(ownerId, file.id),
+    ).resolves.toBeUndefined();
     await expect(repository.register(input)).resolves.toMatchObject({
       path: input.path,
       workerId: ownerId,
@@ -197,8 +206,17 @@ describe("PostgreSQL persistence foundation", () => {
       [first.digitalMarketingDomainId],
     )) as Array<{ version: number }>;
     expect(versions).toEqual([{ version: 1 }]);
-    expect(await source.query("SELECT id,current_version FROM avatars WHERE id=$1",[first.mounirAvatarId])).toEqual([{id:"mounir",current_version:"0.1"}]);
-    expect(await source.query("SELECT version,license FROM avatar_versions WHERE avatar_id=$1",[first.mounirAvatarId])).toEqual([{version:"0.1",license:"CC0-1.0"}]);
+    expect(
+      await source.query("SELECT id,current_version FROM avatars WHERE id=$1", [
+        first.mounirAvatarId,
+      ]),
+    ).toEqual([{ id: "mounir", current_version: "0.1" }]);
+    expect(
+      await source.query(
+        "SELECT version,license FROM avatar_versions WHERE avatar_id=$1",
+        [first.mounirAvatarId],
+      ),
+    ).toEqual([{ version: "0.1", license: "CC0-1.0" }]);
   });
 
   it("enforces foreign keys, unique active slugs, and value constraints", async () => {

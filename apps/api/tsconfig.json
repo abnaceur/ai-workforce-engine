@@ -15,6 +15,7 @@
     { "path": "../../packages/database" },
     { "path": "../../packages/events" },
     { "path": "../realtime" },
+    { "path": "../../packages/recruitment" },
     { "path": "../../packages/skills" },
     { "path": "../../packages/task-core" },
     { "path": "../../packages/task-protocol" },

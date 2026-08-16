@@ -46,6 +46,8 @@ knowledge_resources
 knowledge_chunks
 avatars
 avatar_versions
+worker_recruitments
+worker_readiness_checks
 ```
 
 The schema includes PostgreSQL enums, check constraints, foreign keys, partial unique indexes for soft-deletable definitions, query indexes, UTC-aware timestamps, and automatic `updated_at` triggers. Mutable definitions and recoverable worker resources use `deleted_at`; domain versions, versioned skill snapshots, task runs, events, permission policies, and audit history are retained instead of soft-deleted. Skill rows contain the normalized definition path, SHA-256 content hash, allowed tools, and complete parsed definition snapshot. Tool executions append redacted success, failure, or denied records to `audit_logs`; inputs, outputs, and exception messages are excluded.
@@ -65,6 +67,13 @@ Conversations persist participants, messages, task/run-linked tool calls, and wo
 Knowledge resources are immutable, monotonically versioned worker references. Each resource owns deterministically ordered, hashed text chunks with a PostgreSQL full-text index. Exact resource/file ownership is enforced by composite keys, and retrieval selects only the highest recorded version so deletion cannot resurrect stale guidance.
 
 `avatars` stores logical catalog identities and their current versions. Immutable `avatar_versions` rows retain model path, license, capabilities, animations, face/viseme flags, validated manifest snapshot, and content hash. `workers.avatar_id` is a real foreign key to this catalog; application writes additionally require an active avatar.
+
+`worker_recruitments` persists one recruitment lifecycle per worker, including
+the exact job definition and optional template/profile references.
+`worker_readiness_checks` stores the latest independently queryable readiness
+result for each required subsystem. Worker activation is permitted only while
+the recruitment is in `ready_to_hire`; successful hiring preserves the checks
+and timestamp for audit and reproduction.
 
 ## Migrations and seed
 

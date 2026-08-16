@@ -19,7 +19,8 @@ export class WorkerErrorFilter implements ExceptionFilter<WorkerError> {
       error.code === "WORKER_NOT_FOUND"
         ? HttpStatus.NOT_FOUND
         : error.code === "DUPLICATE_WORKER_SLUG" ||
-            error.code === "INVALID_WORKER_STATE"
+            error.code === "INVALID_WORKER_STATE" ||
+            error.code === "WORKER_NOT_READY"
           ? HttpStatus.CONFLICT
           : HttpStatus.BAD_REQUEST;
 

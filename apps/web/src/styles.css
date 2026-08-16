@@ -586,6 +586,19 @@ input::placeholder {
   font-weight: 700;
   text-decoration: none;
 }
+.detail-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.detail-hero-actions > a:not(.primary-action) {
+  padding: 11px 15px;
+  border: 1px solid #4a453b;
+  border-radius: 7px;
+  color: #b8b2a8;
+  font-size: 12px;
+  text-decoration: none;
+}
 .detail-tabs {
   display: flex;
   width: min(1240px, calc(100% - 48px));
@@ -1076,6 +1089,146 @@ input::placeholder {
   opacity: 0.35;
   cursor: default;
 }
+.recruitment-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 15% 5%, #302717 0, transparent 29rem), #101114;
+}
+.recruitment-content {
+  width: min(980px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 50px 0 80px;
+}
+.recruitment-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.recruitment-heading span,
+.recruitment-card span {
+  color: #a58a55;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.recruitment-heading h1 {
+  margin: 7px 0 4px;
+  font:
+    400 50px Georgia,
+    serif;
+}
+.recruitment-heading p {
+  margin: 0;
+  color: #959088;
+}
+.recruitment-status {
+  padding: 7px 10px;
+  border: 1px solid #50462f;
+  border-radius: 5px;
+  color: #d0ad69;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.recruitment-card {
+  padding: 28px;
+  border: 1px solid #303136;
+  border-radius: 12px;
+  background: #17181b;
+}
+.recruitment-card > h2 {
+  margin: 0 0 7px;
+  font:
+    400 27px Georgia,
+    serif;
+}
+.recruitment-card > p {
+  margin: 0 0 24px;
+  color: #858179;
+}
+.recruitment-card > button {
+  display: block;
+  margin: 25px 0 0 auto;
+}
+.recruitment-job {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 22px;
+  margin-bottom: 16px;
+}
+.recruitment-job p {
+  margin: 7px 0 0;
+  color: #c6c1b7;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.readiness-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.readiness-grid article {
+  display: grid;
+  grid-template-columns: 29px 1fr;
+  gap: 12px;
+  padding: 17px;
+  border: 1px solid #34353a;
+  border-radius: 9px;
+  background: #17181b;
+}
+.readiness-grid i {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 1px solid #4b4c50;
+  border-radius: 50%;
+  color: #8c8983;
+  font-style: normal;
+}
+.readiness-grid .readiness-passed i {
+  border-color: #477a59;
+  color: #6dcc8e;
+}
+.readiness-grid .readiness-failed i {
+  border-color: #78443f;
+  color: #e8877d;
+}
+.readiness-grid h2 {
+  margin: 1px 0 5px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.readiness-grid p {
+  margin: 0;
+  color: #7f7b74;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.readiness-grid > .detail-empty {
+  grid-column: 1 / -1;
+}
+.recruitment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+.recruitment-actions button {
+  padding: 11px 15px;
+  border: 1px solid #47443d;
+  border-radius: 7px;
+  color: #bbb6ad;
+  background: #1c1d20;
+  cursor: pointer;
+}
+.recruitment-actions button.primary-action {
+  color: #18140c;
+  background: #c99c4b;
+}
 @media (max-width: 760px) {
   .workforce-shell {
     grid-template: 58px auto 1fr / 1fr;
@@ -1154,8 +1307,10 @@ input::placeholder {
     height: 92px;
   }
   .detail-hero .primary-action {
-    grid-column: 1 / -1;
     text-align: center;
+  }
+  .detail-hero-actions {
+    grid-column: 1 / -1;
   }
   .detail-tabs,
   .detail-content {
@@ -1197,6 +1352,14 @@ input::placeholder {
     padding: 22px;
   }
   .wizard-choices {
+    grid-template-columns: 1fr;
+  }
+  .recruitment-content {
+    width: min(100% - 28px, 980px);
+    padding-top: 32px;
+  }
+  .recruitment-job,
+  .readiness-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -14,12 +14,14 @@ import { DomainErrorFilter } from "./domains/domain-error.filter.js";
 import { SkillErrorFilter } from "./skills/skill-error.filter.js";
 import { WorkerErrorFilter } from "./workers/worker-error.filter.js";
 import { ChatErrorFilter } from "./chat/chat-error.filter.js";
+import { RecruitmentErrorFilter } from "./recruitment/recruitment-error.filter.js";
 
 export interface ApiApplicationOptions {
   readonly logger?: false;
   readonly eventBus?: EventBus;
   readonly realtimeSecret?: string;
   readonly skillsRoot?: string;
+  readonly runtimeProfileIds?: readonly string[];
 }
 
 interface AccessRequest {
@@ -48,6 +50,7 @@ export async function createApiApplication(
       dataSource,
       eventBus,
       options.skillsRoot ?? resolve(process.cwd(), "skills"),
+      options.runtimeProfileIds ?? ["codex-default"],
     ),
     {
       ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -92,6 +95,7 @@ export async function createApiApplication(
     }),
   );
   app.useGlobalFilters(
+    new RecruitmentErrorFilter(),
     new ChatErrorFilter(),
     new WorkerErrorFilter(),
     new DomainErrorFilter(),

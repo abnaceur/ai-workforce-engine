@@ -2,7 +2,8 @@ export type WorkerErrorCode =
   | "WORKER_NOT_FOUND"
   | "DUPLICATE_WORKER_SLUG"
   | "INVALID_WORKER_REFERENCE"
-  | "INVALID_WORKER_STATE";
+  | "INVALID_WORKER_STATE"
+  | "WORKER_NOT_READY";
 
 export class WorkerError extends Error {
   constructor(
@@ -45,6 +46,16 @@ export class InvalidWorkerStateError extends WorkerError {
       `Cannot ${action} a worker with status ${status}`,
     );
     this.name = "InvalidWorkerStateError";
+  }
+}
+
+export class WorkerNotReadyError extends WorkerError {
+  constructor() {
+    super(
+      "WORKER_NOT_READY",
+      "Worker recruitment readiness must pass before activation",
+    );
+    this.name = "WorkerNotReadyError";
   }
 }
 

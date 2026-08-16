@@ -139,8 +139,8 @@ test("operator creates a configured draft worker through all twelve steps", asyn
 
   await expect(page.getByText("Worker created")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Open Research Partner" }),
-  ).toHaveAttribute("href", `/?view=worker&worker=${workerId}`);
+    page.getByRole("link", { name: "Continue recruitment" }),
+  ).toHaveAttribute("href", `/?view=recruit-worker&worker=${workerId}`);
   expect(workerInput).toMatchObject({
     name: "Research Partner",
     slug: "research-partner",

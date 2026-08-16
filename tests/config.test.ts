@@ -25,6 +25,7 @@ describe("loadConfig", () => {
       expect(config.server).toEqual({ host: "127.0.0.1", port: 1122 });
       expect(config.logging.level).toBe(defaultLogLevel);
       expect(config.skills).toEqual({ root: "skills" });
+      expect(config.runtime).toEqual({ profileIds: ["codex-default"] });
       expect(config.speech.tts).toEqual({
         maxConcurrency: 1,
         timeoutMs: 120_000,
@@ -188,11 +189,22 @@ describe("loadConfig", () => {
         WORKFORCE_PORT: "3000",
         LOG_LEVEL: "warn",
         SKILLS_ROOT: "/srv/workforce/skills",
+        CODEX_RUNTIME_PROFILES: "codex-default,research-v2",
       }),
     ).toMatchObject({
       server: { host: "0.0.0.0", port: 3000 },
       logging: { level: "warn" },
       skills: { root: "/srv/workforce/skills" },
+      runtime: { profileIds: ["codex-default", "research-v2"] },
     });
+  });
+
+  it("rejects invalid or duplicate runtime profile IDs", () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "test",
+        CODEX_RUNTIME_PROFILES: "codex-default,../host,codex-default",
+      }),
+    ).toThrowError(/CODEX_RUNTIME_PROFILES/);
   });
 });

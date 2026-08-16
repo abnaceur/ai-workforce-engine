@@ -50,6 +50,7 @@ export interface WorkerRepository {
   list(): Promise<readonly Worker[]>;
   findById(id: string): Promise<Worker | undefined>;
   update(id: string, input: UpdateWorkerInput): Promise<Worker | undefined>;
+  isReadyForActivation(id: string): Promise<boolean>;
   softDelete(
     id: string,
     expected: WorkerStatus,
@@ -196,7 +197,8 @@ export class PostgresWorkerRepository implements WorkerRepository {
         "READ COMMITTED",
         async (manager) => {
           await requireActiveDomain(manager, input.domainId);
-          if (input.avatarId) await requireActiveAvatar(manager, input.avatarId);
+          if (input.avatarId)
+            await requireActiveAvatar(manager, input.avatarId);
           const result = await manager.query(
             `
               INSERT INTO workers (
@@ -259,6 +261,15 @@ export class PostgresWorkerRepository implements WorkerRepository {
     return worker ? toWorker(worker) : undefined;
   }
 
+  async isReadyForActivation(id: string): Promise<boolean> {
+    const rows = (await this.dataSource.query(
+      `SELECT id FROM worker_recruitments
+       WHERE worker_id = $1 AND status = 'ready_to_hire'`,
+      [id],
+    )) as Array<{ id: string }>;
+    return Boolean(rows[0]);
+  }
+
   async update(
     id: string,
     input: UpdateWorkerInput,
@@ -291,7 +302,8 @@ export class PostgresWorkerRepository implements WorkerRepository {
         async (manager) => {
           if (input.domainId !== undefined)
             await requireActiveDomain(manager, input.domainId);
-          if (input.avatarId) await requireActiveAvatar(manager, input.avatarId);
+          if (input.avatarId)
+            await requireActiveAvatar(manager, input.avatarId);
           const result = await manager.query(
             `
               UPDATE workers

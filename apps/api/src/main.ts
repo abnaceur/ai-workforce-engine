@@ -19,5 +19,6 @@ if (!config.security.internalSecret)
 const app = await createApiApplication(dataSource, {
   realtimeSecret: config.security.internalSecret,
   skillsRoot: resolve(process.cwd(), config.skills.root),
+  runtimeProfileIds: config.runtime.profileIds,
 });
 await app.listen(config.server.port, config.server.host);

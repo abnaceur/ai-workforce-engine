@@ -132,6 +132,16 @@ Produce verified marketing research.
     });
   }
 
+  async function markReadyToHire(workerId: string): Promise<void> {
+    await dataSource?.query(
+      `INSERT INTO worker_recruitments
+         (worker_id, job_description, status)
+       VALUES ($1, 'Integration lifecycle worker', 'ready_to_hire')
+       ON CONFLICT (worker_id) DO UPDATE SET status = 'ready_to_hire'`,
+      [workerId],
+    );
+  }
+
   beforeAll(async () => {
     skillsRoot = await mkdtemp(join(tmpdir(), "workforce-api-skills-"));
     await Promise.all(
@@ -273,6 +283,16 @@ Produce verified marketing research.
       body: validWorker(),
     });
 
+    const blocked = await request<Worker>(
+      `/workers/${created.body.id}/activate`,
+      { method: "POST" },
+    );
+    expect(blocked).toMatchObject({
+      status: 409,
+      body: { code: "WORKER_NOT_READY" },
+    });
+    await markReadyToHire(created.body.id);
+
     const activated = await request<Worker>(
       `/workers/${created.body.id}/activate`,
       { method: "POST" },
@@ -364,6 +384,7 @@ Produce verified marketing research.
       method: "POST",
       body: validWorker(),
     });
+    await markReadyToHire(created.body.id);
     await request(`/workers/${created.body.id}/activate`, { method: "POST" });
 
     const results = await Promise.all([
@@ -440,6 +461,7 @@ Produce verified marketing research.
       method: "POST",
       body: validWorker(),
     });
+    await markReadyToHire(created.body.id);
     const channel = `worker:${created.body.id}`;
     const first = await connect(realtimeSecret);
     const second = await connect(realtimeSecret);
@@ -1068,6 +1090,152 @@ Produce verified marketing research.
         })
       ).status,
     ).toBe(404);
+  });
+
+  it("blocks hiring until persisted recruitment readiness passes", async () => {
+    const worker = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker({
+        slug: "recruitment-candidate",
+        workstationProfileId: "linux-recruitment",
+      }),
+    });
+    const started = await request<{
+      status: string;
+      jobDescription: string;
+    }>(`/workers/${worker.body.id}/recruitment`, {
+      method: "POST",
+      body: JSON.stringify({
+        jobDescription: "Research and validate market opportunities",
+        workerProfileId: "research-agent",
+        operatorId: "operator-recruitment",
+      }),
+    });
+    expect(started).toMatchObject({
+      status: 201,
+      body: {
+        status: "draft",
+        jobDescription: "Research and validate market opportunities",
+      },
+    });
+    expect(
+      (
+        await request(`/workers/${worker.body.id}/activate`, {
+          method: "POST",
+        })
+      ).body,
+    ).toMatchObject({ code: "WORKER_NOT_READY" });
+
+    const failed = await request<{
+      status: string;
+      checks: Array<{ name: string; status: string }>;
+    }>(`/workers/${worker.body.id}/recruitment/readiness`, {
+      method: "POST",
+      body: JSON.stringify({ operatorId: "operator-recruitment" }),
+    });
+    expect(failed.body.status).toBe("readiness_failed");
+    expect(
+      failed.body.checks
+        .filter(({ status }) => status === "failed")
+        .map(({ name }) => name),
+    ).toEqual(["permissions", "skills", "tools", "workstation"]);
+
+    const skill = await request<LoadedSkill>("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "research/SKILL.md" }),
+    });
+    await request(`/workers/${worker.body.id}/skills/${skill.body.id}`, {
+      method: "POST",
+    });
+    const tools = (await dataSource?.query(
+      `INSERT INTO tools
+         (slug, name, description, permissions, input_schema)
+       VALUES ('recruitment-browser', 'Recruitment Browser', 'Browser',
+               '["browser.navigate"]'::jsonb, '{}'::jsonb)
+       RETURNING id`,
+    )) as Array<{ id: string }>;
+    const toolId = tools[0]?.id ?? "";
+    await request(`/workers/${worker.body.id}/tools/${toolId}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        permissions: ["browser.navigate"],
+        operatorId: "operator-recruitment",
+      }),
+    });
+    await dataSource?.query(
+      `INSERT INTO permission_policies
+         (scope, scope_id, permission, effect)
+       VALUES ('platform', NULL, 'browser.navigate', 'allow')
+       ON CONFLICT (scope, scope_id, permission)
+       DO UPDATE SET effect = 'allow'`,
+    );
+    await dataSource?.query(
+      `INSERT INTO workstations (worker_id, profile_id, status)
+       VALUES ($1, 'linux-recruitment', 'ready')`,
+      [worker.body.id],
+    );
+
+    const ready = await request<{
+      status: string;
+      checks: Array<{ status: string }>;
+    }>(`/workers/${worker.body.id}/recruitment/readiness`, {
+      method: "POST",
+      body: JSON.stringify({ operatorId: "operator-recruitment" }),
+    });
+    expect(ready.body.status).toBe("ready_to_hire");
+    expect(ready.body.checks).toHaveLength(8);
+    expect(ready.body.checks.every(({ status }) => status === "passed")).toBe(
+      true,
+    );
+
+    const hired = await request<{
+      recruitment: { status: string; hiredAt: string };
+      worker: Worker;
+    }>(`/workers/${worker.body.id}/recruitment/hire`, {
+      method: "POST",
+      body: JSON.stringify({ operatorId: "operator-recruitment" }),
+    });
+    expect(hired).toMatchObject({
+      status: 201,
+      body: {
+        recruitment: { status: "hired", hiredAt: expect.any(String) },
+        worker: { id: worker.body.id, status: "ready" },
+      },
+    });
+    expect(
+      (
+        await request(`/workers/${worker.body.id}/recruitment/hire`, {
+          method: "POST",
+          body: JSON.stringify({ operatorId: "operator-recruitment" }),
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await request(`/workers/${worker.body.id}/recruitment`, {
+          method: "POST",
+          body: JSON.stringify({
+            jobDescription: "Restarted job",
+            operatorId: "operator-recruitment",
+          }),
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        (await dataSource?.query(
+          `SELECT action, result FROM audit_logs
+           WHERE worker_id = $1 AND action LIKE 'recruitment.%'
+           ORDER BY created_at, id`,
+          [worker.body.id],
+        )) as Array<{ action: string; result: string }>
+      ).map(({ action, result }) => ({ action, result })),
+    ).toEqual([
+      { action: "recruitment.start", result: "success" },
+      { action: "recruitment.readiness", result: "failure" },
+      { action: "recruitment.readiness", result: "success" },
+      { action: "recruitment.hire", result: "success" },
+    ]);
   });
 
   it("rejects invalid skill definitions and filesystem paths", async () => {

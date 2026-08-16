@@ -432,9 +432,9 @@ export function WorkerWizard() {
                   </p>
                   <a
                     className="primary-action"
-                    href={`/?view=worker&worker=${created.id}`}
+                    href={`/?view=recruit-worker&worker=${created.id}`}
                   >
-                    Open {created.name}
+                    Continue recruitment
                   </a>
                 </>
               ) : (

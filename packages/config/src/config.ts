@@ -23,6 +23,9 @@ export interface AppConfig {
   readonly skills: Readonly<{
     root: string;
   }>;
+  readonly runtime: Readonly<{
+    profileIds: readonly string[];
+  }>;
   readonly speech: Readonly<{
     tts: Readonly<{
       providerId?: string;
@@ -67,6 +70,7 @@ export interface SafeConfigSummary {
   readonly server: AppConfig["server"];
   readonly logging: AppConfig["logging"];
   readonly skills: AppConfig["skills"];
+  readonly runtime: AppConfig["runtime"];
   readonly speech: Readonly<{
     tts: Readonly<{
       providerId?: string;
@@ -146,6 +150,33 @@ function parseSkillsRoot(
     return "skills";
   }
   return value;
+}
+
+function parseRuntimeProfiles(
+  value: string | undefined,
+  issues: ConfigIssue[],
+): readonly string[] {
+  const profiles = (value ?? "codex-default")
+    .split(",")
+    .map((profile) => profile.trim())
+    .filter(Boolean);
+  if (
+    profiles.length === 0 ||
+    profiles.length > 50 ||
+    new Set(profiles).size !== profiles.length ||
+    profiles.some(
+      (profile) =>
+        profile.length > 200 ||
+        !/^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/.test(profile),
+    )
+  ) {
+    issues.push({
+      key: "CODEX_RUNTIME_PROFILES",
+      message: "must be a unique comma-separated list of profile IDs",
+    });
+    return Object.freeze(["codex-default"]);
+  }
+  return Object.freeze(profiles);
 }
 
 function parseLogLevel(
@@ -407,6 +438,10 @@ export function loadConfig(
   const port = parsePort(source.WORKFORCE_PORT, issues);
   const level = parseLogLevel(source.LOG_LEVEL, environment, issues);
   const skillsRoot = parseSkillsRoot(source.SKILLS_ROOT, issues);
+  const runtimeProfiles = parseRuntimeProfiles(
+    source.CODEX_RUNTIME_PROFILES,
+    issues,
+  );
   const internalSecret = parseInternalSecret(
     source.WORKFORCE_INTERNAL_SECRET,
     environment,
@@ -423,6 +458,7 @@ export function loadConfig(
     server: Object.freeze({ host, port }),
     logging: Object.freeze({ level }),
     skills: Object.freeze({ root: skillsRoot }),
+    runtime: Object.freeze({ profileIds: runtimeProfiles }),
     speech: Object.freeze({ tts, stt }),
     security: Object.freeze(internalSecret ? { internalSecret } : {}),
   });
@@ -438,6 +474,7 @@ export function getSafeConfigSummary(config: AppConfig): SafeConfigSummary {
     server: config.server,
     logging: config.logging,
     skills: config.skills,
+    runtime: config.runtime,
     speech: Object.freeze({
       tts: Object.freeze({
         ...(config.speech.tts.providerId

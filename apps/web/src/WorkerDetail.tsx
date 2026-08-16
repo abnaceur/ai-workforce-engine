@@ -357,12 +357,21 @@ export function WorkerDetail() {
           </p>
           {worker.description && <small>{worker.description}</small>}
         </div>
-        <a
-          className="primary-action"
-          href={`/?view=worker&worker=${encodeURIComponent(worker.id)}&tab=chat`}
-        >
-          Chat with {worker.name}
-        </a>
+        <div className="detail-hero-actions">
+          {worker.status === "draft" && (
+            <a
+              href={`/?view=recruit-worker&worker=${encodeURIComponent(worker.id)}`}
+            >
+              Recruit worker
+            </a>
+          )}
+          <a
+            className="primary-action"
+            href={`/?view=worker&worker=${encodeURIComponent(worker.id)}&tab=chat`}
+          >
+            Chat with {worker.name}
+          </a>
+        </div>
       </section>
       <nav className="detail-tabs" aria-label="Worker detail">
         {TABS.map((item) => (

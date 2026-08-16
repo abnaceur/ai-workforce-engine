@@ -26,6 +26,10 @@ import {
   TaskService,
   type TaskRepository,
 } from "@1122/task-core";
+import {
+  PostgresRecruitmentRepository,
+  RecruitmentService,
+} from "@1122/recruitment";
 
 import {
   DATABASE_SOURCE,
@@ -35,6 +39,8 @@ import {
   DOMAIN_REPOSITORY,
   DOMAIN_SERVICE,
   EVENT_BUS,
+  RECRUITMENT_REPOSITORY,
+  RECRUITMENT_SERVICE,
   SKILL_REPOSITORY,
   SKILL_SERVICE,
   TASK_REPOSITORY,
@@ -55,6 +61,7 @@ import { WorkerDetailController } from "./worker-detail/worker-detail.controller
 import { WorkerDetailService } from "./worker-detail/worker-detail.service.js";
 import { WorkerConfigurationController } from "./worker-configuration/worker-configuration.controller.js";
 import { WorkerConfigurationService } from "./worker-configuration/worker-configuration.service.js";
+import { RecruitmentController } from "./recruitment/recruitment.controller.js";
 
 @Injectable()
 class DatabaseLifecycle implements OnApplicationShutdown {
@@ -73,6 +80,7 @@ export class ApiModule {
     dataSource: DataSource,
     eventBus: EventBus = new InMemoryEventBus(),
     skillsRoot = "skills",
+    runtimeProfileIds: readonly string[] = ["codex-default"],
   ): DynamicModule {
     return {
       module: ApiModule,
@@ -84,10 +92,17 @@ export class ApiModule {
         WorkerChatController,
         WorkerDetailController,
         WorkerConfigurationController,
+        RecruitmentController,
       ],
       providers: [
         { provide: DATABASE_SOURCE, useValue: dataSource },
         { provide: EVENT_BUS, useValue: eventBus },
+        {
+          provide: RECRUITMENT_REPOSITORY,
+          useFactory: (source: DataSource): PostgresRecruitmentRepository =>
+            new PostgresRecruitmentRepository(source),
+          inject: [DATABASE_SOURCE],
+        },
         {
           provide: SKILL_REPOSITORY,
           useFactory: (source: DataSource): SkillRepository =>
@@ -193,6 +208,15 @@ export class ApiModule {
           useFactory: (source: DataSource): WorkerConfigurationService =>
             new WorkerConfigurationService(source),
           inject: [DATABASE_SOURCE],
+        },
+        {
+          provide: RECRUITMENT_SERVICE,
+          useFactory: (
+            repository: PostgresRecruitmentRepository,
+            workers: WorkerService,
+          ): RecruitmentService =>
+            new RecruitmentService(repository, workers, runtimeProfileIds),
+          inject: [RECRUITMENT_REPOSITORY, WORKER_SERVICE],
         },
         DatabaseLifecycle,
       ],

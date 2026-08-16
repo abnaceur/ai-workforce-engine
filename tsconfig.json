@@ -12,6 +12,7 @@
     { "path": "packages/events" },
     { "path": "packages/knowledge" },
     { "path": "packages/memory" },
+    { "path": "packages/recruitment" },
     { "path": "packages/skills" },
     { "path": "packages/speech" },
     { "path": "packages/voice-conversation" },
