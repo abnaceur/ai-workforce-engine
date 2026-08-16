@@ -848,6 +848,104 @@ Produce verified marketing research.
     ).toBe(400);
   });
 
+  it("returns a bounded worker operator detail snapshot from persisted records", async () => {
+    const skill = await request<LoadedSkill>("/skills/register", {
+      method: "POST",
+      body: JSON.stringify({ definitionPath: "research/SKILL.md" }),
+    });
+    const worker = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker({ workstationProfileId: "linux-media" }),
+    });
+    await request(`/workers/${worker.body.id}/skills/${skill.body.id}`, {
+      method: "POST",
+    });
+    const tools = (await dataSource?.query(
+      `INSERT INTO tools (slug, name, description, permissions, input_schema)
+       VALUES ('browser', 'Browser', 'Controlled browser',
+               '["browser.navigate"]'::jsonb, '{}'::jsonb)
+       RETURNING id`,
+    )) as Array<{ id: string }>;
+    const toolId = tools[0]?.id ?? "";
+    await dataSource?.query(
+      `INSERT INTO worker_tools (worker_id, tool_id, permissions)
+       VALUES ($1, $2, '["browser.navigate"]'::jsonb)`,
+      [worker.body.id, toolId],
+    );
+    const tasks = (await dataSource?.query(
+      `INSERT INTO tasks (worker_id, title, objective, priority)
+       VALUES ($1, 'Research AI trends', 'Find verified opportunities', 80)
+       RETURNING id`,
+      [worker.body.id],
+    )) as Array<{ id: string }>;
+    await dataSource?.query(
+      `INSERT INTO memory_entries
+         (worker_id, task_id, class, source, content, importance, tags)
+       VALUES ($1, $2, 'domain_knowledge', 'brand-guide',
+               'Use evidence-backed claims.', 0.9, ARRAY['brand'])`,
+      [worker.body.id, tasks[0]?.id],
+    );
+    await dataSource?.query(
+      `INSERT INTO workstations
+         (worker_id, profile_id, status, resource_limits)
+       VALUES ($1, 'linux-media', 'ready', '{"cpus":2}'::jsonb)`,
+      [worker.body.id],
+    );
+    await dataSource?.query(
+      `INSERT INTO meeting_sessions
+         (worker_id, provider, external_meeting_id, objective, status)
+       VALUES ($1, 'jitsi', 'campaign-room', 'Campaign review', 'scheduled')`,
+      [worker.body.id],
+    );
+
+    const detail = await request<{
+      worker: Worker;
+      domain: Domain;
+      tasks: Array<{ title: string }>;
+      skills: Skill[];
+      tools: Array<{ slug: string; assignedPermissions: string[] }>;
+      memory: Array<{ class: string; content: string }>;
+      workstations: Array<{ profileId: string; status: string }>;
+      meetings: Array<{ provider: string; objective: string }>;
+      activity: Array<{ type: string; sequence: string }>;
+    }>(`/workers/${worker.body.id}/detail`);
+
+    expect(detail.status).toBe(200);
+    expect(detail.body.worker.id).toBe(worker.body.id);
+    expect(detail.body.domain.id).toBe(domainId);
+    expect(detail.body.tasks).toEqual([
+      expect.objectContaining({ title: "Research AI trends" }),
+    ]);
+    expect(detail.body.skills.map(({ id }) => id)).toEqual([skill.body.id]);
+    expect(detail.body.tools).toEqual([
+      expect.objectContaining({
+        slug: "browser",
+        assignedPermissions: ["browser.navigate"],
+      }),
+    ]);
+    expect(detail.body.memory).toEqual([
+      expect.objectContaining({
+        class: "domain_knowledge",
+        content: "Use evidence-backed claims.",
+      }),
+    ]);
+    expect(detail.body.workstations).toEqual([
+      expect.objectContaining({ profileId: "linux-media", status: "ready" }),
+    ]);
+    expect(detail.body.meetings).toEqual([
+      expect.objectContaining({
+        provider: "jitsi",
+        objective: "Campaign review",
+      }),
+    ]);
+    expect(detail.body.activity[0]).toMatchObject({
+      type: "worker.created",
+      sequence: expect.any(String),
+    });
+    expect((await request(`/workers/${randomUUID()}/detail`)).status).toBe(404);
+    expect((await request("/workers/not-a-uuid/detail")).status).toBe(400);
+  });
+
   it("rejects invalid skill definitions and filesystem paths", async () => {
     expect(
       (

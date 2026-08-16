@@ -23,6 +23,81 @@ export interface ChatTask {
   readonly title: string;
   readonly status: string;
 }
+export interface DetailTask extends ChatTask {
+  readonly workerId: string;
+  readonly objective: string;
+  readonly priority: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly completedAt?: string;
+}
+export interface SkillView {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly version: number;
+  readonly allowedTools: readonly string[];
+}
+export interface AssignedToolView {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly version: number;
+  readonly permissions: readonly string[];
+  readonly assignedPermissions: readonly string[];
+  readonly assignedAt: string;
+}
+export interface MemoryView {
+  readonly id: string;
+  readonly taskId?: string;
+  readonly class: string;
+  readonly source: string;
+  readonly content: string;
+  readonly importance: number;
+  readonly tags: readonly string[];
+  readonly createdAt: string;
+}
+export interface WorkstationView {
+  readonly id: string;
+  readonly profileId: string;
+  readonly status: string;
+  readonly resourceLimits: Readonly<Record<string, unknown>>;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly stoppedAt?: string;
+}
+export interface MeetingView {
+  readonly id: string;
+  readonly provider: string;
+  readonly externalMeetingId: string;
+  readonly objective?: string;
+  readonly status: string;
+  readonly scheduledAt?: string;
+  readonly joinedAt?: string;
+  readonly leftAt?: string;
+  readonly createdAt: string;
+}
+export interface ActivityView {
+  readonly id: string;
+  readonly sequence: string;
+  readonly taskId?: string;
+  readonly type: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly occurredAt: string;
+}
+export interface WorkerDetailView {
+  readonly worker: Worker;
+  readonly domain: Domain;
+  readonly tasks: readonly DetailTask[];
+  readonly skills: readonly SkillView[];
+  readonly tools: readonly AssignedToolView[];
+  readonly memory: readonly MemoryView[];
+  readonly workstations: readonly WorkstationView[];
+  readonly meetings: readonly MeetingView[];
+  readonly activity: readonly ActivityView[];
+}
 export type ChatResult =
   | {
       readonly outcome: "task";
@@ -55,6 +130,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const workforceApi = {
   workers: (): Promise<readonly Worker[]> => request("/workers"),
   domains: (): Promise<readonly Domain[]> => request("/domains"),
+  detail: (workerId: string): Promise<WorkerDetailView> =>
+    request(`/workers/${workerId}/detail`),
   tasks: (workerId: string): Promise<readonly ChatTask[]> =>
     request(`/workers/${workerId}/tasks`),
   context: (

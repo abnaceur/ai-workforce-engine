@@ -87,7 +87,7 @@ export function Dashboard() {
           {model.workers.map(({ worker, domain, currentTask }) => (
             <a
               className="worker-card"
-              href={`/?view=chat&worker=${encodeURIComponent(worker.id)}`}
+              href={`/?view=worker&worker=${encodeURIComponent(worker.id)}`}
               key={worker.id}
             >
               <div className="worker-portrait">

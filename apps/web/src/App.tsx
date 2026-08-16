@@ -2,19 +2,27 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Worker } from "@1122/worker-protocol";
 import { workforceApi, type ChatTask, type Message } from "./api.js";
 import { Dashboard } from "./Dashboard.js";
+import { WorkerDetail } from "./WorkerDetail.js";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function App() {
   const query = new URLSearchParams(window.location.search);
-  if (query.get("view") !== "chat" && !query.has("conversation"))
-    return <Dashboard />;
-  return <WorkerChat />;
+  if (query.get("view") === "worker") return <WorkerDetail />;
+  if (query.get("view") === "chat" || query.has("conversation"))
+    return <WorkerChat />;
+  return <Dashboard />;
 }
 
-function WorkerChat() {
-  const [worker, setWorker] = useState<Worker>();
+export function WorkerChat({
+  initialWorker,
+  embedded = false,
+}: {
+  readonly initialWorker?: Worker;
+  readonly embedded?: boolean;
+} = {}) {
+  const [worker, setWorker] = useState<Worker | undefined>(initialWorker);
   const [conversationId, setConversationId] = useState<string>();
   const [messages, setMessages] = useState<readonly Message[]>([]);
   const [tasks, setTasks] = useState<readonly ChatTask[]>([]);
@@ -29,12 +37,14 @@ function WorkerChat() {
   useEffect(() => {
     void (async () => {
       try {
-        const workers = await workforceApi.workers();
         const requested = new URLSearchParams(window.location.search).get(
           "worker",
         );
+        const workers = initialWorker ? [] : await workforceApi.workers();
         const selected =
-          workers.find(({ id }) => id === requested) ?? workers[0];
+          initialWorker ??
+          workers.find(({ id }) => id === requested) ??
+          workers[0];
         if (!selected) throw new Error("No workers are available");
         setWorker(selected);
         const conversation = new URLSearchParams(window.location.search).get(
@@ -61,7 +71,7 @@ function WorkerChat() {
         setBusy(false);
       }
     })();
-  }, []);
+  }, [initialWorker]);
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, tasks, pendingResponse]);
@@ -124,6 +134,122 @@ function WorkerChat() {
     return (
       <main className="loading error">{error || "Worker unavailable"}</main>
     );
+  const chat = (
+    <section
+      className={`chat-panel${embedded ? " embedded-chat" : ""}`}
+      aria-label={`Chat with ${worker.name}`}
+    >
+      <div className="conversation">
+        {messages.length === 0 && (
+          <div className="empty">
+            <span>11:22</span>
+            <h2>Start a conversation with {worker.name}</h2>
+            <p>
+              Ask a question, attach a workspace file, or assign a concrete
+              objective.
+            </p>
+          </div>
+        )}
+        {messages.map((message) => (
+          <article className={`message ${message.role}`} key={message.id}>
+            <div className="message-meta">
+              <strong>{message.author.displayName}</strong>
+              <time>
+                {new Date(message.createdAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </time>
+            </div>
+            <p>{message.content}</p>
+            {message.attachments.map((item) => (
+              <span className="attachment" key={item.id}>
+                Workspace file · {item.workspaceFileId.slice(0, 8)}
+              </span>
+            ))}
+          </article>
+        ))}
+        {tasks
+          .filter((task) =>
+            messages.some(({ relatedTaskId }) => relatedTaskId === task.id),
+          )
+          .map((task) => (
+            <div
+              className="task-card"
+              data-testid="task-indicator"
+              key={task.id}
+            >
+              <span>Task</span>
+              <strong>{task.title}</strong>
+              <b>{task.status}</b>
+            </div>
+          ))}
+        {pendingResponse && (
+          <div className="response-pending" role="status">
+            <i /> Response requested from {worker.name}
+          </div>
+        )}
+        <div ref={end} />
+      </div>
+      <form onSubmit={(event) => void send(event)}>
+        {attachmentIds.length > 0 && (
+          <div className="attachment-list">
+            {attachmentIds.map((id) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() =>
+                  setAttachmentIds((current) =>
+                    current.filter((item) => item !== id),
+                  )
+                }
+              >
+                File {id.slice(0, 8)} ×
+              </button>
+            ))}
+          </div>
+        )}
+        <textarea
+          aria-label={`Message ${worker.name}`}
+          placeholder={`Message ${worker.name}…`}
+          value={content}
+          onChange={(event) => setContent(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        <div className="composer-actions">
+          <div>
+            <input
+              aria-label="Workspace file ID"
+              placeholder="Workspace file UUID"
+              value={attachment}
+              onChange={(event) => setAttachment(event.target.value)}
+            />
+            <button type="button" onClick={addAttachment}>
+              Attach
+            </button>
+          </div>
+          <button
+            className="send"
+            disabled={busy || !content.trim()}
+            type="submit"
+          >
+            {busy ? "Sending…" : "Send"}
+          </button>
+        </div>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+    </section>
+  );
+  if (embedded) return chat;
   return (
     <main className="workforce-shell">
       <header className="topbar">
@@ -163,116 +289,7 @@ function WorkerChat() {
           <p>{worker.role}</p>
         </div>
       </section>
-      <section className="chat-panel" aria-label={`Chat with ${worker.name}`}>
-        <div className="conversation">
-          {messages.length === 0 && (
-            <div className="empty">
-              <span>11:22</span>
-              <h2>Start a conversation with {worker.name}</h2>
-              <p>
-                Ask a question, attach a workspace file, or assign a concrete
-                objective.
-              </p>
-            </div>
-          )}
-          {messages.map((message) => (
-            <article className={`message ${message.role}`} key={message.id}>
-              <div className="message-meta">
-                <strong>{message.author.displayName}</strong>
-                <time>
-                  {new Date(message.createdAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </time>
-              </div>
-              <p>{message.content}</p>
-              {message.attachments.map((item) => (
-                <span className="attachment" key={item.id}>
-                  Workspace file · {item.workspaceFileId.slice(0, 8)}
-                </span>
-              ))}
-            </article>
-          ))}
-          {tasks
-            .filter((task) =>
-              messages.some(({ relatedTaskId }) => relatedTaskId === task.id),
-            )
-            .map((task) => (
-              <div
-                className="task-card"
-                data-testid="task-indicator"
-                key={task.id}
-              >
-                <span>Task</span>
-                <strong>{task.title}</strong>
-                <b>{task.status}</b>
-              </div>
-            ))}
-          {pendingResponse && (
-            <div className="response-pending" role="status">
-              <i /> Response requested from {worker.name}
-            </div>
-          )}
-          <div ref={end} />
-        </div>
-        <form onSubmit={(event) => void send(event)}>
-          {attachmentIds.length > 0 && (
-            <div className="attachment-list">
-              {attachmentIds.map((id) => (
-                <button
-                  type="button"
-                  key={id}
-                  onClick={() =>
-                    setAttachmentIds((current) =>
-                      current.filter((item) => item !== id),
-                    )
-                  }
-                >
-                  File {id.slice(0, 8)} ×
-                </button>
-              ))}
-            </div>
-          )}
-          <textarea
-            aria-label={`Message ${worker.name}`}
-            placeholder={`Message ${worker.name}…`}
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }
-            }}
-          />
-          <div className="composer-actions">
-            <div>
-              <input
-                aria-label="Workspace file ID"
-                placeholder="Workspace file UUID"
-                value={attachment}
-                onChange={(event) => setAttachment(event.target.value)}
-              />
-              <button type="button" onClick={addAttachment}>
-                Attach
-              </button>
-            </div>
-            <button
-              className="send"
-              disabled={busy || !content.trim()}
-              type="submit"
-            >
-              {busy ? "Sending…" : "Send"}
-            </button>
-          </div>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-        </form>
-      </section>
+      {chat}
     </main>
   );
 }

@@ -87,7 +87,7 @@ test("operator sees live workforce readiness and opens a worker", async ({
   await expect(mounir).toContainText("Configured · linux-media");
   await expect(mounir).toHaveAttribute(
     "href",
-    `/?view=chat&worker=${mounirId}`,
+    `/?view=worker&worker=${mounirId}`,
   );
 
   const researcher = page.getByRole("link", { name: /Researcher/ });

@@ -11,3 +11,4 @@ export const TASK_REPOSITORY = Symbol("TASK_REPOSITORY");
 export const TASK_SERVICE = Symbol("TASK_SERVICE");
 export const WORKER_REPOSITORY = Symbol("WORKER_REPOSITORY");
 export const WORKER_SERVICE = Symbol("WORKER_SERVICE");
+export const WORKER_DETAIL_SERVICE = Symbol("WORKER_DETAIL_SERVICE");

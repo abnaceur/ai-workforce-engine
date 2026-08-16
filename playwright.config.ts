@@ -20,7 +20,7 @@ export default defineConfig({
     },
     {
       name: "workforce-chromium",
-      testMatch: /(?:worker-chat|workforce-dashboard)\.spec\.ts/,
+      testMatch: /(?:worker-chat|worker-detail|workforce-dashboard)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:4174" },
     },
   ],

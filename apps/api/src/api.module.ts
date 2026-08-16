@@ -41,6 +41,7 @@ import {
   TASK_SERVICE,
   WORKER_REPOSITORY,
   WORKER_SERVICE,
+  WORKER_DETAIL_SERVICE,
 } from "./tokens.js";
 import { DomainsController } from "./domains/domains.controller.js";
 import {
@@ -49,6 +50,8 @@ import {
 } from "./skills/skills.controller.js";
 import { WorkersController } from "./workers/workers.controller.js";
 import { WorkerChatController } from "./chat/chat.controller.js";
+import { WorkerDetailController } from "./worker-detail/worker-detail.controller.js";
+import { WorkerDetailService } from "./worker-detail/worker-detail.service.js";
 
 @Injectable()
 class DatabaseLifecycle implements OnApplicationShutdown {
@@ -76,6 +79,7 @@ export class ApiModule {
         WorkerSkillsController,
         WorkersController,
         WorkerChatController,
+        WorkerDetailController,
       ],
       providers: [
         { provide: DATABASE_SOURCE, useValue: dataSource },
@@ -161,6 +165,24 @@ export class ApiModule {
               new RuleBasedChatIntentRouter(),
             ),
           inject: [WORKER_SERVICE, CONVERSATION_SERVICE, TASK_SERVICE],
+        },
+        {
+          provide: WORKER_DETAIL_SERVICE,
+          useFactory: (
+            source: DataSource,
+            workers: WorkerService,
+            domains: DomainService,
+            tasks: TaskService,
+            skills: SkillService,
+          ): WorkerDetailService =>
+            new WorkerDetailService(source, workers, domains, tasks, skills),
+          inject: [
+            DATABASE_SOURCE,
+            WORKER_SERVICE,
+            DOMAIN_SERVICE,
+            TASK_SERVICE,
+            SKILL_SERVICE,
+          ],
         },
         DatabaseLifecycle,
       ],

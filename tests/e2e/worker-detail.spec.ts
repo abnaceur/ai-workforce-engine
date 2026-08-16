@@ -1,0 +1,160 @@
+import { expect, test } from "playwright/test";
+
+const workerId = "22222222-2222-4222-8222-222222222222";
+const domainId = "11111111-1111-4111-8111-111111111111";
+
+const worker = {
+  id: workerId,
+  slug: "mounir",
+  name: "Mounir",
+  role: "Digital Marketing Agent",
+  description: "Reference production worker",
+  domainId,
+  avatarId: "mounir",
+  voiceId: "mounir-professional",
+  runtimeProfileId: "codex-default",
+  workstationProfileId: "linux-media",
+  status: "working",
+  createdAt: "2026-08-16T00:00:00.000Z",
+  updatedAt: "2026-08-16T10:00:00.000Z",
+};
+
+test("operator inspects every live worker detail tab", async ({ page }) => {
+  await page.route(`**/workers/${workerId}/detail`, (route) =>
+    route.fulfill({
+      json: {
+        worker,
+        domain: {
+          id: domainId,
+          slug: "digital-marketing",
+          name: "Digital Marketing",
+          description: "Marketing operations",
+          objectives: [],
+          constraints: [],
+          policies: [],
+          defaultSkillIds: [],
+          defaultToolIds: [],
+          version: 1,
+          createdAt: "2026-08-16T00:00:00.000Z",
+          updatedAt: "2026-08-16T00:00:00.000Z",
+        },
+        tasks: [
+          {
+            id: "task-1",
+            workerId,
+            title: "Research AI trends",
+            objective: "Find verified opportunities",
+            priority: 80,
+            status: "running",
+            createdAt: "2026-08-16T08:00:00.000Z",
+            updatedAt: "2026-08-16T10:00:00.000Z",
+          },
+        ],
+        skills: [
+          {
+            id: "skill-1",
+            slug: "social-research",
+            name: "Social Research",
+            description: "Produce verified research",
+            version: 1,
+            allowedTools: ["browser"],
+          },
+        ],
+        tools: [
+          {
+            id: "tool-1",
+            slug: "browser",
+            name: "Browser",
+            description: "Controlled browsing",
+            version: 1,
+            permissions: ["browser.navigate"],
+            assignedPermissions: ["browser.navigate"],
+            assignedAt: "2026-08-16T08:00:00.000Z",
+          },
+        ],
+        memory: [
+          {
+            id: "memory-1",
+            class: "domain_knowledge",
+            source: "brand-guide",
+            content: "Use evidence-backed claims.",
+            importance: 0.9,
+            tags: ["brand"],
+            createdAt: "2026-08-16T08:00:00.000Z",
+          },
+        ],
+        workstations: [
+          {
+            id: "workstation-1",
+            profileId: "linux-media",
+            status: "running",
+            resourceLimits: { cpus: 2 },
+            createdAt: "2026-08-16T08:00:00.000Z",
+            updatedAt: "2026-08-16T10:00:00.000Z",
+          },
+        ],
+        meetings: [
+          {
+            id: "meeting-1",
+            provider: "jitsi",
+            externalMeetingId: "daily-room",
+            objective: "Campaign review",
+            status: "scheduled",
+            scheduledAt: "2026-08-17T08:00:00.000Z",
+            createdAt: "2026-08-16T08:00:00.000Z",
+          },
+        ],
+        activity: [
+          {
+            id: "event-1",
+            sequence: "12",
+            taskId: "task-1",
+            type: "task.started",
+            payload: { schemaVersion: 1 },
+            occurredAt: "2026-08-16T10:00:00.000Z",
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(`**/workers/${workerId}/tasks`, (route) =>
+    route.fulfill({ json: [] }),
+  );
+
+  await page.goto(`/?view=worker&worker=${workerId}`);
+  await expect(page.getByRole("heading", { name: "Mounir" })).toBeVisible();
+  await expect(
+    page.getByText("Digital Marketing", { exact: true }),
+  ).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Worker detail" });
+  await expect(tabs.getByRole("link")).toHaveCount(10);
+  await expect(page.getByText("Active tasks")).toBeVisible();
+  await expect(page.getByText("task.started")).toBeVisible();
+
+  await tabs.getByRole("link", { name: "tasks" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Research AI trends" }),
+  ).toBeVisible();
+  await tabs.getByRole("link", { name: "memory" }).click();
+  await expect(page.getByText("Use evidence-backed claims.")).toBeVisible();
+  await tabs.getByRole("link", { name: "skills" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Social Research" }),
+  ).toBeVisible();
+  await tabs.getByRole("link", { name: "tools" }).click();
+  await expect(page.getByRole("heading", { name: "Browser" })).toBeVisible();
+  await tabs.getByRole("link", { name: "workstation" }).click();
+  await expect(
+    page.getByRole("heading", { name: "linux-media" }),
+  ).toBeVisible();
+  await tabs.getByRole("link", { name: "meetings" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Campaign review" }),
+  ).toBeVisible();
+  await tabs.getByRole("link", { name: "activity" }).click();
+  await expect(page.getByText("Sequence 12", { exact: false })).toBeVisible();
+  await tabs.getByRole("link", { name: "settings" }).click();
+  await expect(page.getByText("mounir-professional")).toBeVisible();
+  await tabs.getByRole("link", { name: "chat" }).click();
+  await expect(page.getByLabel("Message Mounir")).toBeVisible();
+});
