@@ -47,3 +47,8 @@ Permission and approval are independent checks. After permission authorization, 
 `PostgresToolApprovalGate` binds an approved request to the exact worker, task, run, and tool action. It atomically records `consumed_at` before provider invocation. An expired, rejected, mismatched, or replayed approval fails closed and never calls the tool adapter.
 
 Provider adapters and their deterministic operations arrive in their relevant features (browser, filesystem, shell sandbox, meetings, social publishing, and media processing). Test-only tools are not production adapters.
+
+Social provider mutations are registered through `@1122/social` as
+`social.publish`, `social.schedule`, and `social.delete`; analytics uses
+`social.analytics`. Provider credentials remain internal to the adapter and
+are never included in tool input, prompt context, audit metadata, or results.

@@ -16,6 +16,7 @@
     { "path": "packages/memory" },
     { "path": "packages/recruitment" },
     { "path": "packages/skills" },
+    { "path": "packages/social" },
     { "path": "packages/speech" },
     { "path": "packages/voice-conversation" },
     { "path": "packages/task-protocol" },
