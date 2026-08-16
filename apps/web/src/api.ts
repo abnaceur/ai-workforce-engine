@@ -73,6 +73,43 @@ export interface WorkstationView {
   readonly updatedAt: string;
   readonly stoppedAt?: string;
 }
+export interface WorkspaceFileView {
+  readonly id: string;
+  readonly taskId?: string;
+  readonly path: string;
+  readonly creatorType: string;
+  readonly creatorId: string;
+  readonly source: string;
+  readonly mediaType: string;
+  readonly sizeBytes: string;
+  readonly createdAt: string;
+}
+export interface WorkstationToolActivityView {
+  readonly id: string;
+  readonly taskId?: string;
+  readonly toolName: string;
+  readonly channel: "browser" | "terminal" | "application";
+  readonly result: string;
+  readonly createdAt: string;
+}
+export interface WorkstationInspectionView {
+  readonly mode: "read_only";
+  readonly remoteControlAvailable: false;
+  readonly currentApplication: "Browser" | "Terminal" | "Application" | "Idle";
+  readonly currentTask?: DetailTask;
+  readonly browser: {
+    readonly active: boolean;
+    readonly lastAction?: string;
+    readonly lastActivityAt?: string;
+  };
+  readonly terminal: {
+    readonly active: boolean;
+    readonly lastAction?: string;
+    readonly lastActivityAt?: string;
+  };
+  readonly recentFiles: readonly WorkspaceFileView[];
+  readonly activity: readonly WorkstationToolActivityView[];
+}
 export interface MeetingView {
   readonly id: string;
   readonly provider: string;
@@ -100,6 +137,7 @@ export interface WorkerDetailView {
   readonly tools: readonly AssignedToolView[];
   readonly memory: readonly MemoryView[];
   readonly workstations: readonly WorkstationView[];
+  readonly workstationInspection: WorkstationInspectionView;
   readonly meetings: readonly MeetingView[];
   readonly activity: readonly ActivityView[];
 }

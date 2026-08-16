@@ -716,6 +716,57 @@ input::placeholder {
   display: grid;
   gap: 13px;
 }
+.workstation-inspector {
+  display: grid;
+  gap: 14px;
+}
+.workstation-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 20px;
+  border: 1px solid #554a32;
+  border-radius: 10px;
+  background: #201c15;
+}
+.workstation-toolbar b,
+.workstation-toolbar span {
+  display: block;
+}
+.workstation-toolbar b {
+  color: #d3b274;
+  font-size: 12px;
+}
+.workstation-toolbar span,
+.detail-card small,
+.workspace-file span {
+  margin-top: 4px;
+  color: #77736d;
+  font-size: 10px;
+}
+.workstation-toolbar strong {
+  color: #e2c17c;
+  font:
+    400 20px Georgia,
+    serif;
+}
+.workstation-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.workspace-file {
+  display: grid;
+  gap: 3px;
+  padding: 11px 0;
+  border-bottom: 1px solid #292a2e;
+}
+.workspace-file b {
+  overflow-wrap: anywhere;
+  color: #c7c2b9;
+  font-size: 12px;
+}
 .record-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

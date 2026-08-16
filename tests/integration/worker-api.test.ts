@@ -965,6 +965,29 @@ Produce verified marketing research.
       [worker.body.id],
     );
     await dataSource?.query(
+      `UPDATE tasks SET status = 'running' WHERE id = $1`,
+      [tasks[0]?.id],
+    );
+    await dataSource?.query(
+      `INSERT INTO workspace_files
+         (worker_id, task_id, path, creator_type, creator_id, source,
+          media_type, size_bytes, sha256)
+       VALUES ($1::uuid, $2, '/workspace/output/research.md', 'worker', $1::text,
+               'task-output', 'text/markdown', 120, $3)`,
+      [worker.body.id, tasks[0]?.id, "a".repeat(64)],
+    );
+    await dataSource?.query(
+      `INSERT INTO audit_logs
+         (actor_type, actor_id, worker_id, task_id, action, resource_type,
+          resource_id, result, created_at)
+       VALUES
+         ('worker', $1::text, $1::uuid, $2, 'tool.execute', 'tool', 'shell.execute',
+          'success', now() - interval '1 minute'),
+         ('worker', $1::text, $1::uuid, $2, 'tool.execute', 'tool', 'browser.open',
+          'success', now())`,
+      [worker.body.id, tasks[0]?.id],
+    );
+    await dataSource?.query(
       `INSERT INTO meeting_sessions
          (worker_id, provider, external_meeting_id, objective, status)
        VALUES ($1, 'jitsi', 'campaign-room', 'Campaign review', 'scheduled')`,
@@ -979,6 +1002,16 @@ Produce verified marketing research.
       tools: Array<{ slug: string; assignedPermissions: string[] }>;
       memory: Array<{ class: string; content: string }>;
       workstations: Array<{ profileId: string; status: string }>;
+      workstationInspection: {
+        mode: string;
+        remoteControlAvailable: boolean;
+        currentApplication: string;
+        currentTask: { id: string };
+        browser: { active: boolean; lastAction: string };
+        terminal: { active: boolean; lastAction: string };
+        recentFiles: Array<{ path: string; source: string }>;
+        activity: Array<{ toolName: string; channel: string }>;
+      };
       meetings: Array<{ provider: string; objective: string }>;
       activity: Array<{ type: string; sequence: string }>;
     }>(`/workers/${worker.body.id}/detail`);
@@ -1004,6 +1037,27 @@ Produce verified marketing research.
     ]);
     expect(detail.body.workstations).toEqual([
       expect.objectContaining({ profileId: "linux-media", status: "ready" }),
+    ]);
+    expect(detail.body.workstationInspection).toMatchObject({
+      mode: "read_only",
+      remoteControlAvailable: false,
+      currentApplication: "Browser",
+      currentTask: { id: tasks[0]?.id },
+      browser: { active: true, lastAction: "browser.open" },
+      terminal: { active: true, lastAction: "shell.execute" },
+      recentFiles: [
+        {
+          path: "/workspace/output/research.md",
+          source: "task-output",
+        },
+      ],
+    });
+    expect(detail.body.workstationInspection.activity).toEqual([
+      expect.objectContaining({ toolName: "browser.open", channel: "browser" }),
+      expect.objectContaining({
+        toolName: "shell.execute",
+        channel: "terminal",
+      }),
     ]);
     expect(detail.body.meetings).toEqual([
       expect.objectContaining({

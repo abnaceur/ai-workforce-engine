@@ -37,6 +37,46 @@ export interface WorkstationView {
   readonly stoppedAt?: Date;
 }
 
+export interface WorkspaceFileView {
+  readonly id: string;
+  readonly taskId?: string;
+  readonly path: string;
+  readonly creatorType: string;
+  readonly creatorId: string;
+  readonly source: string;
+  readonly mediaType: string;
+  readonly sizeBytes: string;
+  readonly createdAt: Date;
+}
+
+export interface WorkstationToolActivityView {
+  readonly id: string;
+  readonly taskId?: string;
+  readonly toolName: string;
+  readonly channel: "browser" | "terminal" | "application";
+  readonly result: string;
+  readonly createdAt: Date;
+}
+
+export interface WorkstationInspectionView {
+  readonly mode: "read_only";
+  readonly remoteControlAvailable: false;
+  readonly currentApplication: "Browser" | "Terminal" | "Application" | "Idle";
+  readonly currentTask?: Task;
+  readonly browser: {
+    readonly active: boolean;
+    readonly lastAction?: string;
+    readonly lastActivityAt?: Date;
+  };
+  readonly terminal: {
+    readonly active: boolean;
+    readonly lastAction?: string;
+    readonly lastActivityAt?: Date;
+  };
+  readonly recentFiles: readonly WorkspaceFileView[];
+  readonly activity: readonly WorkstationToolActivityView[];
+}
+
 export interface MeetingView {
   readonly id: string;
   readonly provider: string;
@@ -66,6 +106,7 @@ export interface WorkerDetailView {
   readonly tools: readonly AssignedToolView[];
   readonly memory: readonly MemoryView[];
   readonly workstations: readonly WorkstationView[];
+  readonly workstationInspection: WorkstationInspectionView;
   readonly meetings: readonly MeetingView[];
   readonly activity: readonly ActivityView[];
 }
@@ -123,6 +164,39 @@ interface ActivityRow {
   readonly occurredAt: Date;
 }
 
+interface WorkspaceFileRow {
+  readonly id: string;
+  readonly taskId: string | null;
+  readonly path: string;
+  readonly creatorType: string;
+  readonly creatorId: string;
+  readonly source: string;
+  readonly mediaType: string;
+  readonly sizeBytes: string;
+  readonly createdAt: Date;
+}
+
+interface ToolActivityRow {
+  readonly id: string;
+  readonly taskId: string | null;
+  readonly toolName: string;
+  readonly result: string;
+  readonly createdAt: Date;
+}
+
+export function workstationChannel(
+  toolName: string,
+): "browser" | "terminal" | "application" {
+  if (toolName.startsWith("browser.")) return "browser";
+  if (
+    toolName.startsWith("shell.") ||
+    toolName.startsWith("terminal.") ||
+    toolName === "shell"
+  )
+    return "terminal";
+  return "application";
+}
+
 function optional<Key extends string, Value>(
   key: Key,
   value: Value | null,
@@ -150,6 +224,8 @@ export class WorkerDetailService {
       tools,
       memory,
       workstations,
+      workspaceFiles,
+      workstationActivity,
       meetings,
       activity,
     ] = await Promise.all([
@@ -159,6 +235,8 @@ export class WorkerDetailService {
       this.tools(workerId),
       this.memory(workerId),
       this.workstations(workerId),
+      this.workspaceFiles(workerId),
+      this.workstationActivity(workerId),
       this.meetings(workerId),
       this.activity(workerId),
     ]);
@@ -170,7 +248,120 @@ export class WorkerDetailService {
       tools,
       memory,
       workstations,
+      workstationInspection: this.inspection(
+        tasks,
+        workspaceFiles,
+        workstationActivity,
+      ),
       meetings,
+      activity,
+    });
+  }
+
+  private async workspaceFiles(
+    workerId: string,
+  ): Promise<readonly WorkspaceFileView[]> {
+    const rows = (await this.source.query(
+      `SELECT id, task_id AS "taskId", path, creator_type AS "creatorType",
+              creator_id AS "creatorId", source, media_type AS "mediaType",
+              size_bytes::text AS "sizeBytes", created_at AS "createdAt"
+       FROM workspace_files
+       WHERE worker_id = $1 AND deleted_at IS NULL
+       ORDER BY created_at DESC, id
+       LIMIT 30`,
+      [workerId],
+    )) as WorkspaceFileRow[];
+    return Object.freeze(
+      rows.map((row) =>
+        Object.freeze({
+          id: row.id,
+          ...optional("taskId", row.taskId),
+          path: row.path,
+          creatorType: row.creatorType,
+          creatorId: row.creatorId,
+          source: row.source,
+          mediaType: row.mediaType,
+          sizeBytes: row.sizeBytes,
+          createdAt: row.createdAt,
+        }),
+      ),
+    );
+  }
+
+  private async workstationActivity(
+    workerId: string,
+  ): Promise<readonly WorkstationToolActivityView[]> {
+    const rows = (await this.source.query(
+      `SELECT id, task_id AS "taskId", resource_id AS "toolName", result,
+              created_at AS "createdAt"
+       FROM audit_logs
+       WHERE worker_id = $1 AND action = 'tool.execute'
+             AND resource_id IS NOT NULL
+       ORDER BY created_at DESC, id
+       LIMIT 50`,
+      [workerId],
+    )) as ToolActivityRow[];
+    return Object.freeze(
+      rows.map((row) =>
+        Object.freeze({
+          id: row.id,
+          ...optional("taskId", row.taskId),
+          toolName: row.toolName,
+          channel: workstationChannel(row.toolName),
+          result: row.result,
+          createdAt: row.createdAt,
+        }),
+      ),
+    );
+  }
+
+  private inspection(
+    tasks: readonly Task[],
+    recentFiles: readonly WorkspaceFileView[],
+    activity: readonly WorkstationToolActivityView[],
+  ): WorkstationInspectionView {
+    const currentTask = tasks.find(({ status }) =>
+      ["running", "waiting", "queued"].includes(status),
+    );
+    const browser = activity.find(({ channel }) => channel === "browser");
+    const terminal = activity.find(({ channel }) => channel === "terminal");
+    const latest = activity[0];
+    const currentApplication =
+      latest?.channel === "browser"
+        ? "Browser"
+        : latest?.channel === "terminal"
+          ? "Terminal"
+          : latest === undefined
+            ? "Idle"
+            : "Application";
+    const browserActive =
+      browser !== undefined &&
+      browser.result === "success" &&
+      browser.toolName !== "browser.close";
+    return Object.freeze({
+      mode: "read_only",
+      remoteControlAvailable: false,
+      currentApplication,
+      ...(currentTask === undefined ? {} : { currentTask }),
+      browser: Object.freeze({
+        active: browserActive,
+        ...(browser === undefined
+          ? {}
+          : {
+              lastAction: browser.toolName,
+              lastActivityAt: browser.createdAt,
+            }),
+      }),
+      terminal: Object.freeze({
+        active: terminal?.result === "success",
+        ...(terminal === undefined
+          ? {}
+          : {
+              lastAction: terminal.toolName,
+              lastActivityAt: terminal.createdAt,
+            }),
+      }),
+      recentFiles,
       activity,
     });
   }

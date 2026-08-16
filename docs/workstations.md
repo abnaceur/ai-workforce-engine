@@ -103,6 +103,20 @@ Destroy removes the container and its managed volume by default. `retainWorkspac
 
 Features 14–17 supply the production image, dedicated lifecycle manager, enforced isolation policy, canonical filesystem layout, and persistent file provenance. The main API must never mount the Docker socket directly. Workstations receive no platform environment or host mounts, cannot address one another because networking is disabled, and use a unique named workspace volume resolved from manager-owned labels.
 
+## Operator inspection
+
+The worker detail Workstation tab is an explicitly read-only operator view. Its
+periodically refreshed snapshot combines the latest persisted workstation state,
+active task, audited browser/terminal/tool activity, and bounded recent workspace
+file metadata. Tool activity is classified from registered tool names in immutable
+audit records; it is not supplied by the worker as a display claim.
+
+The view intentionally provides no remote-control command and reports
+`remoteControlAvailable: false`. Actual browser/desktop capture belongs to the
+separately permissioned screen-capture boundary. API deployment authentication is
+the outer operator-access boundary; worker tool permissions do not grant access to
+operator views.
+
 ## Verification
 
 The integration suite builds the real Dockerfile and verifies:

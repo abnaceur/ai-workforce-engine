@@ -212,27 +212,96 @@ function TabContent({
     );
   if (tab === "workstation")
     return detail.workstations.length ? (
-      <div className="record-list">
-        {detail.workstations.map((workstation) => (
-          <article className="record" key={workstation.id}>
-            <header>
-              <h2>{workstation.profileId}</h2>
-              <b className={`record-status status-${workstation.status}`}>
-                {workstation.status}
-              </b>
-            </header>
-            <dl className="detail-list">
-              <div>
-                <dt>Updated</dt>
-                <dd>{date(workstation.updatedAt)}</dd>
-              </div>
-              <div>
-                <dt>Resource limits</dt>
-                <dd>{JSON.stringify(workstation.resourceLimits)}</dd>
-              </div>
-            </dl>
-          </article>
-        ))}
+      <div className="workstation-inspector">
+        <section className="workstation-toolbar" aria-label="Inspection mode">
+          <div>
+            <b>Read-only inspection</b>
+            <span>Remote control is disabled</span>
+          </div>
+          <strong>{detail.workstationInspection.currentApplication}</strong>
+        </section>
+        <div className="workstation-panels">
+          <section className="detail-card">
+            <h2>Current task</h2>
+            <p>
+              {detail.workstationInspection.currentTask?.title ??
+                "No active task"}
+            </p>
+            <small>
+              {detail.workstationInspection.currentTask?.objective ??
+                "The workstation is idle."}
+            </small>
+          </section>
+          <section className="detail-card">
+            <h2>Applications</h2>
+            <div className="activity-row">
+              <b>Browser</b>
+              <span>
+                {detail.workstationInspection.browser.active
+                  ? "Active"
+                  : "Inactive"}
+              </span>
+            </div>
+            <div className="activity-row">
+              <b>Terminal</b>
+              <span>
+                {detail.workstationInspection.terminal.active
+                  ? "Active"
+                  : "Inactive"}
+              </span>
+            </div>
+          </section>
+        </div>
+        <section className="detail-card">
+          <h2>Recent audited activity</h2>
+          {detail.workstationInspection.activity.slice(0, 10).map((entry) => (
+            <div className="activity-row" key={entry.id}>
+              <b>{entry.toolName}</b>
+              <span>
+                {entry.result} · {date(entry.createdAt)}
+              </span>
+            </div>
+          ))}
+          {detail.workstationInspection.activity.length === 0 && (
+            <Empty>No tool activity recorded.</Empty>
+          )}
+        </section>
+        <section className="detail-card">
+          <h2>Recent workspace files</h2>
+          {detail.workstationInspection.recentFiles.slice(0, 10).map((file) => (
+            <div className="workspace-file" key={file.id}>
+              <b>{file.path}</b>
+              <span>
+                {file.mediaType} · {file.source} · {file.sizeBytes} bytes
+              </span>
+            </div>
+          ))}
+          {detail.workstationInspection.recentFiles.length === 0 && (
+            <Empty>No workspace files recorded.</Empty>
+          )}
+        </section>
+        <div className="record-list">
+          {detail.workstations.map((workstation) => (
+            <article className="record" key={workstation.id}>
+              <header>
+                <h2>{workstation.profileId}</h2>
+                <b className={`record-status status-${workstation.status}`}>
+                  {workstation.status}
+                </b>
+              </header>
+              <dl className="detail-list">
+                <div>
+                  <dt>Updated</dt>
+                  <dd>{date(workstation.updatedAt)}</dd>
+                </div>
+                <div>
+                  <dt>Resource limits</dt>
+                  <dd>{JSON.stringify(workstation.resourceLimits)}</dd>
+                </div>
+              </dl>
+            </article>
+          ))}
+        </div>
       </div>
     ) : (
       <Empty>No workstation has been provisioned.</Empty>

@@ -102,6 +102,54 @@ test("operator inspects every live worker detail tab", async ({ page }) => {
             updatedAt: "2026-08-16T10:00:00.000Z",
           },
         ],
+        workstationInspection: {
+          mode: "read_only",
+          remoteControlAvailable: false,
+          currentApplication: "Browser",
+          currentTask: {
+            id: "task-1",
+            workerId,
+            title: "Research AI trends",
+            objective: "Find verified opportunities",
+            priority: 80,
+            status: "running",
+            createdAt: "2026-08-16T08:00:00.000Z",
+            updatedAt: "2026-08-16T10:00:00.000Z",
+          },
+          browser: {
+            active: true,
+            lastAction: "browser.open",
+            lastActivityAt: "2026-08-16T10:00:00.000Z",
+          },
+          terminal: {
+            active: true,
+            lastAction: "shell.execute",
+            lastActivityAt: "2026-08-16T09:55:00.000Z",
+          },
+          recentFiles: [
+            {
+              id: "file-1",
+              taskId: "task-1",
+              path: "/workspace/output/research.md",
+              creatorType: "worker",
+              creatorId: workerId,
+              source: "task-output",
+              mediaType: "text/markdown",
+              sizeBytes: "120",
+              createdAt: "2026-08-16T10:00:00.000Z",
+            },
+          ],
+          activity: [
+            {
+              id: "audit-1",
+              taskId: "task-1",
+              toolName: "browser.open",
+              channel: "browser",
+              result: "success",
+              createdAt: "2026-08-16T10:00:00.000Z",
+            },
+          ],
+        },
         meetings: [
           {
             id: "meeting-1",
@@ -158,6 +206,10 @@ test("operator inspects every live worker detail tab", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "linux-media" }),
   ).toBeVisible();
+  await expect(page.getByText("Read-only inspection")).toBeVisible();
+  await expect(page.getByText("Remote control is disabled")).toBeVisible();
+  await expect(page.getByText("browser.open")).toBeVisible();
+  await expect(page.getByText("/workspace/output/research.md")).toBeVisible();
   await tabs.getByRole("link", { name: "meetings" }).click();
   await expect(
     page.getByRole("heading", { name: "Campaign review" }),
