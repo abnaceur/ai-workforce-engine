@@ -1,6 +1,13 @@
 import type {
-  AvatarEmotion, AvatarGesture, AvatarManifest, AvatarState, AvatarValidationResult,
-  CameraMode, LookTarget, Viseme,
+  AvatarEmotion,
+  AvatarExpression,
+  AvatarGesture,
+  AvatarManifest,
+  AvatarState,
+  AvatarValidationResult,
+  CameraMode,
+  LookTarget,
+  Viseme,
 } from "@1122/avatar-protocol";
 
 export interface AvatarAdapterCallbacks {
@@ -16,6 +23,7 @@ export interface AvatarAdapter {
   destroy(): void;
   setState(state: AvatarState, previous: AvatarState): void;
   setEmotion(emotion: AvatarEmotion): void;
+  setExpression(expression: AvatarExpression): void;
   playGesture(gesture: AvatarGesture): void;
   lookAt(target: LookTarget): void;
   setViseme(viseme: Viseme, weight: number): void;

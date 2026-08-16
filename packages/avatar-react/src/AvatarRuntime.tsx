@@ -59,6 +59,8 @@ export const AvatarRuntime = forwardRef<
       unload: () => controllerRef.current?.unload(),
       setState: (state) => controllerRef.current?.setState(state),
       setEmotion: (emotion) => controllerRef.current?.setEmotion(emotion),
+      setExpression: (expression) =>
+        controllerRef.current?.setExpression(expression),
       playGesture: (gesture) => controllerRef.current?.playGesture(gesture),
       lookAt: (target) => controllerRef.current?.lookAt(target),
       setViseme: (viseme, weight) =>

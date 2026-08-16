@@ -92,22 +92,26 @@ describe("avatar runtime event bridge", () => {
       {
         type: "avatar.command",
         avatarId: "research-avatar",
-        command: { state: "thinking", emotion: "serious" },
+        command: { state: "thinking", expression: "focused" },
       },
       {
         type: "avatar.command",
         avatarId: "research-avatar",
-        command: { state: "listening", camera: "meeting" },
+        command: {
+          state: "listening",
+          expression: "listening",
+          camera: "meeting",
+        },
       },
       {
         type: "avatar.command",
         avatarId: "research-avatar",
-        command: { state: "idle", emotion: "friendly", gesture: "success" },
+        command: { state: "idle", expression: "positive", gesture: "success" },
       },
       {
         type: "avatar.command",
         avatarId: "research-avatar",
-        command: { state: "exiting", emotion: "neutral" },
+        command: { state: "exiting", expression: "neutral" },
       },
     ]);
   });
@@ -132,6 +136,10 @@ describe("avatar runtime event bridge", () => {
       bridge.handle(event("speech.completed", "worker-1", "5")),
     ).resolves.toBe(true);
     expect(commands.at(-1)?.command.state).toBe("presenting");
+    expect(commands.at(-1)?.command).toMatchObject({
+      expression: "focused",
+      gesture: "present",
+    });
     expect(commands.map(({ command }) => command.state)).toEqual([
       "thinking",
       "speaking",

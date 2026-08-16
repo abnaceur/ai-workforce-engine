@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarControllerApi } from "@1122/avatar-core";
 import {
+  AVATAR_EXPRESSIONS,
   CAMERA_MODES,
   type AvatarEvent,
+  type AvatarExpression,
   type AvatarGesture,
   type AvatarState,
   type AvatarValidationResult,
@@ -57,6 +59,8 @@ function MounirPage() {
   const [status, setStatus] = useState("Loading runtime");
   const [fps, setFps] = useState(0);
   const [state, setStateValue] = useState<AvatarState>("idle");
+  const [expression, setExpressionValue] =
+    useState<AvatarExpression>("neutral");
   const [gesture, setGestureValue] = useState<AvatarGesture>("explain");
   const [camera, setCameraValue] = useState<CameraMode>("full-body");
   const [look, setLookValue] = useState("camera");
@@ -200,6 +204,17 @@ function MounirPage() {
             value={state}
             values={STATES}
             onChange={(value) => setState(value as AvatarState)}
+          />
+          <Control
+            label="Expression"
+            value={expression}
+            values={AVATAR_EXPRESSIONS}
+            onChange={(value) => {
+              const next = value as AvatarExpression;
+              setExpressionValue(next);
+              controller.current?.setExpression(next);
+              log(`Expression set to ${label(next)}`);
+            }}
           />
           <Control
             label="Gesture"

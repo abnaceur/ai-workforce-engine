@@ -22,42 +22,42 @@ function commandFor(event: AnyDomainEvent): AvatarCommandPayload | undefined {
   switch (event.type) {
     case "worker.ready":
     case "worker.idle":
-      return { state: "idle", emotion: "neutral" };
+      return { state: "idle", expression: "neutral" };
     case "worker.started":
     case "agent.thinking":
     case "agent.tool.started":
-      return { state: "thinking", emotion: "serious" };
+      return { state: "thinking", expression: "focused" };
     case "worker.waiting":
     case "worker.listening":
     case "voice.turn.listening":
-      return { state: "listening", emotion: "neutral" };
+      return { state: "listening", expression: "listening" };
     case "voice.turn.thinking":
-      return { state: "thinking", emotion: "serious" };
+      return { state: "thinking", expression: "thinking" };
     case "voice.turn.speaking":
       return { state: "speaking" };
     case "voice.turn.completed":
     case "voice.turn.interrupted":
-      return { state: "idle", emotion: "neutral" };
+      return { state: "idle", expression: "neutral" };
     case "voice.turn.failed":
-      return { state: "idle", emotion: "concerned" };
+      return { state: "idle", expression: "concerned" };
     case "worker.meeting":
     case "meeting.joined":
-      return { state: "listening", camera: "meeting" };
+      return { state: "listening", expression: "listening", camera: "meeting" };
     case "meeting.left":
-      return { state: "idle", camera: "full-body" };
+      return { state: "idle", expression: "neutral", camera: "full-body" };
     case "tool.presentation":
-      return { state: "presenting", gesture: "present" };
+      return { state: "presenting", expression: "focused", gesture: "present" };
     case "task.completed":
-      return { state: "idle", emotion: "friendly", gesture: "success" };
+      return { state: "idle", expression: "positive", gesture: "success" };
     case "task.failed":
-      return { state: "idle", emotion: "concerned" };
+      return { state: "idle", expression: "concerned" };
     case "task.cancelled":
     case "worker.paused":
-      return { state: "idle", emotion: "serious" };
+      return { state: "idle", expression: "focused" };
     case "worker.error":
-      return { state: "idle", emotion: "concerned" };
+      return { state: "idle", expression: "concerned" };
     case "worker.offline":
-      return { state: "exiting", emotion: "neutral" };
+      return { state: "exiting", expression: "neutral" };
     default:
       return undefined;
   }
@@ -67,7 +67,11 @@ export class AvatarRuntimeBridge {
   private readonly seen = new Set<string>();
   private latestSequence?: bigint;
   private currentState: AvatarState = "idle";
-  private resumeAfterSpeech: AvatarState = "idle";
+  private currentExpression: AvatarCommandPayload["expression"] = "neutral";
+  private resumeAfterSpeech: AvatarCommandPayload = {
+    state: "idle",
+    expression: "neutral",
+  };
   private speechId?: string;
   constructor(
     readonly workerId: string,
@@ -89,7 +93,11 @@ export class AvatarRuntimeBridge {
     }
     this.remember(event.id);
     if (event.type === "speech.started") {
-      if (!this.speechId) this.resumeAfterSpeech = this.currentState;
+      if (!this.speechId)
+        this.resumeAfterSpeech = {
+          state: this.currentState,
+          expression: this.currentExpression,
+        };
       this.speechId = event.data.speechId;
       await this.send({ state: "speaking" });
       return true;
@@ -101,13 +109,13 @@ export class AvatarRuntimeBridge {
     ) {
       if (this.speechId !== event.data.speechId) return false;
       this.speechId = undefined;
-      await this.send({ state: this.resumeAfterSpeech });
+      await this.send(this.resumeAfterSpeech);
       return true;
     }
     const command = commandFor(event);
     if (!command) return false;
     if (command.state && this.speechId) {
-      this.resumeAfterSpeech = command.state;
+      this.resumeAfterSpeech = command;
       return true;
     }
     await this.send(command);
@@ -115,6 +123,7 @@ export class AvatarRuntimeBridge {
   }
   private async send(payload: AvatarCommandPayload): Promise<void> {
     if (payload.state) this.currentState = payload.state;
+    if (payload.expression) this.currentExpression = payload.expression;
     await this.sink.dispatch(
       Object.freeze({
         type: "avatar.command",

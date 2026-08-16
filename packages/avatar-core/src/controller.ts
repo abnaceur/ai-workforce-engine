@@ -1,6 +1,7 @@
 import type {
   AvatarCommand,
   AvatarEmotion,
+  AvatarExpression,
   AvatarEventMap,
   AvatarEventName,
   AvatarGesture,
@@ -24,6 +25,7 @@ export interface AvatarControllerApi {
   unload(): void;
   setState(state: AvatarState): void;
   setEmotion(emotion: AvatarEmotion): void;
+  setExpression(expression: AvatarExpression): void;
   playGesture(gesture: AvatarGesture): void;
   lookAt(target: LookTarget): void;
   setViseme(viseme: Viseme, weight: number): void;
@@ -122,6 +124,10 @@ export class AvatarController implements AvatarControllerApi {
     this.adapter.setEmotion(emotion);
   }
 
+  setExpression(expression: AvatarExpression): void {
+    this.adapter.setExpression(expression);
+  }
+
   playGesture(gesture: AvatarGesture): void {
     this.adapter.playGesture(gesture);
     this.#emit("gestureStarted", {
@@ -179,6 +185,7 @@ export class AvatarController implements AvatarControllerApi {
     const command = message.command;
     if (command.state) this.setState(command.state);
     if (command.emotion) this.setEmotion(command.emotion);
+    if (command.expression) this.setExpression(command.expression);
     if (command.gesture) this.playGesture(command.gesture);
     if (command.lookAt) this.lookAt(command.lookAt);
     if (command.camera) this.setCamera(command.camera);

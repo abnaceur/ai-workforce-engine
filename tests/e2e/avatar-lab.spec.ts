@@ -17,6 +17,13 @@ test("operates the production Mounir avatar through semantic controls", async ({
   });
   await expect(page.getByText("8", { exact: true })).toBeVisible();
 
+  await page
+    .locator("label.control")
+    .filter({ hasText: "Expression" })
+    .getByRole("combobox")
+    .selectOption("focused");
+  await expect(page.getByText("Expression set to Focused")).toBeVisible();
+
   await page.getByRole("button", { name: "Think" }).click();
   await expect(
     page

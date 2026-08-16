@@ -23,6 +23,15 @@ export const AVATAR_EMOTIONS = [
   "excited",
 ] as const;
 
+export const AVATAR_EXPRESSIONS = [
+  "neutral",
+  "focused",
+  "positive",
+  "concerned",
+  "listening",
+  "thinking",
+] as const;
+
 export const AVATAR_GESTURES = [
   "idle",
   "listen",
@@ -87,6 +96,7 @@ export const HUMANOID_BONES = [
 
 export type AvatarState = (typeof AVATAR_STATES)[number];
 export type AvatarEmotion = (typeof AVATAR_EMOTIONS)[number];
+export type AvatarExpression = (typeof AVATAR_EXPRESSIONS)[number];
 export type AvatarGesture = (typeof AVATAR_GESTURES)[number];
 export type Viseme = (typeof VISEMES)[number];
 
@@ -186,6 +196,7 @@ export interface AvatarManifest {
 export interface AvatarCommandPayload {
   state?: AvatarState;
   emotion?: AvatarEmotion;
+  expression?: AvatarExpression;
   gesture?: AvatarGesture;
   lookAt?: LookTarget;
   camera?: CameraMode;

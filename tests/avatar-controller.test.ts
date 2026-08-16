@@ -92,6 +92,7 @@ class FakeAdapter implements AvatarAdapter {
   destroy = vi.fn();
   setState = vi.fn();
   setEmotion = vi.fn();
+  setExpression = vi.fn();
   playGesture = vi.fn();
   lookAt = vi.fn();
   setViseme = vi.fn();
@@ -126,12 +127,14 @@ describe("AvatarController", () => {
       command: {
         state: "speaking",
         emotion: "confident",
+        expression: "positive",
         gesture: "explain",
         lookAt: "user",
       },
     });
     expect(adapter.setState).toHaveBeenLastCalledWith("speaking", "idle");
     expect(adapter.setEmotion).toHaveBeenCalledWith("confident");
+    expect(adapter.setExpression).toHaveBeenCalledWith("positive");
     expect(adapter.playGesture).toHaveBeenCalledWith("explain");
     expect(adapter.lookAt).toHaveBeenCalledWith("user");
   });

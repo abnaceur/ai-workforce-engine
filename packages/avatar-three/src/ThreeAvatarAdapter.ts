@@ -6,6 +6,7 @@ import type { AvatarAdapter, AvatarAdapterCallbacks } from "@1122/avatar-core";
 import { HUMANOID_BONES } from "@1122/avatar-protocol";
 import type {
   AvatarEmotion,
+  AvatarExpression,
   AvatarGesture,
   AvatarManifest,
   AvatarState,
@@ -17,6 +18,7 @@ import type {
 import {
   CAMERA_PRESETS,
   EMOTION_MORPHS,
+  EXPRESSION_MORPHS,
   REQUIRED_FACE,
   REQUIRED_VISEMES,
 } from "./constants.js";
@@ -70,9 +72,14 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   #morphMeshes: MorphMesh[] = [];
   #jawFallback?: THREE.Mesh;
   #jawFallbackScale?: THREE.Vector3;
+  #eyebrows?: THREE.Object3D;
+  #eyebrowsRestY = 0;
+  #eyes?: THREE.Object3D;
+  #eyesRestScaleY = 1;
   #procedural?: ProceduralAvatar;
   #state: AvatarState = "offline";
   #emotion: AvatarEmotion = "neutral";
+  #expression: AvatarExpression = "neutral";
   #lookTarget = new THREE.Vector3(0, 1.55, 2);
   #cameraTarget = new THREE.Vector3(0, 1.15, 0);
   #cameraGoal = new THREE.Vector3(...CAMERA_PRESETS["full-body"].position);
@@ -154,6 +161,14 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
       for (const clip of gltf.animations)
         this.#clips.set(normalizeName(clip.name), clip);
       gltf.scene.traverse((node) => {
+        if (normalizeName(node.name) === "eyebrows") {
+          this.#eyebrows = node;
+          this.#eyebrowsRestY = node.position.y;
+        }
+        if (normalizeName(node.name) === "eyes") {
+          this.#eyes = node;
+          this.#eyesRestScaleY = node.scale.y;
+        }
         if (node instanceof THREE.Bone) {
           const name = normalizeName(node.name);
           this.#bones.set(name, node);
@@ -225,9 +240,12 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#morphMeshes = [];
     this.#jawFallback = undefined;
     this.#jawFallbackScale = undefined;
+    this.#eyebrows = undefined;
+    this.#eyes = undefined;
     this.#visemes.clear();
     this.#gesture = undefined;
     this.#state = "offline";
+    this.#expression = "neutral";
   }
 
   destroy(): void {
@@ -253,6 +271,10 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
 
   setEmotion(emotion: AvatarEmotion): void {
     this.#emotion = emotion;
+  }
+
+  setExpression(expression: AvatarExpression): void {
+    this.#expression = expression;
   }
 
   playGesture(gesture: AvatarGesture): void {
@@ -404,6 +426,7 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
       this.#nextBlink = 2.2 + Math.random() * 3.3;
     }
     const emotion = EMOTION_MORPHS[this.#emotion];
+    const expression = EXPRESSION_MORPHS[this.#expression];
     const mouthWeight = Math.min(
       1,
       [...this.#visemes.entries()].reduce(
@@ -419,6 +442,9 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
         let desired = 0;
         for (const [emotionName, value] of Object.entries(emotion))
           if (normalizeName(emotionName) === normalized) desired = value;
+        for (const [expressionName, value] of Object.entries(expression))
+          if (normalizeName(expressionName) === normalized)
+            desired = Math.max(desired, value);
         if (
           normalized === normalizeName("eyesBlinkLeft") ||
           normalized === normalizeName("eyesBlinkRight")
@@ -460,7 +486,8 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     }
     if (this.#procedural) {
       const smile =
-        (emotion.mouthSmileLeft ?? 0) + (emotion.mouthSmileRight ?? 0);
+        Math.max(emotion.mouthSmileLeft ?? 0, expression.mouthSmileLeft ?? 0) +
+        Math.max(emotion.mouthSmileRight ?? 0, expression.mouthSmileRight ?? 0);
       this.#procedural.face.mouth.scale.y = THREE.MathUtils.lerp(
         this.#procedural.face.mouth.scale.y,
         0.45 + mouthWeight * 1.8,
@@ -469,7 +496,10 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
       this.#procedural.face.mouth.rotation.z = Math.PI / 2 - smile * 0.05;
       this.#procedural.face.leftEye.scale.y = Math.max(0.08, 1 - blink);
       this.#procedural.face.rightEye.scale.y = Math.max(0.08, 1 - blink);
-      const brow = emotion.browInnerUp ?? 0;
+      const brow = Math.max(
+        emotion.browInnerUp ?? 0,
+        expression.browInnerUp ?? 0,
+      );
       this.#procedural.face.leftBrow.position.y = 0.066 + brow * 0.018;
       this.#procedural.face.rightBrow.position.y = 0.066 + brow * 0.018;
     }
@@ -479,6 +509,35 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
         this.#jawFallbackScale.x * (0.32 + mouthWeight * 1.35),
         this.#jawFallbackScale.y,
         this.#jawFallbackScale.z,
+      );
+    }
+    const browOffset =
+      this.#expression === "concerned"
+        ? 0.006
+        : this.#expression === "listening"
+          ? 0.003
+          : this.#expression === "positive"
+            ? 0.002
+            : this.#expression === "focused" || this.#expression === "thinking"
+              ? -0.002
+              : 0;
+    if (this.#eyebrows)
+      this.#eyebrows.position.y = THREE.MathUtils.lerp(
+        this.#eyebrows.position.y,
+        this.#eyebrowsRestY + browOffset,
+        Math.min(1, delta * 8),
+      );
+    if (this.#eyes) {
+      const eyeScale =
+        this.#expression === "focused" || this.#expression === "thinking"
+          ? 0.97
+          : this.#expression === "positive" || this.#expression === "listening"
+            ? 1.015
+            : 1;
+      this.#eyes.scale.y = THREE.MathUtils.lerp(
+        this.#eyes.scale.y,
+        this.#eyesRestScaleY * eyeScale,
+        Math.min(1, delta * 8),
       );
     }
   }
