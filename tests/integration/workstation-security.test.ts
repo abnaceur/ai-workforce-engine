@@ -119,9 +119,7 @@ describe("worker workstation isolation", () => {
       workspaceBytes: 2_097_152,
     });
     expect(container?.Config.User).toBe("1122:1122");
-    expect(container?.Config.Env).toContain(
-      "WORKSPACE_QUOTA_BYTES=2097152",
-    );
+    expect(container?.Config.Env).toContain("WORKSPACE_QUOTA_BYTES=2097152");
     expect(container?.HostConfig).toMatchObject({
       ReadonlyRootfs:
         DEFAULT_WORKSTATION_SECURITY_POLICY.readOnlyRootFilesystem,
@@ -158,7 +156,7 @@ describe("worker workstation isolation", () => {
     expect(kernel.stdout).toContain("CapEff:=0000000000000000");
     expect(kernel.stdout).toContain("NoNewPrivs:=1");
     expect(kernel.stdout).toContain("Seccomp:=2");
-  });
+  }, 30_000);
 
   it("blocks host writes, Docker access, host secrets, and external networking", async () => {
     const boundary = await manager.exec({
@@ -169,9 +167,9 @@ describe("worker workstation isolation", () => {
         [
           "test ! -e /var/run/docker.sock",
           "test ! -e /home/abn/project/1122/1122-ai-workforce-engine",
-          "test -z \"${PLATFORM_TEST_SECRET:-}\"",
-          "test -z \"$(command -v docker || true)\"",
-          "test \"$(find /sys/class/net -mindepth 1 -maxdepth 1 | wc -l)\" -eq 1",
+          'test -z "${PLATFORM_TEST_SECRET:-}"',
+          'test -z "$(command -v docker || true)"',
+          'test "$(find /sys/class/net -mindepth 1 -maxdepth 1 | wc -l)" -eq 1',
           "! touch /host-write",
           "touch /workspace/allowed-write",
         ].join(" && "),
@@ -190,7 +188,7 @@ describe("worker workstation isolation", () => {
     });
     expect(network.exitCode).toBe(0);
     expect(network.stdout).not.toContain("connected");
-  });
+  }, 30_000);
 
   it("keeps worker workspaces and container identities separate", async () => {
     await manager.writeFile({
@@ -225,7 +223,7 @@ describe("worker workstation isolation", () => {
         command: ["cat", "/workspace/worker-a.txt"],
       }),
     ).toMatchObject({ exitCode: 0, stdout: "only-worker-a" });
-  });
+  }, 30_000);
 
   it("enforces process and workspace quotas", async () => {
     const processes = await manager.exec({
@@ -233,7 +231,7 @@ describe("worker workstation isolation", () => {
       command: [
         "sh",
         "-c",
-        "printf '%s/%s' \"$(cat /sys/fs/cgroup/pids.current)\" \"$(cat /sys/fs/cgroup/pids.max)\"",
+        'printf \'%s/%s\' "$(cat /sys/fs/cgroup/pids.current)" "$(cat /sys/fs/cgroup/pids.max)"',
       ],
     });
     expect(processes.exitCode).toBe(0);
@@ -262,5 +260,5 @@ describe("worker workstation isolation", () => {
       timeoutMs: 10_000,
     });
     expect(disk.exitCode).not.toBe(0);
-  });
+  }, 30_000);
 });

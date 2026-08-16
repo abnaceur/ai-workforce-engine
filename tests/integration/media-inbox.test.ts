@@ -252,5 +252,5 @@ describe("Mounir video inbox with real ffmpeg", () => {
         caption: "1122 can turn this AI education lesson into a concise short.",
       },
     ]);
-  });
+  }, 30_000);
 });
