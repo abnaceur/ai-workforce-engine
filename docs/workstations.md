@@ -117,6 +117,32 @@ separately permissioned screen-capture boundary. API deployment authentication i
 the outer operator-access boundary; worker tool permissions do not grant access to
 operator views.
 
+## Screen capture
+
+Every workstation starts a network-isolated 1280×720 Xvfb display as the
+non-root worker. The health check fails unless its Unix-domain display socket is
+ready. FFmpeg captures that local display directly into a bounded PNG response;
+capture bytes are never written to manager logs.
+
+The authenticated manager exposes explicit desktop and browser targets. A
+browser capture fails closed unless Chromium is running. Short-lived stream
+sessions provide a bounded frame endpoint with a declared frame rate and a
+maximum five-minute lifetime. A session is scoped to one workstation, rejects
+cross-workstation access, expires automatically, and can be explicitly stopped.
+The internal manager token is required for capture, frame, and stop requests just
+as it is for lifecycle and file operations.
+
+```text
+POST   /workstations/:id/screen/captures
+POST   /workstations/:id/screen/streams
+GET    /workstations/:id/screen/streams/:streamId/frame
+DELETE /workstations/:id/screen/streams/:streamId
+```
+
+These are internal control-plane endpoints. Operator-facing delivery must retain
+the platform authorization boundary and must never expose the workstation-manager
+secret to a browser.
+
 ## Verification
 
 The integration suite builds the real Dockerfile and verifies:

@@ -1,16 +1,24 @@
+import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import type {
+  CaptureWorkstationScreenRequest,
+  CapturableWorkstationManager,
   CreateWorkstationRequest,
   DestroyWorkstationRequest,
   ManagedWorkstation,
   ManagedWorkstationStatus,
   ReadWorkstationFileRequest,
   ReadWorkstationLogsRequest,
+  ReadWorkstationScreenStreamFrameRequest,
+  StartWorkstationScreenStreamRequest,
+  StopWorkstationScreenStreamRequest,
   WorkstationExecRequest,
   WorkstationExecResult,
   WorkstationFileResult,
   WorkstationHealthStatus,
-  WorkstationManager,
+  WorkstationScreenCapture,
+  WorkstationScreenStream,
+  WorkstationScreenTarget,
   WorkstationProfile,
   WorkstationResourceLimits,
   WriteWorkstationFileRequest,
@@ -33,6 +41,13 @@ const DEFAULT_LIMITS: WorkstationResourceLimits = Object.freeze({
   pids: 256,
   workspaceBytes: 5_368_709_120,
 });
+const SCREEN_WIDTH = 1280;
+const SCREEN_HEIGHT = 720;
+const DEFAULT_CAPTURE_BYTES = 5_242_880;
+
+interface ActiveScreenStream extends WorkstationScreenStream {
+  readonly expiresAtMs: number;
+}
 
 export class WorkstationManagerError extends Error {
   readonly code: string;
@@ -192,7 +207,11 @@ function expectSuccess(
       "Docker operation exceeded its output limit",
     );
   if (result.exitCode !== 0)
-    throw new WorkstationManagerError(code, "Docker operation failed", retryable);
+    throw new WorkstationManagerError(
+      code,
+      "Docker operation failed",
+      retryable,
+    );
   return result.stdout;
 }
 
@@ -202,10 +221,11 @@ export interface DockerWorkstationManagerOptions {
   readonly healthTimeoutMs?: number;
 }
 
-export class DockerWorkstationManager implements WorkstationManager {
+export class DockerWorkstationManager implements CapturableWorkstationManager {
   private readonly runner: DockerCommandRunner;
   private readonly profiles = new Map<string, WorkstationProfile>();
   private readonly healthTimeoutMs: number;
+  private readonly screenStreams = new Map<string, ActiveScreenStream>();
 
   constructor(options: DockerWorkstationManagerOptions) {
     this.runner = options.runner;
@@ -424,7 +444,11 @@ export class DockerWorkstationManager implements WorkstationManager {
       );
     const cwd = workspacePath(request.cwd ?? "/workspace");
     const timeoutMs = request.timeoutMs ?? 30_000;
-    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 300_000)
+    if (
+      !Number.isSafeInteger(timeoutMs) ||
+      timeoutMs < 100 ||
+      timeoutMs > 300_000
+    )
       throw new WorkstationManagerError(
         "WORKSTATION_EXEC_LIMIT_INVALID",
         "Execution timeout is invalid",
@@ -487,7 +511,8 @@ export class DockerWorkstationManager implements WorkstationManager {
       stdout: result.stdout.toString("utf8"),
       stderr: result.stderr.toString("utf8"),
       durationMs: result.durationMs,
-      timedOut: result.timedOut || result.exitCode === 124 || result.exitCode === 137,
+      timedOut:
+        result.timedOut || result.exitCode === 124 || result.exitCode === 137,
     });
   }
 
@@ -535,7 +560,11 @@ export class DockerWorkstationManager implements WorkstationManager {
     const workstation = await this.status(request.workstationId);
     const path = workspacePath(request.path);
     const maxBytes = request.maxBytes ?? 10_485_760;
-    if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 10_485_760)
+    if (
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes < 1 ||
+      maxBytes > 10_485_760
+    )
       throw new WorkstationManagerError(
         "WORKSTATION_FILE_LIMIT_INVALID",
         "Workstation file read limit is invalid",
@@ -554,7 +583,11 @@ export class DockerWorkstationManager implements WorkstationManager {
       ],
       { timeoutMs: 30_000, maxOutputBytes: maxBytes },
     );
-    const content = expectSuccess(result, "WORKSTATION_FILE_READ_FAILED", false);
+    const content = expectSuccess(
+      result,
+      "WORKSTATION_FILE_READ_FAILED",
+      false,
+    );
     return Object.freeze({
       path,
       contentBase64: content.toString("base64"),
@@ -571,7 +604,11 @@ export class DockerWorkstationManager implements WorkstationManager {
         "WORKSTATION_LOG_LIMIT_INVALID",
         "Workstation log tail is invalid",
       );
-    if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 10_485_760)
+    if (
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes < 1 ||
+      maxBytes > 10_485_760
+    )
       throw new WorkstationManagerError(
         "WORKSTATION_LOG_LIMIT_INVALID",
         "Workstation log byte limit is invalid",
@@ -584,7 +621,208 @@ export class DockerWorkstationManager implements WorkstationManager {
     return Buffer.concat([result.stdout, result.stderr]).toString("utf8");
   }
 
-  private async findContainer(workstationId: string): Promise<string | undefined> {
+  async captureScreen(
+    request: CaptureWorkstationScreenRequest,
+  ): Promise<WorkstationScreenCapture> {
+    const workstation = await this.status(request.workstationId);
+    if (workstation.status !== "running")
+      throw new WorkstationManagerError(
+        "WORKSTATION_NOT_RUNNING",
+        "Workstation must be running before screen capture",
+      );
+    const target = this.screenTarget(request.target);
+    await this.assertScreenTargetAvailable(workstation, target);
+    const maxBytes = request.maxBytes ?? DEFAULT_CAPTURE_BYTES;
+    if (
+      !Number.isSafeInteger(maxBytes) ||
+      maxBytes < 1_024 ||
+      maxBytes > 10_485_760
+    )
+      throw new WorkstationManagerError(
+        "WORKSTATION_CAPTURE_LIMIT_INVALID",
+        "Screen capture byte limit is invalid",
+      );
+    const result = await this.runner.run(
+      [
+        "exec",
+        "--user",
+        "worker:worker",
+        workstation.containerId,
+        "ffmpeg",
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "x11grab",
+        "-draw_mouse",
+        "0",
+        "-framerate",
+        "1",
+        "-video_size",
+        `${SCREEN_WIDTH}x${SCREEN_HEIGHT}`,
+        "-i",
+        ":1122",
+        "-frames:v",
+        "1",
+        "-threads",
+        "1",
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "png",
+        "pipe:1",
+      ],
+      { timeoutMs: 15_000, maxOutputBytes: maxBytes },
+    );
+    const image = expectSuccess(result, "WORKSTATION_CAPTURE_FAILED", false);
+    if (
+      image.length < 8 ||
+      !image
+        .subarray(0, 8)
+        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    )
+      throw new WorkstationManagerError(
+        "WORKSTATION_CAPTURE_INVALID",
+        "Screen capture did not produce a PNG image",
+      );
+    return Object.freeze({
+      workstationId: workstation.id,
+      target,
+      mediaType: "image/png",
+      width: SCREEN_WIDTH,
+      height: SCREEN_HEIGHT,
+      contentBase64: image.toString("base64"),
+      size: image.length,
+      capturedAt: new Date().toISOString(),
+    });
+  }
+
+  async startScreenStream(
+    request: StartWorkstationScreenStreamRequest,
+  ): Promise<WorkstationScreenStream> {
+    const workstation = await this.status(request.workstationId);
+    if (workstation.status !== "running")
+      throw new WorkstationManagerError(
+        "WORKSTATION_NOT_RUNNING",
+        "Workstation must be running before screen streaming",
+      );
+    const target = this.screenTarget(request.target);
+    await this.assertScreenTargetAvailable(workstation, target);
+    const framesPerSecond = request.framesPerSecond ?? 5;
+    const durationSeconds = request.durationSeconds ?? 60;
+    if (
+      !Number.isSafeInteger(framesPerSecond) ||
+      framesPerSecond < 1 ||
+      framesPerSecond > 30 ||
+      !Number.isSafeInteger(durationSeconds) ||
+      durationSeconds < 1 ||
+      durationSeconds > 300
+    )
+      throw new WorkstationManagerError(
+        "WORKSTATION_STREAM_LIMIT_INVALID",
+        "Screen stream limits are invalid",
+      );
+    this.removeExpiredScreenStreams();
+    const id = randomUUID();
+    const now = Date.now();
+    const stream: WorkstationScreenStream = Object.freeze({
+      id,
+      workstationId: workstation.id,
+      target,
+      framesPerSecond,
+      width: SCREEN_WIDTH,
+      height: SCREEN_HEIGHT,
+      framePath: `/workstations/${workstation.id}/screen/streams/${id}/frame`,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + durationSeconds * 1_000).toISOString(),
+    });
+    this.screenStreams.set(
+      id,
+      Object.freeze({ ...stream, expiresAtMs: now + durationSeconds * 1_000 }),
+    );
+    return stream;
+  }
+
+  async readScreenStreamFrame(
+    request: ReadWorkstationScreenStreamFrameRequest,
+  ): Promise<WorkstationScreenCapture> {
+    const stream = this.requireScreenStream(
+      request.workstationId,
+      request.streamId,
+    );
+    return this.captureScreen({
+      workstationId: stream.workstationId,
+      target: stream.target,
+      ...(request.maxBytes === undefined ? {} : { maxBytes: request.maxBytes }),
+    });
+  }
+
+  async stopScreenStream(
+    request: StopWorkstationScreenStreamRequest,
+  ): Promise<void> {
+    this.requireScreenStream(request.workstationId, request.streamId);
+    this.screenStreams.delete(request.streamId);
+  }
+
+  private screenTarget(value: string): WorkstationScreenTarget {
+    if (value !== "desktop" && value !== "browser")
+      throw new WorkstationManagerError(
+        "WORKSTATION_CAPTURE_TARGET_INVALID",
+        "Screen capture target is invalid",
+      );
+    return value;
+  }
+
+  private async assertScreenTargetAvailable(
+    workstation: ManagedWorkstation,
+    target: WorkstationScreenTarget,
+  ): Promise<void> {
+    if (target !== "browser") return;
+    const result = await this.runner.run(
+      [
+        "exec",
+        "--user",
+        "worker:worker",
+        workstation.containerId,
+        "pgrep",
+        "-x",
+        "chromium",
+      ],
+      { timeoutMs: 5_000, maxOutputBytes: 65_536 },
+    );
+    if (result.exitCode !== 0)
+      throw new WorkstationManagerError(
+        "WORKSTATION_BROWSER_NOT_RUNNING",
+        "Browser capture requires an active Chromium process",
+      );
+  }
+
+  private removeExpiredScreenStreams(): void {
+    const now = Date.now();
+    for (const [id, stream] of this.screenStreams)
+      if (stream.expiresAtMs <= now) this.screenStreams.delete(id);
+  }
+
+  private requireScreenStream(
+    workstationId: string,
+    streamId: string,
+  ): ActiveScreenStream {
+    requireUuid("workstationId", workstationId);
+    requireUuid("streamId", streamId);
+    this.removeExpiredScreenStreams();
+    const stream = this.screenStreams.get(streamId);
+    if (!stream || stream.workstationId !== workstationId)
+      throw new WorkstationManagerError(
+        "WORKSTATION_STREAM_NOT_FOUND",
+        "Screen stream does not exist or has expired",
+      );
+    return stream;
+  }
+
+  private async findContainer(
+    workstationId: string,
+  ): Promise<string | undefined> {
     requireUuid("workstationId", workstationId);
     const result = await this.runner.run([
       "ps",
@@ -659,7 +897,9 @@ export class DockerWorkstationManager implements WorkstationManager {
     );
   }
 
-  private async workspaceUsage(workstation: ManagedWorkstation): Promise<number> {
+  private async workspaceUsage(
+    workstation: ManagedWorkstation,
+  ): Promise<number> {
     const result = await this.runner.run(
       [
         "exec",

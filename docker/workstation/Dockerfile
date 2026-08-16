@@ -14,6 +14,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     WORKSPACE=/workspace \
     CHROME_BIN=/usr/bin/chromium \
     PLAYWRIGHT_BROWSERS_PATH=0 \
+    DISPLAY=:1122 \
+    WORKSTATION_SCREEN_WIDTH=1280 \
+    WORKSTATION_SCREEN_HEIGHT=720 \
     NPM_CONFIG_UPDATE_NOTIFIER=false
 
 RUN apt-get update \
@@ -24,6 +27,7 @@ RUN apt-get update \
       ffmpeg \
       git \
       tini \
+      xvfb \
     && npm install --global "@openai/codex@${CODEX_VERSION}" \
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*

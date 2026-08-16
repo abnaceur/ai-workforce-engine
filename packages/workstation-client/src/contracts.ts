@@ -84,6 +84,55 @@ export interface ReadWorkstationLogsRequest {
   readonly maxBytes?: number;
 }
 
+export type WorkstationScreenTarget = "desktop" | "browser";
+
+export interface CaptureWorkstationScreenRequest {
+  readonly workstationId: string;
+  readonly target: WorkstationScreenTarget;
+  readonly maxBytes?: number;
+}
+
+export interface WorkstationScreenCapture {
+  readonly workstationId: string;
+  readonly target: WorkstationScreenTarget;
+  readonly mediaType: "image/png";
+  readonly width: number;
+  readonly height: number;
+  readonly contentBase64: string;
+  readonly size: number;
+  readonly capturedAt: string;
+}
+
+export interface StartWorkstationScreenStreamRequest {
+  readonly workstationId: string;
+  readonly target: WorkstationScreenTarget;
+  readonly framesPerSecond?: number;
+  readonly durationSeconds?: number;
+}
+
+export interface WorkstationScreenStream {
+  readonly id: string;
+  readonly workstationId: string;
+  readonly target: WorkstationScreenTarget;
+  readonly framesPerSecond: number;
+  readonly width: number;
+  readonly height: number;
+  readonly framePath: string;
+  readonly createdAt: string;
+  readonly expiresAt: string;
+}
+
+export interface ReadWorkstationScreenStreamFrameRequest {
+  readonly workstationId: string;
+  readonly streamId: string;
+  readonly maxBytes?: number;
+}
+
+export interface StopWorkstationScreenStreamRequest {
+  readonly workstationId: string;
+  readonly streamId: string;
+}
+
 export interface WorkstationManager {
   create(request: CreateWorkstationRequest): Promise<ManagedWorkstation>;
   start(workstationId: string): Promise<ManagedWorkstation>;
@@ -97,4 +146,20 @@ export interface WorkstationManager {
   readFile(request: ReadWorkstationFileRequest): Promise<WorkstationFileResult>;
   readLogs(request: ReadWorkstationLogsRequest): Promise<string>;
 }
+
+export interface WorkstationScreenCaptureManager {
+  captureScreen(
+    request: CaptureWorkstationScreenRequest,
+  ): Promise<WorkstationScreenCapture>;
+  startScreenStream(
+    request: StartWorkstationScreenStreamRequest,
+  ): Promise<WorkstationScreenStream>;
+  readScreenStreamFrame(
+    request: ReadWorkstationScreenStreamFrameRequest,
+  ): Promise<WorkstationScreenCapture>;
+  stopScreenStream(request: StopWorkstationScreenStreamRequest): Promise<void>;
+}
+
+export type CapturableWorkstationManager = WorkstationManager &
+  WorkstationScreenCaptureManager;
 import type { WorkstationDirectory } from "./profile.js";

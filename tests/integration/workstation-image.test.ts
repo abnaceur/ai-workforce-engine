@@ -16,6 +16,7 @@ const volume = `workstation-image-test-${suffix}`;
 
 async function docker(...args: string[]): Promise<string> {
   const { stdout } = await execute("docker", args, {
+    env: { ...process.env, BUILDX_BUILDER: "default" },
     maxBuffer: 10 * 1024 * 1024,
   });
   return stdout.trim();
@@ -110,6 +111,9 @@ describe("dedicated worker workstation image", () => {
         "HOME=/home/worker",
         "WORKSPACE=/workspace",
         "CHROME_BIN=/usr/bin/chromium",
+        "DISPLAY=:1122",
+        "WORKSTATION_SCREEN_WIDTH=1280",
+        "WORKSTATION_SCREEN_HEIGHT=720",
         "WORKSPACE_DIRECTORIES=inbox:current:output:archive",
       ]),
     );
@@ -119,7 +123,7 @@ describe("dedicated worker workstation image", () => {
         firstContainer,
         "sh",
         "-c",
-        "printf '%s:%s:%s:%s' \"$(id -u)\" \"$(id -g)\" \"$HOME\" \"$PWD\"",
+        'printf \'%s:%s:%s:%s\' "$(id -u)" "$(id -g)" "$HOME" "$PWD"',
       ),
     ).toBe("1122:1122:/home/worker:/workspace");
   });
@@ -150,6 +154,8 @@ describe("dedicated worker workstation image", () => {
         "node --version",
         "npm --version",
         "codex --version",
+        "command -v Xvfb && printf 'xvfb-ready\\n'",
+        "test -S /tmp/.X11-unix/X1122 && printf 'display-ready\\n'",
       ].join("; "),
     );
     expect(output).toContain("GNU bash");
@@ -158,16 +164,13 @@ describe("dedicated worker workstation image", () => {
     expect(output).toContain("ffmpeg version");
     expect(output).toContain("v22.18.0");
     expect(output).toContain("codex-cli 0.147.0");
+    expect(output).toContain("xvfb-ready");
+    expect(output).toContain("display-ready");
   });
 
   it("cannot write to the image root and does not expose the Docker host", async () => {
     await expect(
-      execute("docker", [
-        "exec",
-        firstContainer,
-        "touch",
-        "/host-escape",
-      ]),
+      execute("docker", ["exec", firstContainer, "touch", "/host-escape"]),
     ).rejects.toMatchObject({ code: 1 });
     expect(
       await docker(
@@ -180,43 +183,39 @@ describe("dedicated worker workstation image", () => {
     ).toBe("isolated");
   });
 
-  it(
-    "persists the worker workspace across container replacement",
-    async () => {
+  it("persists the worker workspace across container replacement", async () => {
+    await docker(
+      "exec",
+      firstContainer,
+      "sh",
+      "-c",
+      "printf persistent > /workspace/proof.txt",
+    );
+    await stop(firstContainer);
+    await start(secondContainer);
+
+    expect(
+      await docker("exec", secondContainer, "cat", "/workspace/proof.txt"),
+    ).toBe("persistent");
+    expect(
       await docker(
         "exec",
-        firstContainer,
-        "sh",
+        secondContainer,
+        "stat",
         "-c",
-        "printf persistent > /workspace/proof.txt",
-      );
-      await stop(firstContainer);
-      await start(secondContainer);
-
-      expect(
-        await docker("exec", secondContainer, "cat", "/workspace/proof.txt"),
-      ).toBe("persistent");
-      expect(
-        await docker(
-          "exec",
-          secondContainer,
-          "stat",
-          "-c",
-          "%u:%g",
-          "/workspace/proof.txt",
-        ),
-      ).toBe("1122:1122");
-      expect(
-        await docker(
-          "exec",
-          secondContainer,
-          "stat",
-          "-c",
-          "%u:%g:%a",
-          "/workspace",
-        ),
-      ).toBe("1122:1122:700");
-    },
-    30_000,
-  );
+        "%u:%g",
+        "/workspace/proof.txt",
+      ),
+    ).toBe("1122:1122");
+    expect(
+      await docker(
+        "exec",
+        secondContainer,
+        "stat",
+        "-c",
+        "%u:%g:%a",
+        "/workspace",
+      ),
+    ).toBe("1122:1122:700");
+  }, 30_000);
 });

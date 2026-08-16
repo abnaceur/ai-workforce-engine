@@ -10,6 +10,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsIn,
   IsUUID,
   Matches,
   Max,
@@ -137,6 +138,43 @@ export class ReadLogsQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(10_485_760)
+  declare maxBytes?: number;
+}
+
+export class CaptureScreenDto {
+  @IsIn(["desktop", "browser"])
+  declare target: "desktop" | "browser";
+
+  @IsOptional()
+  @IsInt()
+  @Min(1_024)
+  @Max(10_485_760)
+  declare maxBytes?: number;
+}
+
+export class StartScreenStreamDto {
+  @IsIn(["desktop", "browser"])
+  declare target: "desktop" | "browser";
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  declare framesPerSecond?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  declare durationSeconds?: number;
+}
+
+export class ReadScreenFrameQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1_024)
   @Max(10_485_760)
   declare maxBytes?: number;
 }

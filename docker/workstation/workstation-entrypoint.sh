@@ -25,6 +25,36 @@ for workspace_directory in ${WORKSPACE_DIRECTORIES:-inbox:current:output:archive
 done
 IFS=${old_ifs}
 
+case "${WORKSTATION_SCREEN_WIDTH:-}" in
+  *[!0-9]* | "") exit 64 ;;
+esac
+case "${WORKSTATION_SCREEN_HEIGHT:-}" in
+  *[!0-9]* | "") exit 64 ;;
+esac
+
+Xvfb "${DISPLAY}" \
+  -screen 0 "${WORKSTATION_SCREEN_WIDTH}x${WORKSTATION_SCREEN_HEIGHT}x24" \
+  -nolisten tcp -noreset >/tmp/1122-xvfb.log 2>&1 &
+workstation_display_pid=$!
+
+display_ready=false
+display_attempt=0
+while [ "${display_attempt}" -lt 100 ]; do
+  if [ -S "/tmp/.X11-unix/X${DISPLAY#:}" ]; then
+    display_ready=true
+    break
+  fi
+  if ! kill -0 "${workstation_display_pid}" 2>/dev/null; then
+    break
+  fi
+  display_attempt=$((display_attempt + 1))
+  sleep 0.05
+done
+if [ "${display_ready}" != true ]; then
+  wait "${workstation_display_pid}" 2>/dev/null || true
+  exit 70
+fi
+
 if [ "$#" -eq 0 ]; then
   set -- sleep infinity
 fi
@@ -44,6 +74,7 @@ workstation_child_pid=$!
 
 forward_signal() {
   kill -TERM "${workstation_child_pid}" 2>/dev/null || true
+  kill -TERM "${workstation_display_pid}" 2>/dev/null || true
 }
 
 trap forward_signal TERM INT
@@ -71,4 +102,6 @@ set +e
 wait "${workstation_child_pid}"
 workstation_exit_code=$?
 set -e
+kill -TERM "${workstation_display_pid}" 2>/dev/null || true
+wait "${workstation_display_pid}" 2>/dev/null || true
 exit "${workstation_exit_code}"

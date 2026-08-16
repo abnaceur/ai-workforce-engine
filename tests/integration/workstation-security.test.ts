@@ -32,6 +32,7 @@ const manager = new DockerWorkstationManager({
 
 async function docker(...args: string[]): Promise<string> {
   const { stdout } = await execute("docker", args, {
+    env: { ...process.env, BUILDX_BUILDER: "default" },
     maxBuffer: 10 * 1024 * 1024,
   });
   return stdout.trim();

@@ -60,7 +60,9 @@ describe("workstation manager transport", () => {
           { status: 404 },
         ),
     });
-    const error = await client.status("missing").catch((value: unknown) => value);
+    const error = await client
+      .status("missing")
+      .catch((value: unknown) => value);
     expect(error).toBeInstanceOf(WorkstationManagerClientError);
     expect(error).toMatchObject({
       status: 404,
@@ -81,6 +83,68 @@ describe("workstation manager transport", () => {
           token: "short",
         }),
     ).toThrow("32 characters");
+  });
+
+  it("uses authenticated bounded screen capture and stream endpoints", async () => {
+    const calls: string[] = [];
+    const client = new HttpWorkstationManagerClient({
+      baseUrl: "https://manager.example",
+      token,
+      fetch: async (input, init) => {
+        calls.push(`${init?.method} ${String(input)}`);
+        expect(init?.headers).toMatchObject({
+          "x-workstation-manager-token": token,
+        });
+        if (init?.method === "DELETE")
+          return new Response(null, { status: 204 });
+        const url = String(input);
+        if (url.endsWith("/screen/streams"))
+          return Response.json({
+            id: "stream-id",
+            workstationId: "workstation-id",
+            target: "desktop",
+            framesPerSecond: 5,
+            width: 1280,
+            height: 720,
+            framePath: "/frame",
+            createdAt: "2026-08-16T00:00:00.000Z",
+            expiresAt: "2026-08-16T00:01:00.000Z",
+          });
+        return Response.json({
+          workstationId: "workstation-id",
+          target: "desktop",
+          mediaType: "image/png",
+          width: 1280,
+          height: 720,
+          contentBase64: "iVBORw0KGgo=",
+          size: 8,
+          capturedAt: "2026-08-16T00:00:00.000Z",
+        });
+      },
+    });
+    await client.captureScreen({
+      workstationId: "workstation-id",
+      target: "desktop",
+    });
+    const stream = await client.startScreenStream({
+      workstationId: "workstation-id",
+      target: "desktop",
+    });
+    await client.readScreenStreamFrame({
+      workstationId: "workstation-id",
+      streamId: stream.id,
+      maxBytes: 2048,
+    });
+    await client.stopScreenStream({
+      workstationId: "workstation-id",
+      streamId: stream.id,
+    });
+    expect(calls).toEqual([
+      "POST https://manager.example/workstations/workstation-id/screen/captures",
+      "POST https://manager.example/workstations/workstation-id/screen/streams",
+      "GET https://manager.example/workstations/workstation-id/screen/streams/stream-id/frame?maxBytes=2048",
+      "DELETE https://manager.example/workstations/workstation-id/screen/streams/stream-id",
+    ]);
   });
 
   it("fails fast when dedicated service startup configuration is invalid", () => {

@@ -12,17 +12,22 @@ import {
   Query,
 } from "@nestjs/common";
 import type {
+  CapturableWorkstationManager,
   ManagedWorkstation,
   WorkstationExecResult,
   WorkstationFileResult,
-  WorkstationManager,
+  WorkstationScreenCapture,
+  WorkstationScreenStream,
 } from "@1122/workstation-client";
 import {
   CreateWorkstationDto,
+  CaptureScreenDto,
   DestroyWorkstationQueryDto,
   ExecWorkstationDto,
   ReadFileQueryDto,
   ReadLogsQueryDto,
+  ReadScreenFrameQueryDto,
+  StartScreenStreamDto,
   WriteWorkstationFileDto,
 } from "./dto.js";
 import { WORKSTATION_MANAGER } from "./tokens.js";
@@ -32,7 +37,8 @@ const workstationIdPipe = new ParseUUIDPipe({ version: "4" });
 @Controller("workstations")
 export class WorkstationController {
   constructor(
-    @Inject(WORKSTATION_MANAGER) private readonly manager: WorkstationManager,
+    @Inject(WORKSTATION_MANAGER)
+    private readonly manager: CapturableWorkstationManager,
   ) {}
 
   @Post()
@@ -117,6 +123,46 @@ export class WorkstationController {
     @Param("id", workstationIdPipe) id: string,
     @Query() query: ReadLogsQueryDto,
   ): Promise<{ readonly logs: string }> {
-    return { logs: await this.manager.readLogs({ workstationId: id, ...query }) };
+    return {
+      logs: await this.manager.readLogs({ workstationId: id, ...query }),
+    };
+  }
+
+  @Post(":id/screen/captures")
+  captureScreen(
+    @Param("id", workstationIdPipe) id: string,
+    @Body() input: CaptureScreenDto,
+  ): Promise<WorkstationScreenCapture> {
+    return this.manager.captureScreen({ workstationId: id, ...input });
+  }
+
+  @Post(":id/screen/streams")
+  startScreenStream(
+    @Param("id", workstationIdPipe) id: string,
+    @Body() input: StartScreenStreamDto,
+  ): Promise<WorkstationScreenStream> {
+    return this.manager.startScreenStream({ workstationId: id, ...input });
+  }
+
+  @Get(":id/screen/streams/:streamId/frame")
+  readScreenStreamFrame(
+    @Param("id", workstationIdPipe) id: string,
+    @Param("streamId", workstationIdPipe) streamId: string,
+    @Query() query: ReadScreenFrameQueryDto,
+  ): Promise<WorkstationScreenCapture> {
+    return this.manager.readScreenStreamFrame({
+      workstationId: id,
+      streamId,
+      ...query,
+    });
+  }
+
+  @Delete(":id/screen/streams/:streamId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  stopScreenStream(
+    @Param("id", workstationIdPipe) id: string,
+    @Param("streamId", workstationIdPipe) streamId: string,
+  ): Promise<void> {
+    return this.manager.stopScreenStream({ workstationId: id, streamId });
   }
 }

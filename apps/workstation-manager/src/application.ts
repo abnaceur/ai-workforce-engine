@@ -4,7 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import type { WorkstationManager } from "@1122/workstation-client";
+import type { CapturableWorkstationManager } from "@1122/workstation-client";
 import { WorkstationManagerErrorFilter } from "./error.filter.js";
 import { WorkstationManagerModule } from "./module.js";
 
@@ -28,21 +28,19 @@ function tokenMatches(actual: unknown, expected: string): boolean {
 }
 
 export async function createWorkstationManagerApplication(
-  manager: WorkstationManager,
+  manager: CapturableWorkstationManager,
   options: { readonly token: string; readonly logger?: false },
 ): Promise<INestApplication> {
   if (options.token.length < 32)
-    throw new Error("Workstation manager token must contain at least 32 characters");
+    throw new Error(
+      "Workstation manager token must contain at least 32 characters",
+    );
   const app = await NestFactory.create(
     WorkstationManagerModule.register(manager),
     options.logger === undefined ? {} : { logger: options.logger },
   );
   app.use(
-    (
-      request: AuthRequest,
-      response: AuthResponse,
-      next: () => void,
-    ): void => {
+    (request: AuthRequest, response: AuthResponse, next: () => void): void => {
       if (
         !tokenMatches(
           request.headers["x-workstation-manager-token"],

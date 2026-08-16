@@ -1,14 +1,20 @@
 import type {
   CreateWorkstationRequest,
+  CaptureWorkstationScreenRequest,
+  CapturableWorkstationManager,
   DestroyWorkstationRequest,
   ManagedWorkstation,
   ReadWorkstationFileRequest,
   ReadWorkstationLogsRequest,
+  ReadWorkstationScreenStreamFrameRequest,
+  StartWorkstationScreenStreamRequest,
+  StopWorkstationScreenStreamRequest,
   WorkstationExecRequest,
   WorkstationExecResult,
   WorkstationFileResult,
   WorkstationHealthStatus,
-  WorkstationManager,
+  WorkstationScreenCapture,
+  WorkstationScreenStream,
   WriteWorkstationFileRequest,
 } from "./contracts.js";
 
@@ -36,18 +42,22 @@ function validatedBaseUrl(raw: string): string {
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local))
     throw new Error("Workstation manager URL must use HTTPS or loopback HTTP");
   if (url.username || url.password || url.search || url.hash)
-    throw new Error("Workstation manager URL must not contain credentials or query data");
+    throw new Error(
+      "Workstation manager URL must not contain credentials or query data",
+    );
   return url.toString().replace(/\/$/, "");
 }
 
-export class HttpWorkstationManagerClient implements WorkstationManager {
+export class HttpWorkstationManagerClient implements CapturableWorkstationManager {
   private readonly baseUrl: string;
   private readonly token: string;
   private readonly requestFetch: typeof fetch;
 
   constructor(options: HttpWorkstationManagerClientOptions) {
     if (options.token.length < 32)
-      throw new Error("Workstation manager token must contain at least 32 characters");
+      throw new Error(
+        "Workstation manager token must contain at least 32 characters",
+      );
     this.baseUrl = validatedBaseUrl(options.baseUrl);
     this.token = options.token;
     this.requestFetch = options.fetch ?? fetch;
@@ -91,20 +101,12 @@ export class HttpWorkstationManagerClient implements WorkstationManager {
 
   exec(request: WorkstationExecRequest): Promise<WorkstationExecResult> {
     const { workstationId, ...body } = request;
-    return this.request(
-      `/workstations/${workstationId}/exec`,
-      "POST",
-      body,
-    );
+    return this.request(`/workstations/${workstationId}/exec`, "POST", body);
   }
 
   async writeFile(request: WriteWorkstationFileRequest): Promise<void> {
     const { workstationId, ...body } = request;
-    await this.request(
-      `/workstations/${workstationId}/files`,
-      "POST",
-      body,
-    );
+    await this.request(`/workstations/${workstationId}/files`, "POST", body);
   }
 
   readFile(
@@ -128,6 +130,50 @@ export class HttpWorkstationManagerClient implements WorkstationManager {
       `/workstations/${request.workstationId}/logs?${query.toString()}`,
       "GET",
     ).then(({ logs }) => logs);
+  }
+
+  captureScreen(
+    request: CaptureWorkstationScreenRequest,
+  ): Promise<WorkstationScreenCapture> {
+    const { workstationId, ...body } = request;
+    return this.request(
+      `/workstations/${workstationId}/screen/captures`,
+      "POST",
+      body,
+    );
+  }
+
+  startScreenStream(
+    request: StartWorkstationScreenStreamRequest,
+  ): Promise<WorkstationScreenStream> {
+    const { workstationId, ...body } = request;
+    return this.request(
+      `/workstations/${workstationId}/screen/streams`,
+      "POST",
+      body,
+    );
+  }
+
+  readScreenStreamFrame(
+    request: ReadWorkstationScreenStreamFrameRequest,
+  ): Promise<WorkstationScreenCapture> {
+    const query = new URLSearchParams();
+    if (request.maxBytes !== undefined)
+      query.set("maxBytes", String(request.maxBytes));
+    const suffix = query.size === 0 ? "" : `?${query.toString()}`;
+    return this.request(
+      `/workstations/${request.workstationId}/screen/streams/${request.streamId}/frame${suffix}`,
+      "GET",
+    );
+  }
+
+  async stopScreenStream(
+    request: StopWorkstationScreenStreamRequest,
+  ): Promise<void> {
+    await this.request(
+      `/workstations/${request.workstationId}/screen/streams/${request.streamId}`,
+      "DELETE",
+    );
   }
 
   private async request<Result>(
