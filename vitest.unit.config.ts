@@ -34,6 +34,12 @@ export default defineConfig({
       "@1122/knowledge": fileURLToPath(
         new URL("./packages/knowledge/src/index.ts", import.meta.url),
       ),
+      "@1122/meeting-protocol": fileURLToPath(
+        new URL("./packages/meeting-protocol/src/index.ts", import.meta.url),
+      ),
+      "@1122/jitsi-adapter": fileURLToPath(
+        new URL("./packages/jitsi-adapter/src/index.ts", import.meta.url),
+      ),
       "@1122/memory": fileURLToPath(
         new URL("./packages/memory/src/index.ts", import.meta.url),
       ),

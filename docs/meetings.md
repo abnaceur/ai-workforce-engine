@@ -27,7 +27,40 @@ requests, worker prompts, events, or returned session views.
 
 Screen sources are typed as workstation, browser, presentation, or application
 references. Media-track and provider transport mechanics remain inside adapters.
-Jitsi is the first planned adapter; it cannot change the core contract.
+Jitsi is the first production adapter; it cannot change the core contract.
+
+## Jitsi adapter
+
+`@1122/jitsi-adapter` implements the provider contract with Jitsi's supported
+IFrame External API in an isolated Playwright browser context. The adapter:
+
+- allowlists meeting origins and validates room names;
+- resolves opaque credential handles only at the provider boundary;
+- joins with microphone and camera devices under an abortable timeout;
+- controls audio, camera, and explicitly allowed screen-source kinds;
+- exposes participant, media-availability, and mute-state metadata;
+- owns sessions by worker and redacts upstream exception details; and
+- closes both browser context and process when leaving.
+
+The runtime starts muted and with video stopped. A coordinator permission check
+must succeed before either track can be enabled. Screen capture is separately
+disabled by default even when the provider supports it; Feature 54 adds the
+approved share-target pipeline.
+
+The integration suite starts an anonymous, repository-owned four-service Jitsi
+10978 environment (web, Prosody, Jicofo, and JVB). Service passwords are random
+per run and are never stored in the fixture. Two independent browser participants
+must join the same room, discover each other, report real microphone/camera
+availability, unmute their tracks, and leave. The suite never contacts a public
+Jitsi deployment or another project's environment.
+
+The fixture waits for all service health checks and for Jicofo to report one
+operational bridge. The browser host is established through an inert same-origin
+resource before the External API is mounted, avoiding the navigation race caused
+by using Jitsi's application root as the host document. Integration files run
+serially because the suite contains several independent Docker and Chromium
+boundaries whose concurrent resource pressure can terminate otherwise healthy
+browser processes.
 
 ## Coordination and permissions
 
@@ -45,7 +78,6 @@ emit provider-neutral `meeting.joined` and `meeting.left` events.
 
 ## Current boundary
 
-Feature 49 defines and tests the transport-independent protocol. It does not fake
-a connected meeting. Feature 50 supplies the first controlled Jitsi adapter and
-its real integration environment; later audio, avatar video, screen sharing, and
-turn-management features build on this contract.
+Feature 50 supplies a real controlled Jitsi session and provider controls. The
+meeting audio processing pipeline, avatar canvas track, approved screen sharing,
+and turn management are separate layers added by Features 51–55.
