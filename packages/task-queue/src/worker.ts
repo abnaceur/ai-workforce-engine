@@ -1,14 +1,6 @@
-import {
-  Queue,
-  UnrecoverableError,
-  Worker,
-  type Job,
-} from "bullmq";
+import { Queue, UnrecoverableError, Worker, type Job } from "bullmq";
 
-import {
-  createTaskQueueConnection,
-  type TaskQueueConfig,
-} from "./config.js";
+import { createTaskQueueConnection, type TaskQueueConfig } from "./config.js";
 import {
   NOOP_TASK_QUEUE_TELEMETRY,
   type DeadLetterTask,
@@ -54,7 +46,11 @@ export class BullTaskWorker {
     typeof TASK_QUEUE_JOB_NAME
   >;
   private readonly controlQueue: Queue<TaskQueueMessage>;
-  private readonly deadLetterQueue: Queue<DeadLetterTask, void, "dead-letter-task">;
+  private readonly deadLetterQueue: Queue<
+    DeadLetterTask,
+    void,
+    "dead-letter-task"
+  >;
   private readonly activeCleanups = new Set<() => Promise<void>>();
   private running = false;
   private runPromise: Promise<void> | undefined;
@@ -72,19 +68,15 @@ export class BullTaskWorker {
       connection: createTaskQueueConnection(config),
       prefix: config.prefix,
     });
-    this.worker = new Worker(
-      config.queueName,
-      (job) => this.process(job),
-      {
-        connection: createTaskQueueConnection(config),
-        prefix: config.prefix,
-        autorun: false,
-        concurrency: config.concurrency,
-        lockDuration: config.lockDurationMs,
-        stalledInterval: config.stalledIntervalMs,
-        maxStalledCount: config.maxStalledCount,
-      },
-    );
+    this.worker = new Worker(config.queueName, (job) => this.process(job), {
+      connection: createTaskQueueConnection(config),
+      prefix: config.prefix,
+      autorun: false,
+      concurrency: config.concurrency,
+      lockDuration: config.lockDurationMs,
+      stalledInterval: config.stalledIntervalMs,
+      maxStalledCount: config.maxStalledCount,
+    });
     this.worker.on("error", (error) => {
       void record(this.telemetry, "task_queue.worker_error", {
         errorCode: errorCode(error),
@@ -122,8 +114,7 @@ export class BullTaskWorker {
     if (job.name !== TASK_QUEUE_JOB_NAME || job.data.schemaVersion !== 1)
       throw new UnrecoverableError("TASK_QUEUE_MESSAGE_INVALID");
     const jobId = job.id;
-    if (!jobId)
-      throw new UnrecoverableError("TASK_QUEUE_MESSAGE_INVALID");
+    if (!jobId) throw new UnrecoverableError("TASK_QUEUE_MESSAGE_INVALID");
     const attempt = job.attemptsMade + 1;
     const controller = new AbortController();
     let stopped = false;
@@ -196,7 +187,9 @@ export class BullTaskWorker {
         attempt,
       });
     } catch (error) {
-      const reason = controller.signal.aborted ? controller.signal.reason : error;
+      const reason = controller.signal.aborted
+        ? controller.signal.reason
+        : error;
       if (reason instanceof TaskQueueCancelledError) {
         await record(this.telemetry, "task_queue.cancelled", {
           taskId: job.data.taskId,
@@ -214,7 +207,10 @@ export class BullTaskWorker {
           attempt,
         });
       const maximumAttempts = job.opts.attempts ?? 1;
-      if (attempt >= maximumAttempts) await this.deadLetter(job, reason, attempt);
+      const unrecoverable =
+        reason instanceof TaskQueueError && !reason.retryable;
+      if (attempt >= maximumAttempts || unrecoverable)
+        await this.deadLetter(job, reason, attempt);
       else
         await record(this.telemetry, "task_queue.retrying", {
           taskId: job.data.taskId,
@@ -223,6 +219,7 @@ export class BullTaskWorker {
           attempt,
         });
       const code = errorCode(reason);
+      if (unrecoverable) throw new UnrecoverableError(code);
       const sanitized = new Error(code);
       sanitized.name = code;
       throw sanitized;

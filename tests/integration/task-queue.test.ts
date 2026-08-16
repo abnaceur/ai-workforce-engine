@@ -3,6 +3,7 @@ import {
   BullTaskQueue,
   BullTaskWorker,
   loadTaskQueueConfig,
+  TaskQueueError,
   type TaskQueueConfig,
   type TaskQueueTelemetryEvent,
 } from "@1122/task-queue";
@@ -119,7 +120,9 @@ describe("durable BullMQ task queue", () => {
       });
       await queue.waitUntilFinished(retryTaskId, 10_000);
       expect(attempts.get(retryTaskId)).toBe(3);
-      expect(telemetry.filter((event) => event === "task_queue.retrying")).toHaveLength(2);
+      expect(
+        telemetry.filter((event) => event === "task_queue.retrying"),
+      ).toHaveLength(2);
 
       await queue.enqueue({
         taskId: deadTaskId,
@@ -171,7 +174,11 @@ describe("durable BullMQ task queue", () => {
     try {
       await queue.waitUntilReady();
       await queue.enqueue({ taskId: low, workerId: randomUUID(), priority: 0 });
-      await queue.enqueue({ taskId: high, workerId: randomUUID(), priority: 100 });
+      await queue.enqueue({
+        taskId: high,
+        workerId: randomUUID(),
+        priority: 100,
+      });
       for (const taskId of remaining)
         await queue.enqueue({ taskId, workerId: randomUUID(), priority: 50 });
       await worker.waitUntilReady();
@@ -223,6 +230,38 @@ describe("durable BullMQ task queue", () => {
         expect.objectContaining({
           taskId,
           errorCode: "TASK_QUEUE_TIMEOUT",
+        }),
+      ]);
+    } finally {
+      await worker.close();
+      await queue.close();
+    }
+  }, 30_000);
+
+  it("does not retry non-retryable handler failures and dead-letters them", async () => {
+    const queueConfig = config({ TASK_QUEUE_ATTEMPTS: "3" });
+    const queue = new BullTaskQueue(queueConfig);
+    const taskId = randomUUID();
+    let attempts = 0;
+    const worker = new BullTaskWorker(queueConfig, async () => {
+      attempts += 1;
+      throw new TaskQueueError(
+        "AUTONOMOUS_QUEUE_CONTEXT_INVALID",
+        "Invalid queue context",
+        false,
+      );
+    });
+    try {
+      await Promise.all([queue.waitUntilReady(), worker.waitUntilReady()]);
+      worker.start();
+      await queue.enqueue({ taskId, workerId: randomUUID(), priority: 50 });
+      await expect(queue.waitUntilFinished(taskId, 10_000)).rejects.toThrow();
+      expect(attempts).toBe(1);
+      await expect(queue.listDeadLetters()).resolves.toEqual([
+        expect.objectContaining({
+          taskId,
+          attemptsMade: 1,
+          errorCode: "AUTONOMOUS_QUEUE_CONTEXT_INVALID",
         }),
       ]);
     } finally {
@@ -302,7 +341,10 @@ describe("durable BullMQ task queue", () => {
       },
     );
     try {
-      await Promise.all([queue.waitUntilReady(), crashedWorker.waitUntilReady()]);
+      await Promise.all([
+        queue.waitUntilReady(),
+        crashedWorker.waitUntilReady(),
+      ]);
       crashedWorker.start();
       await queue.enqueue({ taskId, workerId: randomUUID(), priority: 50 });
       await active;
