@@ -19,6 +19,7 @@ import { Recruitment1722000012000 } from "./migrations/1722000012000-Recruitment
 import { WorkerTemplates1722000013000 } from "./migrations/1722000013000-WorkerTemplates.js";
 import { DomainOperatingConfiguration1722000014000 } from "./migrations/1722000014000-DomainOperatingConfiguration.js";
 import { MarketingResearch1722000015000 } from "./migrations/1722000015000-MarketingResearch.js";
+import { MarketingContent1722000016000 } from "./migrations/1722000016000-MarketingContent.js";
 
 export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
   return new DataSource({
@@ -45,6 +46,7 @@ export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
       WorkerTemplates1722000013000,
       DomainOperatingConfiguration1722000014000,
       MarketingResearch1722000015000,
+      MarketingContent1722000016000,
     ],
     logging: false,
     extra: { max: config.poolSize },

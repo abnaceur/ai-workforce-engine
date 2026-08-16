@@ -74,6 +74,8 @@ describe("PostgreSQL persistence foundation", () => {
         "knowledge_chunks",
         "knowledge_resources",
         "marketing_opportunity_sources",
+        "marketing_content_items",
+        "marketing_content_stage_history",
         "marketing_research_opportunities",
         "marketing_research_runs",
         "marketing_research_sources",
@@ -118,6 +120,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "WorkerTemplates1722000013000" },
       { name: "DomainOperatingConfiguration1722000014000" },
       { name: "MarketingResearch1722000015000" },
+      { name: "MarketingContent1722000016000" },
     ]);
   });
 

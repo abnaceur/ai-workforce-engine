@@ -6,6 +6,8 @@ import {
   type DatabaseConfig,
 } from "@1122/database";
 import type { MarketingResearchRun } from "@1122/marketing";
+import { ApprovalService, PostgresApprovalRepository } from "@1122/approvals";
+import { InMemoryEventBus } from "@1122/events";
 import type { INestApplication } from "@nestjs/common";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -20,6 +22,9 @@ describe("Mounir marketing research API", () => {
   let workerId = "";
   let otherWorkerId = "";
   let otherTaskId = "";
+  let taskId = "";
+  let runId = "";
+  let approvals!: ApprovalService;
 
   beforeAll(async () => {
     const postgres = await startTestPostgres();
@@ -50,11 +55,27 @@ describe("Mounir marketing research API", () => {
     otherWorkerId =
       workers.find(({ slug }) => slug === "support-research")?.id ?? "";
     const tasks = (await source.query(
-      `INSERT INTO tasks (worker_id,title,objective)
-       VALUES ($1,'Support task','Must not cross worker boundary') RETURNING id`,
-      [otherWorkerId],
+      `INSERT INTO tasks (worker_id,title,objective,status)
+       VALUES
+         ($1,'Support task','Must not cross worker boundary','running'),
+         ($2,'Marketing content','Prepare approved campaign content','running')
+       RETURNING id,worker_id`,
+      [otherWorkerId, workerId],
+    )) as Array<{ id: string; worker_id: string }>;
+    otherTaskId =
+      tasks.find(({ worker_id }) => worker_id === otherWorkerId)?.id ?? "";
+    taskId = tasks.find(({ worker_id }) => worker_id === workerId)?.id ?? "";
+    const runs = (await source.query(
+      `INSERT INTO task_runs
+         (task_id,attempt,status,runtime_provider,runtime_profile_version,started_at)
+       VALUES ($1,1,'running','test','v1',now()) RETURNING id`,
+      [taskId],
     )) as Array<{ id: string }>;
-    otherTaskId = tasks[0]?.id ?? "";
+    runId = runs[0]?.id ?? "";
+    approvals = new ApprovalService(
+      new PostgresApprovalRepository(source),
+      new InMemoryEventBus(),
+    );
     app = await createApiApplication(source, { logger: false });
     await app.listen(0, "127.0.0.1");
     const address = app.getHttpServer().address() as { port: number };
@@ -162,5 +183,111 @@ describe("Mounir marketing research API", () => {
         })
       ).status,
     ).toBe(400);
+  });
+
+  it("advances all content types through brand validation and approval-gated publishing", async () => {
+    const researchResponse = await post(workerId, {
+      taskId,
+      objective: "Research AI education opportunities for 1122",
+      sources: evidence,
+    });
+    const research = (await researchResponse.json()) as MarketingResearchRun;
+    for (const type of [
+      "text_post",
+      "image_post",
+      "short_video",
+      "long_form_video",
+    ]) {
+      const createdResponse = await fetch(
+        `${baseUrl}/workers/${workerId}/marketing/content`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            taskId,
+            runId,
+            type,
+            title: `${type} campaign`,
+            idea: "Translate the strongest research opportunity into content",
+          }),
+        },
+      );
+      expect(createdResponse.status).toBe(201);
+      let content = (await createdResponse.json()) as {
+        id: string;
+        stage: string;
+        brandReport?: { passed: boolean };
+      };
+      const advance = async (body: Record<string, unknown>) => {
+        const response = await fetch(
+          `${baseUrl}/workers/${workerId}/marketing/content/${content.id}/advance`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          },
+        );
+        const result = (await response.json()) as typeof content;
+        return { response, result };
+      };
+      ({ result: content } = await advance({
+        expectedStage: "idea",
+        researchRunId: research.id,
+      }));
+      ({ result: content } = await advance({
+        expectedStage: "research",
+        brief: "Use the cited AI education opportunity for 1122 audiences.",
+      }));
+      ({ result: content } = await advance({
+        expectedStage: "brief",
+        draft:
+          "1122 helps teams explore evidence-backed AI learning opportunities.",
+      }));
+      ({ result: content } = await advance({ expectedStage: "draft" }));
+      expect(content).toMatchObject({
+        stage: "brand_validation",
+        brandReport: { passed: true },
+      });
+      const approval = await approvals.request({
+        workerId,
+        taskId,
+        runId,
+        action: "social.publish",
+        resourceType: "marketing_content",
+        resourceId: content.id,
+        reason: "Publish reviewed marketing content",
+        requestSummary: { type },
+      });
+      ({ result: content } = await advance({
+        expectedStage: "brand_validation",
+        approvalId: approval.id,
+      }));
+      const blocked = await advance({ expectedStage: "approval" });
+      expect(blocked.response.status).toBe(409);
+      await approvals.approve(approval.id, { operatorId: "operator-test" });
+      ({ result: content } = await advance({ expectedStage: "approval" }));
+      expect(content.stage).toBe("publish");
+      ({ result: content } = await advance({
+        expectedStage: "publish",
+        publicationReceipt: { provider: "sandbox", externalId: `${type}-1` },
+        analytics: { impressions: 12 },
+      }));
+      expect(content.stage).toBe("analytics");
+    }
+    expect(
+      await source?.query(
+        `SELECT type,stage FROM marketing_content_items ORDER BY type`,
+      ),
+    ).toEqual([
+      { type: "text_post", stage: "analytics" },
+      { type: "image_post", stage: "analytics" },
+      { type: "short_video", stage: "analytics" },
+      { type: "long_form_video", stage: "analytics" },
+    ]);
+    expect(
+      await source?.query(
+        `SELECT count(*)::int AS count FROM marketing_content_stage_history`,
+      ),
+    ).toEqual([{ count: 32 }]);
   });
 });

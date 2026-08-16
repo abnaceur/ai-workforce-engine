@@ -15,8 +15,15 @@ interface HttpResponse {
 export class MarketingResearchErrorFilter implements ExceptionFilter<MarketingResearchError> {
   catch(error: MarketingResearchError, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<HttpResponse>();
-    response.status(HttpStatus.BAD_REQUEST).json({
-      statusCode: HttpStatus.BAD_REQUEST,
+    const status =
+      error.code === "MARKETING_CONTENT_NOT_FOUND"
+        ? HttpStatus.NOT_FOUND
+        : error.code === "MARKETING_CONTENT_STAGE_CONFLICT" ||
+            error.code === "MARKETING_CONTENT_APPROVAL_INVALID"
+          ? HttpStatus.CONFLICT
+          : HttpStatus.BAD_REQUEST;
+    response.status(status).json({
+      statusCode: status,
       code: error.code,
       message: error.message,
     });

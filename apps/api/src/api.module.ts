@@ -36,6 +36,7 @@ import {
 } from "@1122/worker-templates";
 import {
   MarketingResearchService,
+  PostgresMarketingContentRepository,
   PostgresMarketingResearchRepository,
 } from "@1122/marketing";
 
@@ -61,6 +62,7 @@ import {
   WORKER_CONFIGURATION_SERVICE,
   MARKETING_RESEARCH_REPOSITORY,
   MARKETING_RESEARCH_SERVICE,
+  MARKETING_CONTENT_REPOSITORY,
 } from "./tokens.js";
 import { DomainsController } from "./domains/domains.controller.js";
 import {
@@ -131,6 +133,14 @@ export class ApiModule {
             source: DataSource,
           ): PostgresMarketingResearchRepository =>
             new PostgresMarketingResearchRepository(source),
+          inject: [DATABASE_SOURCE],
+        },
+        {
+          provide: MARKETING_CONTENT_REPOSITORY,
+          useFactory: (
+            source: DataSource,
+          ): PostgresMarketingContentRepository =>
+            new PostgresMarketingContentRepository(source),
           inject: [DATABASE_SOURCE],
         },
         {
