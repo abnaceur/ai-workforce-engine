@@ -9,6 +9,7 @@ import {
   type MeetingAudioFrame,
   type MeetingAudioTransport,
 } from "@1122/meeting-audio";
+import { MeetingTurnManager } from "@1122/meeting-turns";
 import {
   HttpSTTProvider,
   HttpTTSProvider,
@@ -197,7 +198,16 @@ describe("meeting audio provider pipeline", () => {
       new EnergyVoiceActivityDetector({ rmsThreshold: 0.02 }),
       voice,
       bus,
-      { minSpeechFrames: 2, endSilenceFrames: 2 },
+      {
+        minSpeechFrames: 2,
+        endSilenceFrames: 2,
+        turnArbiter: new MeetingTurnManager(bus, {
+          meetingId,
+          workerId,
+          silenceThresholdMs: 0,
+          interruptionSpeechMs: 100,
+        }),
+      },
     );
     const session = pipeline.start({
       meetingId,
@@ -249,6 +259,7 @@ describe("meeting audio provider pipeline", () => {
       expect.arrayContaining([
         "meeting.audio.receiving",
         "meeting.audio.utterance",
+        "meeting.turn.state",
         "transcription.started",
         "transcription.completed",
         "voice.turn.thinking",

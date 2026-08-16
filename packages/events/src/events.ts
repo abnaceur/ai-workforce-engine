@@ -116,6 +116,25 @@ export interface EventDataMap {
     readonly participantId: string;
     readonly reason: string;
   };
+  "meeting.audio.interrupted": MeetingIdentityData & {
+    readonly participantId: string;
+    readonly turnId: string;
+  };
+  "meeting.turn.state": MeetingIdentityData & {
+    readonly from: string;
+    readonly to: string;
+    readonly responseId?: string;
+    readonly participantId?: string;
+  };
+  "meeting.turn.queued": MeetingIdentityData & {
+    readonly responseId: string;
+    readonly participantId: string;
+    readonly position: number;
+  };
+  "meeting.turn.interruption.requested": MeetingIdentityData & {
+    readonly participantId: string;
+    readonly responseId: string;
+  };
 }
 
 export interface WorkerTransitionData {

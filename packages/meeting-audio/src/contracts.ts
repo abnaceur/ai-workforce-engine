@@ -54,6 +54,38 @@ export interface MeetingVoiceTurnPort {
   start(input: StartVoiceTurnInput): Promise<VoiceTurnHandle>;
 }
 
+export interface MeetingRemoteActivity {
+  readonly participantId: string;
+  readonly speech: boolean;
+  readonly durationMs: number;
+}
+
+export interface MeetingTurnResponse {
+  readonly responseId: string;
+  readonly participantId: string;
+}
+
+export interface MeetingTurnPermit extends MeetingTurnResponse {
+  readonly permitId: string;
+}
+
+export interface MeetingTurnArbiter {
+  observeRemoteActivity(activity: MeetingRemoteActivity): {
+    readonly interrupt: boolean;
+  };
+  beginThinking(response: MeetingTurnResponse): Promise<void>;
+  requestTurn(
+    response: MeetingTurnResponse,
+    signal: AbortSignal,
+  ): Promise<MeetingTurnPermit>;
+  beginSpeaking(permit: MeetingTurnPermit): Promise<void>;
+  finishSpeaking(
+    permit: MeetingTurnPermit,
+    outcome: "completed" | "interrupted" | "failed",
+  ): Promise<void>;
+  stop(): Promise<void>;
+}
+
 export interface StartMeetingAudioSessionInput {
   readonly meetingId: string;
   readonly workerId: string;
@@ -90,4 +122,5 @@ export interface MeetingAudioPipelineOptions {
   readonly maxQueuedUtterances?: number;
   readonly echoGuardMs?: number;
   readonly clock?: () => number;
+  readonly turnArbiter?: MeetingTurnArbiter;
 }

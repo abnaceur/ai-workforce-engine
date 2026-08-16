@@ -101,5 +101,26 @@ buffers, so their raw frames are never combined into one transcription.
 Feedback prevention is explicit and deny-oriented: worker-owned and transport-
 tagged loopback frames are rejected before VAD; all incoming frames are suppressed
 while synthesized audio is playing; and a configurable post-playback guard covers
-device/transport tail latency. Feature 52 adds full-duplex interruption and turn
-arbitration on top of this safe half-duplex baseline.
+device/transport tail latency. The turn manager adds controlled full-duplex
+interruption and arbitration on top of this safe half-duplex baseline.
+
+## Meeting turn management
+
+`@1122/meeting-turns` is the speaker-aware response arbiter. Each meeting moves
+through `listening`, `thinking`, `requesting-turn`, and `speaking`. A response
+receives a one-use permit only after the configured remote-silence threshold.
+Concurrent response requests are bounded and granted FIFO, so Mounir does not
+talk over participants or emit several responses at once.
+
+Incoming VAD decisions include the provider participant identifier when speaker
+metadata is available. Brief noise never interrupts output: one participant must
+produce a configurable duration of consecutive speech before interruption is
+requested, and silence resets that accumulator. Once sustained speech is
+confirmed, only the current playback controller and voice turn are cancelled;
+the meeting session remains active and the interrupter's audio becomes the next
+utterance. Local loopback can never request an interruption because it is rejected
+before the turn arbiter.
+
+State changes, queue positions, and interruption requests are typed events with
+worker/meeting/response correlation. They deliberately exclude transcripts and
+audio content.

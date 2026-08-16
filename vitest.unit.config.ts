@@ -40,6 +40,9 @@ export default defineConfig({
       "@1122/meeting-audio": fileURLToPath(
         new URL("./packages/meeting-audio/src/index.ts", import.meta.url),
       ),
+      "@1122/meeting-turns": fileURLToPath(
+        new URL("./packages/meeting-turns/src/index.ts", import.meta.url),
+      ),
       "@1122/jitsi-adapter": fileURLToPath(
         new URL("./packages/jitsi-adapter/src/index.ts", import.meta.url),
       ),

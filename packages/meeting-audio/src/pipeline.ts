@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createDomainEvent, type EventBus } from "@1122/events";
 import type { VoiceTurnHandle } from "@1122/voice-conversation";
 import type {
@@ -6,9 +7,11 @@ import type {
   MeetingAudioSessionHandle,
   MeetingAudioSessionStatus,
   MeetingAudioTransport,
+  MeetingTurnPermit,
   MeetingVoiceTurnPort,
   StartMeetingAudioSessionInput,
   VoiceActivityDetector,
+  VoiceActivityDecision,
 } from "./contracts.js";
 import { MeetingAudioError } from "./errors.js";
 
@@ -28,6 +31,7 @@ interface ParticipantBuffer {
 }
 
 interface Utterance {
+  readonly id: string;
   readonly participantId: string;
   readonly frames: readonly MeetingAudioFrame[];
   readonly durationMs: number;
@@ -47,6 +51,9 @@ interface Session {
   readonly queue: Utterance[];
   processing?: Promise<void>;
   currentTurn?: VoiceTurnHandle;
+  currentPlayback?: AbortController;
+  currentPermit?: MeetingTurnPermit;
+  interruptionParticipantId?: string;
   speaking: boolean;
   suppressUntil: number;
   settled: boolean;
@@ -106,7 +113,7 @@ export class MeetingAudioPipeline {
     private readonly vad: VoiceActivityDetector,
     private readonly voiceTurns: MeetingVoiceTurnPort,
     private readonly events: EventBus,
-    options: MeetingAudioPipelineOptions = {},
+    private readonly options: MeetingAudioPipelineOptions = {},
   ) {
     this.minSpeechFrames = options.minSpeechFrames ?? 2;
     this.endSilenceFrames = options.endSilenceFrames ?? 3;
@@ -181,8 +188,10 @@ export class MeetingAudioPipeline {
     if (session.settled) return false;
     session.handle.status = "stopping";
     session.controller.abort();
+    session.currentPlayback?.abort();
     session.queue.length = 0;
     await session.currentTurn?.interrupt().catch(() => undefined);
+    await this.options.turnArbiter?.stop().catch(() => undefined);
     await session.processing?.catch(() => undefined);
     this.finish(session, "stopped");
     return true;
@@ -198,14 +207,40 @@ export class MeetingAudioPipeline {
       })) {
         if (session.controller.signal.aborted) break;
         validateFrame(frame, session.input.meetingId);
-        if (this.isSuppressed(session, frame)) {
+        if (this.isOwnOrLoopback(session, frame)) {
           await this.publish(session, "meeting.audio.dropped", {
             participantId: frame.participantId,
             reason: "feedback_guard",
           });
           continue;
         }
-        this.acceptFrame(session, frame);
+        const decision = this.vad.analyze(frame);
+        const durationMs = frameDurationMs(frame);
+        const turnDecision = this.options.turnArbiter?.observeRemoteActivity({
+          participantId: frame.participantId,
+          speech: decision.speech,
+          durationMs,
+        });
+        if (session.speaking) {
+          if (turnDecision?.interrupt) {
+            session.interruptionParticipantId = frame.participantId;
+            this.interruptPlayback(session);
+          } else {
+            await this.publish(session, "meeting.audio.dropped", {
+              participantId: frame.participantId,
+              reason: "active_playback",
+            });
+            continue;
+          }
+        }
+        if (this.clock() < session.suppressUntil) {
+          await this.publish(session, "meeting.audio.dropped", {
+            participantId: frame.participantId,
+            reason: "feedback_tail",
+          });
+          continue;
+        }
+        this.acceptFrame(session, frame, decision, durationMs);
       }
       for (const participant of session.participants.values())
         this.flush(session, participant);
@@ -230,16 +265,19 @@ export class MeetingAudioPipeline {
     }
   }
 
-  private isSuppressed(session: Session, frame: MeetingAudioFrame): boolean {
+  private isOwnOrLoopback(session: Session, frame: MeetingAudioFrame): boolean {
     return (
       frame.origin === "local-loopback" ||
-      frame.participantId === session.input.workerParticipantId ||
-      session.speaking ||
-      this.clock() < session.suppressUntil
+      frame.participantId === session.input.workerParticipantId
     );
   }
 
-  private acceptFrame(session: Session, frame: MeetingAudioFrame): void {
+  private acceptFrame(
+    session: Session,
+    frame: MeetingAudioFrame,
+    decision: VoiceActivityDecision,
+    duration: number,
+  ): void {
     let participant = session.participants.get(frame.participantId);
     if (!participant) {
       participant = {
@@ -262,8 +300,6 @@ export class MeetingAudioPipeline {
         "Meeting audio frame sequence is not increasing",
       );
     participant.lastSequence = frame.sequence;
-    const decision = this.vad.analyze(frame);
-    const duration = frameDurationMs(frame);
     if (!participant.active) {
       if (!decision.speech) {
         participant.candidate = [];
@@ -300,6 +336,7 @@ export class MeetingAudioPipeline {
       return;
     }
     const utterance: Utterance = Object.freeze({
+      id: randomUUID(),
       participantId: participant.participantId,
       frames: Object.freeze([...participant.frames]),
       durationMs: participant.durationMs,
@@ -341,6 +378,11 @@ export class MeetingAudioPipeline {
         session.input.participantOperatorId?.(utterance.participantId) ??
         `meeting:${utterance.participantId}`;
       try {
+        const response = {
+          responseId: utterance.id,
+          participantId: utterance.participantId,
+        };
+        await this.options.turnArbiter?.beginThinking(response);
         const turn = await this.voiceTurns.start({
           workerId: session.input.workerId,
           conversationId: session.input.conversationId,
@@ -371,11 +413,26 @@ export class MeetingAudioPipeline {
         session.currentTurn = turn;
         const result = await turn.result;
         if (session.controller.signal.aborted) return;
+        const permit = await this.options.turnArbiter?.requestTurn(
+          response,
+          session.controller.signal,
+        );
+        if (permit) {
+          session.currentPermit = permit;
+          await this.options.turnArbiter?.beginSpeaking(permit);
+        }
         session.speaking = true;
         await this.publish(session, "meeting.audio.sending", {
           participantId: utterance.participantId,
           turnId: result.turnId,
         });
+        const playback = new AbortController();
+        session.currentPlayback = playback;
+        const abortPlayback = () => playback.abort();
+        session.controller.signal.addEventListener("abort", abortPlayback, {
+          once: true,
+        });
+        let outcome: "completed" | "interrupted" | "failed" = "failed";
         try {
           await this.transport.send({
             meetingId: session.input.meetingId,
@@ -385,16 +442,36 @@ export class MeetingAudioPipeline {
             contentType: result.audio.contentType,
             format: result.audio.format,
             audio: result.audio.stream,
-            signal: session.controller.signal,
+            signal: playback.signal,
           });
+          outcome = "completed";
+        } catch (error) {
+          if (playback.signal.aborted && !session.controller.signal.aborted) {
+            outcome = "interrupted";
+            await this.publish(session, "meeting.audio.interrupted", {
+              participantId:
+                session.interruptionParticipantId ?? utterance.participantId,
+              turnId: result.turnId,
+            });
+          } else {
+            throw error;
+          }
         } finally {
+          session.controller.signal.removeEventListener("abort", abortPlayback);
+          session.currentPlayback = undefined;
+          session.interruptionParticipantId = undefined;
           session.speaking = false;
           session.suppressUntil = this.clock() + this.echoGuardMs;
+          if (permit) {
+            await this.options.turnArbiter?.finishSpeaking(permit, outcome);
+            session.currentPermit = undefined;
+          }
         }
-        await this.publish(session, "meeting.audio.sent", {
-          participantId: utterance.participantId,
-          turnId: result.turnId,
-        });
+        if (outcome === "completed")
+          await this.publish(session, "meeting.audio.sent", {
+            participantId: utterance.participantId,
+            turnId: result.turnId,
+          });
       } catch (error) {
         if (session.controller.signal.aborted) return;
         throw error instanceof MeetingAudioError
@@ -419,6 +496,7 @@ export class MeetingAudioPipeline {
     session.settled = true;
     session.handle.status = status;
     this.sessions.delete(session.input.meetingId);
+    void this.options.turnArbiter?.stop().catch(() => undefined);
     if (error) session.reject(error);
     else session.resolve();
   }
@@ -430,6 +508,7 @@ export class MeetingAudioPipeline {
       | "meeting.audio.utterance"
       | "meeting.audio.sending"
       | "meeting.audio.sent"
+      | "meeting.audio.interrupted"
       | "meeting.audio.dropped",
     extra: Record<string, string | number> = {},
   ): Promise<void> {
@@ -460,6 +539,7 @@ export class MeetingAudioPipeline {
         );
       case "meeting.audio.sending":
       case "meeting.audio.sent":
+      case "meeting.audio.interrupted":
         return this.events.publish(
           createDomainEvent({
             type,
@@ -484,5 +564,10 @@ export class MeetingAudioPipeline {
           }),
         );
     }
+  }
+
+  private interruptPlayback(session: Session): void {
+    session.currentPlayback?.abort();
+    void session.currentTurn?.interrupt().catch(() => undefined);
   }
 }
