@@ -1,3 +1,5 @@
+import type { VisemeCue } from "@1122/avatar-protocol";
+
 export const AUDIO_FORMATS = ["mp3", "opus", "wav", "pcm"] as const;
 export type AudioFormat = (typeof AUDIO_FORMATS)[number];
 
@@ -35,6 +37,7 @@ export interface ProviderAudioResult {
   readonly stream: AsyncIterable<Uint8Array>;
   readonly byteLength?: number;
   readonly durationMs?: number;
+  readonly visemes?: readonly VisemeCue[];
 }
 
 export interface TTSProvider {

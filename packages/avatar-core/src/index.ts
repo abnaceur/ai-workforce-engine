@@ -5,3 +5,4 @@ export * from "./AvatarStateMachine.js";
 export * from "./AvatarCapabilities.js";
 export * from "./OutfitManager.js";
 export * from "./runtime-bridge.js";
+export * from "./lip-sync.js";

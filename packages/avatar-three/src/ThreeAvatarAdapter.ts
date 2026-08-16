@@ -5,17 +5,47 @@ import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { AvatarAdapter, AvatarAdapterCallbacks } from "@1122/avatar-core";
 import { HUMANOID_BONES } from "@1122/avatar-protocol";
 import type {
-  AvatarEmotion, AvatarGesture, AvatarManifest, AvatarState, AvatarValidationResult,
-  CameraMode, LookTarget, Viseme,
+  AvatarEmotion,
+  AvatarGesture,
+  AvatarManifest,
+  AvatarState,
+  AvatarValidationResult,
+  CameraMode,
+  LookTarget,
+  Viseme,
 } from "@1122/avatar-protocol";
-import { CAMERA_PRESETS, EMOTION_MORPHS, REQUIRED_FACE, REQUIRED_VISEMES } from "./constants.js";
-import { createProceduralMounir, type ProceduralAvatar } from "./procedural-avatar.js";
-import { createSkeletonAdapter, type HumanoidSkeleton } from "./SkeletonAdapter.js";
+import {
+  CAMERA_PRESETS,
+  EMOTION_MORPHS,
+  REQUIRED_FACE,
+  REQUIRED_VISEMES,
+} from "./constants.js";
+import {
+  createProceduralMounir,
+  type ProceduralAvatar,
+} from "./procedural-avatar.js";
+import {
+  createSkeletonAdapter,
+  type HumanoidSkeleton,
+} from "./SkeletonAdapter.js";
 
-type MorphMesh = THREE.Mesh & { morphTargetDictionary: Record<string, number>; morphTargetInfluences: number[] };
+type MorphMesh = THREE.Mesh & {
+  morphTargetDictionary: Record<string, number>;
+  morphTargetInfluences: number[];
+};
 
-const normalizeName = (name: string) => name.replace(/^mixamorig[:_]?/i, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
-const stateClipName = (value: string) => normalizeName(value.replace(/\.[^.]+$/, "").split("/").pop() ?? value);
+const normalizeName = (name: string) =>
+  name
+    .replace(/^mixamorig[:_]?/i, "")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+const stateClipName = (value: string) =>
+  normalizeName(
+    value
+      .replace(/\.[^.]+$/, "")
+      .split("/")
+      .pop() ?? value,
+  );
 
 export class ThreeAvatarAdapter implements AvatarAdapter {
   #container?: HTMLElement;
@@ -38,6 +68,8 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   #bones = new Map<string, THREE.Object3D>();
   #boneRest = new Map<string, THREE.Euler>();
   #morphMeshes: MorphMesh[] = [];
+  #jawFallback?: THREE.Mesh;
+  #jawFallbackScale?: THREE.Vector3;
   #procedural?: ProceduralAvatar;
   #state: AvatarState = "offline";
   #emotion: AvatarEmotion = "neutral";
@@ -60,7 +92,11 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#container = container;
     this.#callbacks = callbacks;
     this.#disposed = false;
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: "high-performance",
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -115,7 +151,8 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
       this.#root = gltf.scene;
       this.#scene.add(gltf.scene);
       this.#mixer = new THREE.AnimationMixer(gltf.scene);
-      for (const clip of gltf.animations) this.#clips.set(normalizeName(clip.name), clip);
+      for (const clip of gltf.animations)
+        this.#clips.set(normalizeName(clip.name), clip);
       gltf.scene.traverse((node) => {
         if (node instanceof THREE.Bone) {
           const name = normalizeName(node.name);
@@ -126,10 +163,14 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
           node.castShadow = true;
           node.frustumCulled = true;
           if (node instanceof THREE.SkinnedMesh) this.#skinnedMeshCount += 1;
-          if (node.morphTargetDictionary && node.morphTargetInfluences) this.#morphMeshes.push(node as MorphMesh);
+          if (node.morphTargetDictionary && node.morphTargetInfluences)
+            this.#morphMeshes.push(node as MorphMesh);
         }
       });
-      const adaptation = createSkeletonAdapter(manifest.skeleton.adapter).adapt(gltf.scene, manifest.skeleton.boneMap);
+      const adaptation = createSkeletonAdapter(manifest.skeleton.adapter).adapt(
+        gltf.scene,
+        manifest.skeleton.boneMap,
+      );
       this.#humanoid = adaptation.skeleton;
       if (this.#humanoid) {
         for (const name of HUMANOID_BONES) {
@@ -139,6 +180,7 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
         }
       }
       this.#fitModel(gltf.scene);
+      this.#installJawFallback();
       await this.#loadExternalAnimations(manifest);
       return this.#validate(manifest, false);
     }
@@ -160,7 +202,9 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
       this.#root.traverse((node) => {
         if (node instanceof THREE.Mesh) {
           node.geometry.dispose();
-          const materials = Array.isArray(node.material) ? node.material : [node.material];
+          const materials = Array.isArray(node.material)
+            ? node.material
+            : [node.material];
           materials.forEach((entry) => entry.dispose());
         }
       });
@@ -179,6 +223,9 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#bones.clear();
     this.#boneRest.clear();
     this.#morphMeshes = [];
+    this.#jawFallback = undefined;
+    this.#jawFallbackScale = undefined;
+    this.#visemes.clear();
     this.#gesture = undefined;
     this.#state = "offline";
   }
@@ -204,7 +251,9 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#currentAction = action;
   }
 
-  setEmotion(emotion: AvatarEmotion): void { this.#emotion = emotion; }
+  setEmotion(emotion: AvatarEmotion): void {
+    this.#emotion = emotion;
+  }
 
   playGesture(gesture: AvatarGesture): void {
     const clip = this.#findClip(gesture);
@@ -227,19 +276,26 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
       return;
     }
     if (target === "left") this.#lookTarget.set(-1.25, 1.45, 1.4);
-    else if (target === "right" || target === "screen") this.#lookTarget.set(1.25, 1.45, 1.4);
+    else if (target === "right" || target === "screen")
+      this.#lookTarget.set(1.25, 1.45, 1.4);
     else this.#lookTarget.copy(this.#camera.position);
   }
 
-  setViseme(viseme: Viseme, weight: number): void { this.#visemes.set(viseme, weight); }
+  setViseme(viseme: Viseme, weight: number): void {
+    this.#visemes.set(viseme, weight);
+  }
 
   setCameraMode(mode: CameraMode): void {
     this.#cameraGoal.set(...CAMERA_PRESETS[mode].position);
     this.#cameraTargetGoal.set(...CAMERA_PRESETS[mode].target);
   }
 
-  enter(): void { if (this.#root) this.#root.scale.setScalar(1); }
-  exit(): void { if (this.#root) this.#root.scale.setScalar(0.001); }
+  enter(): void {
+    if (this.#root) this.#root.scale.setScalar(1);
+  }
+  exit(): void {
+    if (this.#root) this.#root.scale.setScalar(0.001);
+  }
 
   #render = (timestamp?: number): void => {
     if (this.#disposed) return;
@@ -257,7 +313,9 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#fpsElapsed += delta;
     this.#fpsFrames += 1;
     if (this.#fpsElapsed >= 0.5) {
-      this.#callbacks?.onFrame?.(Math.round(this.#fpsFrames / this.#fpsElapsed));
+      this.#callbacks?.onFrame?.(
+        Math.round(this.#fpsFrames / this.#fpsElapsed),
+      );
       this.#fpsElapsed = 0;
       this.#fpsFrames = 0;
     }
@@ -272,30 +330,61 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
 
   #updateMicroMotion(delta: number): void {
     if (!this.#root) return;
-    const energy = this.#emotion === "excited" ? 1.35 : this.#emotion === "serious" ? 0.65 : 1;
-    const stateEnergy = this.#state === "speaking" || this.#state === "presenting" ? 1.3 : this.#state === "thinking" ? 0.7 : 1;
+    const energy =
+      this.#emotion === "excited"
+        ? 1.35
+        : this.#emotion === "serious"
+          ? 0.65
+          : 1;
+    const stateEnergy =
+      this.#state === "speaking" || this.#state === "presenting"
+        ? 1.3
+        : this.#state === "thinking"
+          ? 0.7
+          : 1;
     const breath = Math.sin(this.#elapsed * 1.65) * 0.006 * energy;
     this.#root.position.y = breath;
     const spine = this.#bones.get(normalizeName("chest"));
     if (spine && this.#procedural) {
-      spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, Math.sin(this.#elapsed * 0.42) * 0.008 * stateEnergy, delta * 2);
-      spine.rotation.x = THREE.MathUtils.lerp(spine.rotation.x, this.#state === "thinking" ? 0.045 : 0, delta * 2.5);
+      spine.rotation.z = THREE.MathUtils.lerp(
+        spine.rotation.z,
+        Math.sin(this.#elapsed * 0.42) * 0.008 * stateEnergy,
+        delta * 2,
+      );
+      spine.rotation.x = THREE.MathUtils.lerp(
+        spine.rotation.x,
+        this.#state === "thinking" ? 0.045 : 0,
+        delta * 2.5,
+      );
     }
-    if (this.#procedural && !this.#gesture) this.#applyProceduralState(delta, stateEnergy);
+    if (this.#procedural && !this.#gesture)
+      this.#applyProceduralState(delta, stateEnergy);
   }
 
   #applyProceduralState(delta: number, energy: number): void {
     const left = this.#bones.get(normalizeName("leftUpperArm"));
     const right = this.#bones.get(normalizeName("rightUpperArm"));
     if (!left || !right) return;
-    let leftX = 0, rightX = 0, leftZ = -0.04, rightZ = 0.04;
-    if (this.#state === "thinking") { rightX = -0.34; rightZ = -0.28; }
+    let leftX = 0,
+      rightX = 0,
+      leftZ = -0.04,
+      rightZ = 0.04;
+    if (this.#state === "thinking") {
+      rightX = -0.34;
+      rightZ = -0.28;
+    }
     if (this.#state === "speaking") {
       leftX = -0.12 + Math.sin(this.#elapsed * 2.1) * 0.08;
       rightX = -0.18 + Math.sin(this.#elapsed * 2.1 + 1.1) * 0.1;
-      leftZ = -0.16; rightZ = 0.16;
+      leftZ = -0.16;
+      rightZ = 0.16;
     }
-    if (this.#state === "presenting") { leftX = -0.22; rightX = -0.4; leftZ = -0.25; rightZ = 0.38; }
+    if (this.#state === "presenting") {
+      leftX = -0.22;
+      rightX = -0.4;
+      leftZ = -0.25;
+      rightZ = 0.38;
+    }
     const alpha = Math.min(1, delta * 5 * energy);
     left.rotation.x = THREE.MathUtils.lerp(left.rotation.x, leftX, alpha);
     right.rotation.x = THREE.MathUtils.lerp(right.rotation.x, rightX, alpha);
@@ -306,34 +395,91 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   #updateFace(delta: number): void {
     this.#blinkElapsed += delta;
     const blinkTime = this.#blinkElapsed - this.#nextBlink;
-    const blink = blinkTime > 0 && blinkTime < 0.16 ? Math.sin((blinkTime / 0.16) * Math.PI) : 0;
-    if (blinkTime >= 0.16) { this.#blinkElapsed = 0; this.#nextBlink = 2.2 + Math.random() * 3.3; }
+    const blink =
+      blinkTime > 0 && blinkTime < 0.16
+        ? Math.sin((blinkTime / 0.16) * Math.PI)
+        : 0;
+    if (blinkTime >= 0.16) {
+      this.#blinkElapsed = 0;
+      this.#nextBlink = 2.2 + Math.random() * 3.3;
+    }
     const emotion = EMOTION_MORPHS[this.#emotion];
-    const mouthWeight = [...this.#visemes.entries()].reduce((sum, [key, value]) => key === "sil" ? sum : sum + value, 0);
+    const mouthWeight = Math.min(
+      1,
+      [...this.#visemes.entries()].reduce(
+        (sum, [key, value]) => (key === "sil" ? sum : sum + value),
+        0,
+      ),
+    );
     for (const target of this.#morphMeshes) {
-      for (const [name, index] of Object.entries(target.morphTargetDictionary)) {
+      for (const [name, index] of Object.entries(
+        target.morphTargetDictionary,
+      )) {
         const normalized = normalizeName(name);
         let desired = 0;
-        for (const [emotionName, value] of Object.entries(emotion)) if (normalizeName(emotionName) === normalized) desired = value;
-        if (normalized === normalizeName("eyesBlinkLeft") || normalized === normalizeName("eyesBlinkRight")) desired = Math.max(desired, blink);
-        if (normalized === normalizeName("eyeLookUpLeft") || normalized === normalizeName("eyeLookUpRight")) desired = Math.max(desired, Math.max(0, -this.#gazePitch) * 1.8);
-        if (normalized === normalizeName("eyeLookDownLeft") || normalized === normalizeName("eyeLookDownRight")) desired = Math.max(desired, Math.max(0, this.#gazePitch) * 1.8);
-        if (normalized === normalizeName("eyeLookOutLeft") || normalized === normalizeName("eyeLookInRight")) desired = Math.max(desired, Math.max(0, this.#gazeYaw) * 1.5);
-        if (normalized === normalizeName("eyeLookInLeft") || normalized === normalizeName("eyeLookOutRight")) desired = Math.max(desired, Math.max(0, -this.#gazeYaw) * 1.5);
-        for (const [viseme, weight] of this.#visemes) if (normalized === normalizeName(`viseme_${viseme}`) || normalized === normalizeName(viseme)) desired = Math.max(desired, weight);
+        for (const [emotionName, value] of Object.entries(emotion))
+          if (normalizeName(emotionName) === normalized) desired = value;
+        if (
+          normalized === normalizeName("eyesBlinkLeft") ||
+          normalized === normalizeName("eyesBlinkRight")
+        )
+          desired = Math.max(desired, blink);
+        if (
+          normalized === normalizeName("eyeLookUpLeft") ||
+          normalized === normalizeName("eyeLookUpRight")
+        )
+          desired = Math.max(desired, Math.max(0, -this.#gazePitch) * 1.8);
+        if (
+          normalized === normalizeName("eyeLookDownLeft") ||
+          normalized === normalizeName("eyeLookDownRight")
+        )
+          desired = Math.max(desired, Math.max(0, this.#gazePitch) * 1.8);
+        if (
+          normalized === normalizeName("eyeLookOutLeft") ||
+          normalized === normalizeName("eyeLookInRight")
+        )
+          desired = Math.max(desired, Math.max(0, this.#gazeYaw) * 1.5);
+        if (
+          normalized === normalizeName("eyeLookInLeft") ||
+          normalized === normalizeName("eyeLookOutRight")
+        )
+          desired = Math.max(desired, Math.max(0, -this.#gazeYaw) * 1.5);
+        for (const [viseme, weight] of this.#visemes)
+          if (
+            normalized === normalizeName(`viseme_${viseme}`) ||
+            normalized === normalizeName(viseme)
+          )
+            desired = Math.max(desired, weight);
         const current = target.morphTargetInfluences[index] ?? 0;
-        target.morphTargetInfluences[index] = THREE.MathUtils.lerp(current, desired, Math.min(1, delta * 12));
+        target.morphTargetInfluences[index] = THREE.MathUtils.lerp(
+          current,
+          desired,
+          Math.min(1, delta * 12),
+        );
       }
     }
     if (this.#procedural) {
-      const smile = (emotion.mouthSmileLeft ?? 0) + (emotion.mouthSmileRight ?? 0);
-      this.#procedural.face.mouth.scale.y = THREE.MathUtils.lerp(this.#procedural.face.mouth.scale.y, 0.45 + mouthWeight * 1.8, Math.min(1, delta * 12));
+      const smile =
+        (emotion.mouthSmileLeft ?? 0) + (emotion.mouthSmileRight ?? 0);
+      this.#procedural.face.mouth.scale.y = THREE.MathUtils.lerp(
+        this.#procedural.face.mouth.scale.y,
+        0.45 + mouthWeight * 1.8,
+        Math.min(1, delta * 12),
+      );
       this.#procedural.face.mouth.rotation.z = Math.PI / 2 - smile * 0.05;
       this.#procedural.face.leftEye.scale.y = Math.max(0.08, 1 - blink);
       this.#procedural.face.rightEye.scale.y = Math.max(0.08, 1 - blink);
       const brow = emotion.browInnerUp ?? 0;
       this.#procedural.face.leftBrow.position.y = 0.066 + brow * 0.018;
       this.#procedural.face.rightBrow.position.y = 0.066 + brow * 0.018;
+    }
+    if (this.#jawFallback && this.#jawFallbackScale) {
+      this.#jawFallback.visible = mouthWeight > 0.01;
+      this.#jawFallback.scale.set(
+        this.#jawFallbackScale.x * (0.32 + mouthWeight * 1.35),
+        this.#jawFallbackScale.y,
+        this.#jawFallbackScale.z,
+      );
     }
   }
 
@@ -344,29 +490,71 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     const world = new THREE.Vector3();
     head.getWorldPosition(world);
     const direction = this.#lookTarget.clone().sub(world).normalize();
-    const saccade = Math.sin(this.#elapsed * 0.83) * 0.009 + Math.sin(this.#elapsed * 1.91) * 0.004;
-    const yaw = THREE.MathUtils.clamp(Math.atan2(direction.x, direction.z) + saccade, -Math.PI / 4, Math.PI / 4);
-    const pitch = THREE.MathUtils.clamp(-Math.asin(direction.y) + saccade * 0.4, -THREE.MathUtils.degToRad(20), THREE.MathUtils.degToRad(20));
+    const saccade =
+      Math.sin(this.#elapsed * 0.83) * 0.009 +
+      Math.sin(this.#elapsed * 1.91) * 0.004;
+    const yaw = THREE.MathUtils.clamp(
+      Math.atan2(direction.x, direction.z) + saccade,
+      -Math.PI / 4,
+      Math.PI / 4,
+    );
+    const pitch = THREE.MathUtils.clamp(
+      -Math.asin(direction.y) + saccade * 0.4,
+      -THREE.MathUtils.degToRad(20),
+      THREE.MathUtils.degToRad(20),
+    );
     this.#gazeYaw = yaw;
     this.#gazePitch = pitch;
     const thinkingOffset = this.#state === "thinking" ? 0.16 : 0;
-    const emotionPitch = this.#emotion === "confident" ? -0.025 : this.#emotion === "concerned" ? 0.035 : 0;
+    const emotionPitch =
+      this.#emotion === "confident"
+        ? -0.025
+        : this.#emotion === "concerned"
+          ? 0.035
+          : 0;
     const alpha = Math.min(1, delta * 3.8);
     const rest = this.#boneRest.get(normalizeName("head"));
-    head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, (rest?.y ?? 0) + yaw * 0.45 + thinkingOffset, alpha);
-    head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, (rest?.x ?? 0) + pitch * 0.4 + emotionPitch + (this.#state === "thinking" ? 0.08 : 0), alpha);
+    head.rotation.y = THREE.MathUtils.lerp(
+      head.rotation.y,
+      (rest?.y ?? 0) + yaw * 0.45 + thinkingOffset,
+      alpha,
+    );
+    head.rotation.x = THREE.MathUtils.lerp(
+      head.rotation.x,
+      (rest?.x ?? 0) +
+        pitch * 0.4 +
+        emotionPitch +
+        (this.#state === "thinking" ? 0.08 : 0),
+      alpha,
+    );
     if (neck) {
       const neckRest = this.#boneRest.get(normalizeName("neck"));
-      neck.rotation.y = THREE.MathUtils.lerp(neck.rotation.y, (neckRest?.y ?? 0) + yaw * 0.28, alpha);
-      neck.rotation.x = THREE.MathUtils.lerp(neck.rotation.x, (neckRest?.x ?? 0) + pitch * 0.22, alpha);
+      neck.rotation.y = THREE.MathUtils.lerp(
+        neck.rotation.y,
+        (neckRest?.y ?? 0) + yaw * 0.28,
+        alpha,
+      );
+      neck.rotation.x = THREE.MathUtils.lerp(
+        neck.rotation.x,
+        (neckRest?.x ?? 0) + pitch * 0.22,
+        alpha,
+      );
     }
     for (const eyeName of ["LeftEye", "RightEye"]) {
       const normalized = normalizeName(eyeName);
       const eye = this.#bones.get(normalized);
       const eyeRest = this.#boneRest.get(normalized);
       if (!eye) continue;
-      eye.rotation.y = THREE.MathUtils.lerp(eye.rotation.y, (eyeRest?.y ?? 0) + yaw * 0.55, alpha);
-      eye.rotation.x = THREE.MathUtils.lerp(eye.rotation.x, (eyeRest?.x ?? 0) + pitch * 0.55, alpha);
+      eye.rotation.y = THREE.MathUtils.lerp(
+        eye.rotation.y,
+        (eyeRest?.y ?? 0) + yaw * 0.55,
+        alpha,
+      );
+      eye.rotation.x = THREE.MathUtils.lerp(
+        eye.rotation.x,
+        (eyeRest?.x ?? 0) + pitch * 0.55,
+        alpha,
+      );
     }
   }
 
@@ -383,7 +571,11 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     }
   }
 
-  #applyAdditiveGesture(gesture: { name: AvatarGesture; elapsed: number; duration: number }): void {
+  #applyAdditiveGesture(gesture: {
+    name: AvatarGesture;
+    elapsed: number;
+    duration: number;
+  }): void {
     const t = gesture.elapsed / gesture.duration;
     const envelope = Math.sin(Math.min(1, t) * Math.PI);
     const left = this.#bones.get(normalizeName("leftUpperArm"));
@@ -410,37 +602,85 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   }
 
   #findClip(semantic: string): THREE.AnimationClip | undefined {
-    const mapped = this.#manifest?.animations.clipMap[semantic as AvatarState | AvatarGesture] ?? semantic;
+    const mapped =
+      this.#manifest?.animations.clipMap[
+        semantic as AvatarState | AvatarGesture
+      ] ?? semantic;
     const wanted = stateClipName(mapped);
-    return this.#clips.get(wanted) ?? [...this.#clips.entries()].find(([name]) => name.includes(wanted))?.[1];
+    return (
+      this.#clips.get(wanted) ??
+      [...this.#clips.entries()].find(([name]) => name.includes(wanted))?.[1]
+    );
   }
 
-  #validate(manifest: AvatarManifest, fallback: boolean): AvatarValidationResult {
+  #validate(
+    manifest: AvatarManifest,
+    fallback: boolean,
+  ): AvatarValidationResult {
     if (fallback) return this.#fallbackValidation(manifest);
     const boneNames = new Set(this.#bones.keys());
     const morphNames = new Set<string>();
-    this.#morphMeshes.forEach((mesh) => Object.keys(mesh.morphTargetDictionary).forEach((name) => morphNames.add(normalizeName(name))));
-    const missingBones = HUMANOID_BONES.filter((name) => !boneNames.has(normalizeName(name)));
-    const missingFace = REQUIRED_FACE.filter((name) => !morphNames.has(normalizeName(name)));
-    const missingVisemes = REQUIRED_VISEMES.filter((name) => !morphNames.has(normalizeName(`viseme_${name}`)) && !morphNames.has(normalizeName(name)));
+    this.#morphMeshes.forEach((mesh) =>
+      Object.keys(mesh.morphTargetDictionary).forEach((name) =>
+        morphNames.add(normalizeName(name)),
+      ),
+    );
+    const missingBones = HUMANOID_BONES.filter(
+      (name) => !boneNames.has(normalizeName(name)),
+    );
+    const missingFace = REQUIRED_FACE.filter(
+      (name) => !morphNames.has(normalizeName(name)),
+    );
+    const missingVisemes = REQUIRED_VISEMES.filter(
+      (name) =>
+        !morphNames.has(normalizeName(`viseme_${name}`)) &&
+        !morphNames.has(normalizeName(name)),
+    );
     const head = !missingBones.includes("head");
-    const hands = !missingBones.includes("leftHand") && !missingBones.includes("rightHand");
-    const feet = !missingBones.includes("leftFoot") && !missingBones.includes("rightFoot");
+    const hands =
+      !missingBones.includes("leftHand") && !missingBones.includes("rightHand");
+    const feet =
+      !missingBones.includes("leftFoot") && !missingBones.includes("rightFoot");
     const animations = [...this.#clips.values()].map((clip) => clip.name);
-    const faceAvailable = manifest.capabilities.facialExpressions && missingFace.length === 0;
-    const visemesAvailable = manifest.capabilities.visemes && missingVisemes.length === 0;
-    const l1 = this.#skinnedMeshCount > 0 && missingBones.length === 0 && head && hands && feet && animations.length > 0;
-    const compatibilityLevel = visemesAvailable && faceAvailable ? "L3" : faceAvailable ? "L2" : l1 ? "L1" : "L0";
+    const faceAvailable =
+      manifest.capabilities.facialExpressions && missingFace.length === 0;
+    const visemesAvailable =
+      manifest.capabilities.visemes && missingVisemes.length === 0;
+    const l1 =
+      this.#skinnedMeshCount > 0 &&
+      missingBones.length === 0 &&
+      head &&
+      hands &&
+      feet &&
+      animations.length > 0;
+    const compatibilityLevel =
+      visemesAvailable && faceAvailable
+        ? "L3"
+        : faceAvailable
+          ? "L2"
+          : l1
+            ? "L1"
+            : "L0";
     return {
       valid: l1,
       compatibilityLevel,
       model: { valid: Boolean(this.#root), format: "GLB" },
-      mesh: { valid: this.#skinnedMeshCount > 0, skinnedMeshCount: this.#skinnedMeshCount },
-      skeleton: { valid: missingBones.length === 0, missing: [...missingBones] },
+      mesh: {
+        valid: this.#skinnedMeshCount > 0,
+        skinnedMeshCount: this.#skinnedMeshCount,
+      },
+      skeleton: {
+        valid: missingBones.length === 0,
+        missing: [...missingBones],
+      },
       head: { valid: head },
       hands: { valid: hands },
       feet: { valid: feet },
-      animations: { valid: animations.length > 0, count: animations.length, names: animations },
+      animations: {
+        valid: animations.length > 0,
+        count: animations.length,
+        names: animations,
+      },
       face: { available: faceAvailable, missing: [...missingFace] },
       visemes: { available: visemesAvailable, missing: [...missingVisemes] },
       capabilities: manifest.capabilities,
@@ -455,33 +695,47 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
       model: { valid: true, format: "unknown" },
       mesh: { valid: false, skinnedMeshCount: 0 },
       skeleton: { valid: false, missing: [...HUMANOID_BONES] },
-      head: { valid: true }, hands: { valid: true }, feet: { valid: true },
+      head: { valid: true },
+      hands: { valid: true },
+      feet: { valid: true },
       animations: { valid: false, count: 0, names: [] },
       face: { available: false, missing: [...REQUIRED_FACE] },
       visemes: { available: false, missing: [...REQUIRED_VISEMES] },
       capabilities: manifest.capabilities,
-      warnings: ["Using the development procedural fallback; the GLB did not load."],
+      warnings: [
+        "Using the development procedural fallback; the GLB did not load.",
+      ],
     };
   }
 
   async #loadExternalAnimations(manifest: AvatarManifest): Promise<void> {
-    const entries = Object.entries(manifest.animations.clipMap).filter((entry): entry is [string, string] => typeof entry[1] === "string");
-    await Promise.all(entries.map(async ([semantic, asset]) => {
-      if (!/\.(fbx|glb|gltf)$/i.test(asset)) return;
-      const url = asset.startsWith("/") ? asset : `/avatars/${encodeURIComponent(manifest.id)}/${asset}`;
-      try {
-        let clips: THREE.AnimationClip[] = [];
-        if (/\.fbx$/i.test(asset)) clips = (await new FBXLoader().loadAsync(url)).animations;
-        else clips = (await new GLTFLoader().loadAsync(url)).animations;
-        const clip = clips[0];
-        if (!clip) throw new Error("file contains no animation clip");
-        this.#clips.set(normalizeName(semantic), clip);
-        this.#clips.set(stateClipName(asset), clip);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        this.#assetWarnings.push(`Animation '${semantic}' could not load from ${asset}: ${message}`);
-      }
-    }));
+    const entries = Object.entries(manifest.animations.clipMap).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    );
+    await Promise.all(
+      entries.map(async ([semantic, asset]) => {
+        if (!/\.(fbx|glb|gltf)$/i.test(asset)) return;
+        const url = asset.startsWith("/")
+          ? asset
+          : `/avatars/${encodeURIComponent(manifest.id)}/${asset}`;
+        try {
+          let clips: THREE.AnimationClip[] = [];
+          if (/\.fbx$/i.test(asset))
+            clips = (await new FBXLoader().loadAsync(url)).animations;
+          else clips = (await new GLTFLoader().loadAsync(url)).animations;
+          const clip = clips[0];
+          if (!clip) throw new Error("file contains no animation clip");
+          this.#clips.set(normalizeName(semantic), clip);
+          this.#clips.set(stateClipName(asset), clip);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          this.#assetWarnings.push(
+            `Animation '${semantic}' could not load from ${asset}: ${message}`,
+          );
+        }
+      }),
+    );
   }
 
   #fitModel(root: THREE.Object3D): void {
@@ -495,6 +749,51 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     root.position.x -= center.x;
     root.position.y -= scaledBox.min.y;
     root.position.z -= center.z;
+  }
+
+  #installJawFallback(): void {
+    const hasMouthMorph = this.#morphMeshes.some((mesh) =>
+      Object.keys(mesh.morphTargetDictionary).some((name) => {
+        const normalized = normalizeName(name);
+        return (
+          normalized === normalizeName("jawOpen") ||
+          REQUIRED_VISEMES.some(
+            (viseme) =>
+              normalized === normalizeName(viseme) ||
+              normalized === normalizeName(`viseme_${viseme}`),
+          )
+        );
+      }),
+    );
+    const head = this.#bones.get(normalizeName("head"));
+    if (hasMouthMorph || !head || !this.#root) return;
+    this.#root.updateMatrixWorld(true);
+    const headWorld = head.getWorldPosition(new THREE.Vector3());
+    const headScale = head.getWorldScale(new THREE.Vector3());
+    const mouthWorld = headWorld
+      .clone()
+      .add(new THREE.Vector3(0, -0.095, 0.085));
+    const mouth = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.007, 0.038, 3, 12),
+      new THREE.MeshStandardMaterial({
+        color: 0x4a2024,
+        roughness: 0.72,
+        metalness: 0,
+      }),
+    );
+    mouth.name = "1122_JawFallback";
+    mouth.position.copy(head.worldToLocal(mouthWorld));
+    mouth.rotation.z = Math.PI / 2;
+    mouth.scale.set(
+      1 / Math.max(0.0001, Math.abs(headScale.x)),
+      1 / Math.max(0.0001, Math.abs(headScale.y)),
+      1 / Math.max(0.0001, Math.abs(headScale.z)),
+    );
+    mouth.visible = false;
+    mouth.castShadow = false;
+    head.add(mouth);
+    this.#jawFallback = mouth;
+    this.#jawFallbackScale = mouth.scale.clone();
   }
 
   #resize(): void {

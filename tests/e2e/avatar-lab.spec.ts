@@ -34,6 +34,19 @@ test("operates the production Mounir avatar through semantic controls", async ({
       .getByRole("combobox"),
   ).toHaveValue("speaking");
   await expect(page.getByText("Thinking → Speaking")).toBeVisible();
+  await expect(page.getByText("Lip sync active · Jaw source")).toBeVisible();
+  await expect(
+    page.getByText("Lip sync complete · face neutral"),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator("label.control")
+      .filter({ hasText: "State" })
+      .getByRole("combobox"),
+  ).toHaveValue("idle");
+  await expect(
+    page.locator(".capabilities").getByText("Lip sync").locator(".."),
+  ).toContainText("✓");
   expect(pageErrors).toEqual([]);
 });
 

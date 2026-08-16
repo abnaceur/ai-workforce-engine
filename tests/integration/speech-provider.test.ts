@@ -25,7 +25,14 @@ describe("HTTP TTS provider boundary", () => {
             : {}),
           body: JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown,
         });
-        response.writeHead(200, { "content-type": "audio/mpeg" });
+        response.writeHead(200, {
+          "content-type": "audio/mpeg",
+          "x-1122-audio-duration-ms": "800",
+          "x-1122-visemes": JSON.stringify([
+            { viseme: "PP", startMs: 0, endMs: 120 },
+            { viseme: "aa", startMs: 120, endMs: 700, weight: 0.9 },
+          ]),
+        });
         response.write(Buffer.from([1, 2]));
         setTimeout(() => response.end(Buffer.from([3, 4])), 10);
       });
@@ -80,6 +87,11 @@ describe("HTTP TTS provider boundary", () => {
       voiceId: "mounir-default",
       contentType: "audio/mpeg",
       format: "mp3",
+      durationMs: 800,
+      visemes: [
+        { viseme: "PP", startMs: 0, endMs: 120 },
+        { viseme: "aa", startMs: 120, endMs: 700, weight: 0.9 },
+      ],
     });
     expect([...(await collectAudio(result))]).toEqual([1, 2, 3, 4]);
     expect(requests).toEqual([

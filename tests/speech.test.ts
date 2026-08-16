@@ -107,6 +107,60 @@ describe("speech synthesis", () => {
     expect(JSON.stringify(events)).not.toContain("First response");
   });
 
+  it("preserves validated provider viseme timestamps for avatar playback", async () => {
+    const provider: TTSProvider = {
+      descriptor: {
+        id: "viseme-provider",
+        supportsStreaming: true,
+        formats: ["mp3"],
+      },
+      synthesize: async () => ({
+        ...audio([1]),
+        durationMs: 500,
+        visemes: [
+          { viseme: "PP", startMs: 0, endMs: 100, weight: 0.8 },
+          { viseme: "aa", startMs: 100, endMs: 450 },
+        ],
+      }),
+    };
+    const service = new SpeechSynthesisService(new InMemoryEventBus(), {
+      providers: [provider],
+      defaultProviderId: "viseme-provider",
+    });
+    const result = await service.synthesize({
+      workerId: randomUUID(),
+      text: "Timed speech",
+      voice,
+    }).result;
+    expect(result.visemes).toEqual([
+      { viseme: "PP", startMs: 0, endMs: 100, weight: 0.8 },
+      { viseme: "aa", startMs: 100, endMs: 450 },
+    ]);
+    expect(Object.isFrozen(result.visemes)).toBe(true);
+    await collectAudio(result);
+
+    const unsafe: TTSProvider = {
+      ...provider,
+      descriptor: { ...provider.descriptor, id: "unsafe-viseme-provider" },
+      synthesize: async () => ({
+        ...audio([1]),
+        durationMs: 100,
+        visemes: [{ viseme: "aa", startMs: 0, endMs: 900 }],
+      }),
+    };
+    const unsafeService = new SpeechSynthesisService(new InMemoryEventBus(), {
+      providers: [unsafe],
+      defaultProviderId: "unsafe-viseme-provider",
+    });
+    await expect(
+      unsafeService.synthesize({
+        workerId: randomUUID(),
+        text: "Unsafe timing",
+        voice,
+      }).result,
+    ).rejects.toMatchObject({ code: "TTS_PROVIDER_RESPONSE" });
+  });
+
   it("cancels queued work without reducing an active queue slot", async () => {
     const provider = new RecordingProvider();
     const events: AnyDomainEvent[] = [];

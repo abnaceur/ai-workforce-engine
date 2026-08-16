@@ -49,6 +49,8 @@ It returns content type, format, optional length/duration metadata, and an `Asyn
 
 `HttpTTSProvider` is the first production adapter. It sends a bounded JSON request to a configurable HTTP(S) endpoint and streams the response body without buffering it first. Authorization remains inside the adapter. It rejects URL credentials/query/fragment data, header injection, unsupported formats, non-audio content, oversized declared or streamed bodies, authentication failures, rate limits, and unavailable providers using stable error codes. Provider response bodies and raw error text are not retained.
 
+Providers may return optional 1122 viseme timing metadata. The synthesis service validates cue names, ordering, timestamps, duration bounds, weights, and total cue count before exposing immutable cues to avatar playback. Invalid metadata fails the request rather than corrupting face animation.
+
 ### Queue and cancellation
 
 `SpeechSynthesisService.synthesize()` returns a handle immediately. The handle exposes the speech ID, current status, audio-result promise, and `cancel()` operation.

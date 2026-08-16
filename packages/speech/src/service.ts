@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { VISEMES, type VisemeCue } from "@1122/avatar-protocol";
 import {
   createDomainEvent,
   type AnyDomainEvent,
@@ -40,6 +41,42 @@ interface Job {
 
 interface MutableHandle extends SpeechSynthesisHandle {
   status: SpeechSynthesisStatus;
+}
+
+function normalizeVisemes(
+  input: readonly VisemeCue[] | undefined,
+  durationMs: number | undefined,
+): readonly VisemeCue[] | undefined {
+  if (input === undefined) return undefined;
+  if (!Array.isArray(input) || input.length > 10_000)
+    throw new SpeechError(
+      "TTS_PROVIDER_RESPONSE",
+      "Speech provider returned invalid viseme metadata",
+    );
+  let previousStart = -1;
+  return Object.freeze(
+    input.map((cue) => {
+      if (
+        !cue ||
+        !VISEMES.includes(cue.viseme) ||
+        !Number.isFinite(cue.startMs) ||
+        !Number.isFinite(cue.endMs) ||
+        cue.startMs < 0 ||
+        cue.endMs <= cue.startMs ||
+        cue.startMs < previousStart ||
+        cue.endMs > 3_600_000 ||
+        (durationMs !== undefined && cue.endMs > durationMs + 250) ||
+        (cue.weight !== undefined &&
+          (!Number.isFinite(cue.weight) || cue.weight < 0 || cue.weight > 1))
+      )
+        throw new SpeechError(
+          "TTS_PROVIDER_RESPONSE",
+          "Speech provider returned invalid viseme metadata",
+        );
+      previousStart = cue.startMs;
+      return Object.freeze({ ...cue });
+    }),
+  );
 }
 
 export class SpeechSynthesisService {
@@ -211,8 +248,9 @@ export class SpeechSynthesisService {
           "TTS_PROVIDER_RESPONSE",
           "Speech provider returned invalid audio metadata",
         );
+      const visemes = normalizeVisemes(provided.visemes, provided.durationMs);
       this.setStatus(job, "streaming");
-      job.resolve(this.result(job, providerId, provided));
+      job.resolve(this.result(job, providerId, provided, visemes));
     } catch (error) {
       const classified =
         job.controller.signal.aborted &&
@@ -231,6 +269,7 @@ export class SpeechSynthesisService {
     job: Job,
     providerId: string,
     provided: ProviderAudioResult,
+    visemes: readonly VisemeCue[] | undefined,
   ): AudioResult {
     const finish = (
       status: "completed" | "failed" | "cancelled",
@@ -292,6 +331,7 @@ export class SpeechSynthesisService {
       ...(provided.durationMs === undefined
         ? {}
         : { durationMs: provided.durationMs }),
+      ...(visemes === undefined ? {} : { visemes }),
     });
   }
 

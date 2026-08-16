@@ -1,43 +1,118 @@
 export const AVATAR_STATES = [
-  "offline", "loading", "entering", "idle", "listening", "thinking",
-  "speaking", "presenting", "walking", "sitting", "exiting",
+  "offline",
+  "loading",
+  "entering",
+  "idle",
+  "listening",
+  "thinking",
+  "speaking",
+  "presenting",
+  "walking",
+  "sitting",
+  "exiting",
 ] as const;
 
 export const AVATAR_EMOTIONS = [
-  "neutral", "friendly", "happy", "confident", "concerned", "serious",
-  "confused", "excited",
+  "neutral",
+  "friendly",
+  "happy",
+  "confident",
+  "concerned",
+  "serious",
+  "confused",
+  "excited",
 ] as const;
 
 export const AVATAR_GESTURES = [
-  "idle", "listen", "think", "speak", "explain", "present", "agree",
-  "disagree", "success", "walk", "sit",
+  "idle",
+  "listen",
+  "think",
+  "speak",
+  "explain",
+  "present",
+  "agree",
+  "disagree",
+  "success",
+  "walk",
+  "sit",
 ] as const;
 
 export const VISEMES = [
-  "sil", "PP", "FF", "TH", "DD", "kk", "CH", "SS", "nn", "RR",
-  "aa", "E", "ih", "oh", "ou",
+  "sil",
+  "PP",
+  "FF",
+  "TH",
+  "DD",
+  "kk",
+  "CH",
+  "SS",
+  "nn",
+  "RR",
+  "aa",
+  "E",
+  "ih",
+  "oh",
+  "ou",
 ] as const;
 
-export const CAMERA_MODES = ["portrait", "half-body", "full-body", "meeting"] as const;
+export const CAMERA_MODES = [
+  "portrait",
+  "half-body",
+  "full-body",
+  "meeting",
+] as const;
 
 export const HUMANOID_BONES = [
-  "root", "hips", "spine", "chest", "neck", "head",
-  "leftShoulder", "leftUpperArm", "leftLowerArm", "leftHand",
-  "rightShoulder", "rightUpperArm", "rightLowerArm", "rightHand",
-  "leftUpperLeg", "leftLowerLeg", "leftFoot",
-  "rightUpperLeg", "rightLowerLeg", "rightFoot",
+  "root",
+  "hips",
+  "spine",
+  "chest",
+  "neck",
+  "head",
+  "leftShoulder",
+  "leftUpperArm",
+  "leftLowerArm",
+  "leftHand",
+  "rightShoulder",
+  "rightUpperArm",
+  "rightLowerArm",
+  "rightHand",
+  "leftUpperLeg",
+  "leftLowerLeg",
+  "leftFoot",
+  "rightUpperLeg",
+  "rightLowerLeg",
+  "rightFoot",
 ] as const;
 
-export type AvatarState = typeof AVATAR_STATES[number];
-export type AvatarEmotion = typeof AVATAR_EMOTIONS[number];
-export type AvatarGesture = typeof AVATAR_GESTURES[number];
-export type Viseme = typeof VISEMES[number];
-export type CameraMode = typeof CAMERA_MODES[number];
-export type HumanoidBoneName = typeof HUMANOID_BONES[number];
+export type AvatarState = (typeof AVATAR_STATES)[number];
+export type AvatarEmotion = (typeof AVATAR_EMOTIONS)[number];
+export type AvatarGesture = (typeof AVATAR_GESTURES)[number];
+export type Viseme = (typeof VISEMES)[number];
+
+export interface VisemeCue {
+  readonly viseme: Viseme;
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly weight?: number;
+}
+export type CameraMode = (typeof CAMERA_MODES)[number];
+export type HumanoidBoneName = (typeof HUMANOID_BONES)[number];
 export type CompatibilityLevel = "L0" | "L1" | "L2" | "L3" | "L4" | "L5";
 
-export interface VectorTarget { x: number; y: number; z: number }
-export type LookTarget = "camera" | "left" | "right" | "screen" | "user" | string | VectorTarget;
+export interface VectorTarget {
+  x: number;
+  y: number;
+  z: number;
+}
+export type LookTarget =
+  | "camera"
+  | "left"
+  | "right"
+  | "screen"
+  | "user"
+  | string
+  | VectorTarget;
 
 export interface WorkerDefinition {
   id: string;

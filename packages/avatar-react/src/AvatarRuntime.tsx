@@ -1,6 +1,23 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import { AvatarController, AvatarRuntimeBridge, bindAvatarRuntimeBridge, HttpAvatarRegistry, type AvatarControllerApi, type AvatarEventSource } from "@1122/avatar-core";
-import type { AvatarCommand, AvatarEvent, WorkerDefinition } from "@1122/avatar-protocol";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from "react";
+import {
+  AvatarController,
+  AvatarRuntimeBridge,
+  bindAvatarRuntimeBridge,
+  HttpAvatarRegistry,
+  type AvatarControllerApi,
+  type AvatarEventSource,
+} from "@1122/avatar-core";
+import type {
+  AvatarCommand,
+  AvatarEvent,
+  WorkerDefinition,
+} from "@1122/avatar-protocol";
 import { ThreeAvatarAdapter } from "@1122/avatar-three";
 
 export interface AvatarRuntimeProps {
@@ -14,30 +31,55 @@ export interface AvatarRuntimeProps {
   onFps?: (fps: number) => void;
 }
 
-export const AvatarRuntime = forwardRef<AvatarControllerApi | null, AvatarRuntimeProps>(function AvatarRuntime(
-  { worker, outfit, registryBaseUrl = "/avatars", className, eventSource, onReady, onEvent, onFps },
+export const AvatarRuntime = forwardRef<
+  AvatarControllerApi | null,
+  AvatarRuntimeProps
+>(function AvatarRuntime(
+  {
+    worker,
+    outfit,
+    registryBaseUrl = "/avatars",
+    className,
+    eventSource,
+    onReady,
+    onEvent,
+    onFps,
+  },
   forwardedRef,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<AvatarController | null>(null);
   const callbacksRef = useRef({ onReady, onEvent, onFps });
   callbacksRef.current = { onReady, onEvent, onFps };
-  const publicApi = useMemo<AvatarControllerApi>(() => ({
-    load: (id) => controllerRef.current?.load(id) ?? Promise.reject(new Error("Avatar runtime is not mounted")),
-    unload: () => controllerRef.current?.unload(),
-    setState: (state) => controllerRef.current?.setState(state),
-    setEmotion: (emotion) => controllerRef.current?.setEmotion(emotion),
-    playGesture: (gesture) => controllerRef.current?.playGesture(gesture),
-    lookAt: (target) => controllerRef.current?.lookAt(target),
-    setViseme: (viseme, weight) => controllerRef.current?.setViseme(viseme, weight),
-    setCamera: (mode) => controllerRef.current?.setCamera(mode),
-    setCameraMode: (mode) => controllerRef.current?.setCameraMode(mode),
-    reset: () => controllerRef.current?.reset(),
-    execute: (command) => controllerRef.current?.execute(command),
-    enter: () => controllerRef.current?.enter(),
-    exit: () => controllerRef.current?.exit(),
-    on: (name, listener) => controllerRef.current?.on(name, listener) ?? (() => undefined),
-  }), []);
+  const publicApi = useMemo<AvatarControllerApi>(
+    () => ({
+      load: (id) =>
+        controllerRef.current?.load(id) ??
+        Promise.reject(new Error("Avatar runtime is not mounted")),
+      unload: () => controllerRef.current?.unload(),
+      setState: (state) => controllerRef.current?.setState(state),
+      setEmotion: (emotion) => controllerRef.current?.setEmotion(emotion),
+      playGesture: (gesture) => controllerRef.current?.playGesture(gesture),
+      lookAt: (target) => controllerRef.current?.lookAt(target),
+      setViseme: (viseme, weight) =>
+        controllerRef.current?.setViseme(viseme, weight),
+      startLipSync: (input) => {
+        if (!controllerRef.current)
+          throw new Error("Avatar runtime is not mounted");
+        return controllerRef.current.startLipSync(input);
+      },
+      stopLipSync: () => controllerRef.current?.stopLipSync(),
+      setCamera: (mode) => controllerRef.current?.setCamera(mode),
+      setCameraMode: (mode) => controllerRef.current?.setCameraMode(mode),
+      reset: () => controllerRef.current?.reset(),
+      execute: (command) => controllerRef.current?.execute(command),
+      enter: () => controllerRef.current?.enter(),
+      exit: () => controllerRef.current?.exit(),
+      on: (name, listener) =>
+        controllerRef.current?.on(name, listener) ?? (() => undefined),
+    }),
+    [],
+  );
   useImperativeHandle(forwardedRef, () => publicApi, [publicApi]);
 
   useEffect(() => {
@@ -57,18 +99,35 @@ export const AvatarRuntime = forwardRef<AvatarControllerApi | null, AvatarRuntim
     const bridge = new AvatarRuntimeBridge(worker.id, worker.avatar.id, {
       dispatch: (command) => {
         if (ready) controller.execute(command);
-        else { pending.push(command); if (pending.length > 100) pending.shift(); }
+        else {
+          pending.push(command);
+          if (pending.length > 100) pending.shift();
+        }
       },
     });
-    const unsubscribeBridge = eventSource ? bindAvatarRuntimeBridge(eventSource, bridge) : () => undefined;
-    const eventNames = ["loaded", "unloaded", "stateChanged", "gestureStarted", "gestureCompleted", "error"] as const;
-    const unsubscribe = eventNames.map((name) => controller.on(name, (event) => callbacksRef.current.onEvent?.(event)));
-    void controller.load(worker.avatar.id).then(() => {
-      if (disposed) return;
-      ready = true;
-      pending.splice(0).forEach((command) => controller.execute(command));
-      callbacksRef.current.onReady?.(controller);
-    }).catch(() => undefined);
+    const unsubscribeBridge = eventSource
+      ? bindAvatarRuntimeBridge(eventSource, bridge)
+      : () => undefined;
+    const eventNames = [
+      "loaded",
+      "unloaded",
+      "stateChanged",
+      "gestureStarted",
+      "gestureCompleted",
+      "error",
+    ] as const;
+    const unsubscribe = eventNames.map((name) =>
+      controller.on(name, (event) => callbacksRef.current.onEvent?.(event)),
+    );
+    void controller
+      .load(worker.avatar.id)
+      .then(() => {
+        if (disposed) return;
+        ready = true;
+        pending.splice(0).forEach((command) => controller.execute(command));
+        callbacksRef.current.onReady?.(controller);
+      })
+      .catch(() => undefined);
     return () => {
       disposed = true;
       unsubscribeBridge();
@@ -76,7 +135,21 @@ export const AvatarRuntime = forwardRef<AvatarControllerApi | null, AvatarRuntim
       controller.destroy();
       controllerRef.current = null;
     };
-  }, [eventSource, outfit, registryBaseUrl, worker.avatar.id, worker.avatar.outfit, worker.id]);
+  }, [
+    eventSource,
+    outfit,
+    registryBaseUrl,
+    worker.avatar.id,
+    worker.avatar.outfit,
+    worker.id,
+  ]);
 
-  return <div ref={hostRef} className={className} role="img" aria-label={`${worker.name}, ${worker.role}, 3D avatar`} />;
+  return (
+    <div
+      ref={hostRef}
+      className={className}
+      role="img"
+      aria-label={`${worker.name}, ${worker.role}, 3D avatar`}
+    />
+  );
 });

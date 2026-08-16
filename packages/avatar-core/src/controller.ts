@@ -1,8 +1,20 @@
 import type {
-  AvatarCommand, AvatarEmotion, AvatarEventMap, AvatarEventName, AvatarGesture,
-  AvatarState, CameraMode, LookTarget, Viseme,
+  AvatarCommand,
+  AvatarEmotion,
+  AvatarEventMap,
+  AvatarEventName,
+  AvatarGesture,
+  AvatarState,
+  CameraMode,
+  LookTarget,
+  Viseme,
 } from "@1122/avatar-protocol";
 import type { AvatarAdapter, ManifestResolver } from "./adapter.js";
+import {
+  AvatarLipSync,
+  type AvatarLipSyncSession,
+  type LipSyncInput,
+} from "./lip-sync.js";
 import { AvatarStateMachine } from "./state-machine.js";
 
 type Listener<K extends AvatarEventName> = (event: AvatarEventMap[K]) => void;
@@ -15,6 +27,8 @@ export interface AvatarControllerApi {
   playGesture(gesture: AvatarGesture): void;
   lookAt(target: LookTarget): void;
   setViseme(viseme: Viseme, weight: number): void;
+  startLipSync(input?: LipSyncInput): AvatarLipSyncSession;
+  stopLipSync(): void;
   setCamera(mode: CameraMode): void;
   setCameraMode(mode: CameraMode): void;
   reset(): void;
@@ -28,6 +42,7 @@ export class AvatarController implements AvatarControllerApi {
   #avatarId = "unloaded";
   #machine = new AvatarStateMachine();
   #listeners = new Map<AvatarEventName, Set<(event: never) => void>>();
+  #lipSync?: AvatarLipSync;
 
   constructor(
     private readonly adapter: AvatarAdapter,
@@ -36,9 +51,13 @@ export class AvatarController implements AvatarControllerApi {
     onFrame?: (fps: number) => void,
   ) {
     adapter.mount(container, {
-      onGestureComplete: (gesture) => this.#emit("gestureCompleted", {
-        type: "avatar.gesture.completed", avatarId: this.#avatarId, gesture, timestamp: Date.now(),
-      }),
+      onGestureComplete: (gesture) =>
+        this.#emit("gestureCompleted", {
+          type: "avatar.gesture.completed",
+          avatarId: this.#avatarId,
+          gesture,
+          timestamp: Date.now(),
+        }),
       onError: (error) => this.#error("adapter_error", error.message),
       onFrame,
     });
@@ -51,7 +70,12 @@ export class AvatarController implements AvatarControllerApi {
       this.setState("loading");
       const manifest = await this.resolveManifest(id);
       const validation = await this.adapter.load(manifest);
-      this.#emit("loaded", { type: "avatar.loaded", avatarId: id, validation, timestamp: Date.now() });
+      this.#emit("loaded", {
+        type: "avatar.loaded",
+        avatarId: id,
+        validation,
+        timestamp: Date.now(),
+      });
       this.enter();
       this.setState(manifest.defaultState);
     } catch (error) {
@@ -62,41 +86,93 @@ export class AvatarController implements AvatarControllerApi {
   }
 
   unload(): void {
+    this.stopLipSync();
     if (this.#avatarId !== "unloaded") {
       this.adapter.unload();
-      this.#emit("unloaded", { type: "avatar.unloaded", avatarId: this.#avatarId, timestamp: Date.now() });
+      this.#emit("unloaded", {
+        type: "avatar.unloaded",
+        avatarId: this.#avatarId,
+        timestamp: Date.now(),
+      });
     }
     this.#avatarId = "unloaded";
     this.#machine.reset();
   }
 
-  destroy(): void { this.unload(); this.adapter.destroy(); this.#listeners.clear(); }
+  destroy(): void {
+    this.unload();
+    this.adapter.destroy();
+    this.#listeners.clear();
+  }
 
   setState(state: AvatarState): void {
     const { from, to } = this.#machine.transition(state);
     if (from === to) return;
     this.adapter.setState(to, from);
-    this.#emit("stateChanged", { type: "avatar.state.changed", avatarId: this.#avatarId, from, to, timestamp: Date.now() });
+    this.#emit("stateChanged", {
+      type: "avatar.state.changed",
+      avatarId: this.#avatarId,
+      from,
+      to,
+      timestamp: Date.now(),
+    });
   }
 
-  setEmotion(emotion: AvatarEmotion): void { this.adapter.setEmotion(emotion); }
+  setEmotion(emotion: AvatarEmotion): void {
+    this.adapter.setEmotion(emotion);
+  }
 
   playGesture(gesture: AvatarGesture): void {
     this.adapter.playGesture(gesture);
-    this.#emit("gestureStarted", { type: "avatar.gesture.started", avatarId: this.#avatarId, gesture, timestamp: Date.now() });
+    this.#emit("gestureStarted", {
+      type: "avatar.gesture.started",
+      avatarId: this.#avatarId,
+      gesture,
+      timestamp: Date.now(),
+    });
   }
 
-  lookAt(target: LookTarget): void { this.adapter.lookAt(target); }
-  setViseme(viseme: Viseme, weight: number): void { this.adapter.setViseme(viseme, Math.max(0, Math.min(1, weight))); }
-  setCamera(mode: CameraMode): void { this.adapter.setCameraMode(mode); }
-  setCameraMode(mode: CameraMode): void { this.adapter.setCameraMode(mode); }
-  reset(): void { this.setState("idle"); this.lookAt("camera"); }
+  lookAt(target: LookTarget): void {
+    this.adapter.lookAt(target);
+  }
+  setViseme(viseme: Viseme, weight: number): void {
+    this.adapter.setViseme(viseme, Math.max(0, Math.min(1, weight)));
+  }
+  startLipSync(input: LipSyncInput = {}): AvatarLipSyncSession {
+    this.stopLipSync();
+    const lipSync = new AvatarLipSync(this.adapter, input);
+    this.#lipSync = lipSync;
+    return lipSync;
+  }
+  stopLipSync(): void {
+    this.#lipSync?.stop();
+    this.#lipSync = undefined;
+  }
+  setCamera(mode: CameraMode): void {
+    this.adapter.setCameraMode(mode);
+  }
+  setCameraMode(mode: CameraMode): void {
+    this.adapter.setCameraMode(mode);
+  }
+  reset(): void {
+    this.setState("idle");
+    this.lookAt("camera");
+  }
   enter(): void {
     const { from, to } = this.#machine.transition("entering");
     this.adapter.enter();
-    this.#emit("stateChanged", { type: "avatar.state.changed", avatarId: this.#avatarId, from, to, timestamp: Date.now() });
+    this.#emit("stateChanged", {
+      type: "avatar.state.changed",
+      avatarId: this.#avatarId,
+      from,
+      to,
+      timestamp: Date.now(),
+    });
   }
-  exit(): void { this.adapter.exit(); this.setState("offline"); }
+  exit(): void {
+    this.adapter.exit();
+    this.setState("offline");
+  }
 
   execute(message: AvatarCommand): void {
     if (message.avatarId !== this.#avatarId) return;
@@ -120,6 +196,12 @@ export class AvatarController implements AvatarControllerApi {
   }
 
   #error(code: string, message: string): void {
-    this.#emit("error", { type: "avatar.error", avatarId: this.#avatarId, code, message, timestamp: Date.now() });
+    this.#emit("error", {
+      type: "avatar.error",
+      avatarId: this.#avatarId,
+      code,
+      message,
+      timestamp: Date.now(),
+    });
   }
 }

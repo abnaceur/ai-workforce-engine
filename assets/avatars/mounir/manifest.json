@@ -64,7 +64,14 @@
       "walk": "Walk_Formal_Loop",
       "sit": "Sitting_Enter"
     },
-    "additiveGestures": ["think", "agree", "disagree", "explain", "present", "success"]
+    "additiveGestures": [
+      "think",
+      "agree",
+      "disagree",
+      "explain",
+      "present",
+      "success"
+    ]
   },
   "capabilities": {
     "body": true,
@@ -75,7 +82,7 @@
     "eyeTracking": false,
     "facialExpressions": false,
     "visemes": false,
-    "speech": false
+    "speech": true
   },
   "clothing": {
     "profile": "1122-clothing-v1",

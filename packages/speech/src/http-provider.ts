@@ -93,6 +93,39 @@ function statusError(status: number): SpeechError {
   );
 }
 
+function numericHeader(value: string | null): number | undefined {
+  if (value === null) return undefined;
+  if (!/^\d+(?:\.\d+)?$/.test(value))
+    throw new SpeechError(
+      "TTS_PROVIDER_RESPONSE",
+      "Speech provider returned invalid audio metadata",
+    );
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0)
+    throw new SpeechError(
+      "TTS_PROVIDER_RESPONSE",
+      "Speech provider returned invalid audio metadata",
+    );
+  return parsed;
+}
+
+function visemeHeader(value: string | null): ProviderAudioResult["visemes"] {
+  if (value === null) return undefined;
+  if (value.length > 32_768)
+    throw new SpeechError(
+      "TTS_PROVIDER_RESPONSE",
+      "Speech provider returned excessive viseme metadata",
+    );
+  try {
+    return JSON.parse(value) as ProviderAudioResult["visemes"];
+  } catch {
+    throw new SpeechError(
+      "TTS_PROVIDER_RESPONSE",
+      "Speech provider returned invalid viseme metadata",
+    );
+  }
+}
+
 export class HttpTTSProvider implements TTSProvider {
   readonly descriptor: TTSProviderDescriptor;
   private readonly fetch: typeof globalThis.fetch;
@@ -183,6 +216,10 @@ export class HttpTTSProvider implements TTSProvider {
       lengthHeader && /^\d+$/.test(lengthHeader)
         ? Number(lengthHeader)
         : undefined;
+    const durationMs = numericHeader(
+      response.headers.get("x-1122-audio-duration-ms"),
+    );
+    const visemes = visemeHeader(response.headers.get("x-1122-visemes"));
     if (byteLength !== undefined && byteLength > this.maxAudioBytes) {
       await response.body.cancel();
       throw new SpeechError(
@@ -222,6 +259,8 @@ export class HttpTTSProvider implements TTSProvider {
       format: request.format,
       stream: stream(),
       ...(byteLength === undefined ? {} : { byteLength }),
+      ...(durationMs === undefined ? {} : { durationMs }),
+      ...(visemes === undefined ? {} : { visemes }),
     });
   }
 }
