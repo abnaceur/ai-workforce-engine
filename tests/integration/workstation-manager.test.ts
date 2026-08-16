@@ -42,7 +42,7 @@ const profile = createWorkstationProfile({
 });
 const token = "workstation-manager-integration-token-1234567890";
 let manager: WorkstationManager;
-let app: INestApplication;
+let app: INestApplication | undefined;
 let client: HttpWorkstationManagerClient;
 
 async function docker(...args: string[]): Promise<string> {
@@ -80,7 +80,7 @@ beforeAll(async () => {
 }, 900_000);
 
 afterAll(async () => {
-  await app.close();
+  await app?.close();
   await manager
     ?.destroy({ workstationId, retainWorkspace: false })
     .catch(() => undefined);

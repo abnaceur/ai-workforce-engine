@@ -79,6 +79,8 @@ describe("PostgreSQL persistence foundation", () => {
         "marketing_research_opportunities",
         "marketing_research_runs",
         "marketing_research_sources",
+        "media_inbox_items",
+        "media_short_outputs",
         "permission_policies",
         "schema_migrations",
         "skills",
@@ -121,6 +123,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "DomainOperatingConfiguration1722000014000" },
       { name: "MarketingResearch1722000015000" },
       { name: "MarketingContent1722000016000" },
+      { name: "MediaInbox1722000017000" },
     ]);
   });
 

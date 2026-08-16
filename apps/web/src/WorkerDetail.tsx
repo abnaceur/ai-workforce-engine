@@ -308,7 +308,7 @@ function TabContent({
 export function WorkerDetail() {
   const query = new URLSearchParams(window.location.search);
   const workerId = query.get("worker") ?? "";
-  const tab = selectedTab(query.get("tab"));
+  const [tab, setTab] = useState(() => selectedTab(query.get("tab")));
   const [detail, setDetail] = useState<WorkerDetailView>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -336,6 +336,14 @@ export function WorkerDetail() {
     const timer = window.setInterval(() => void refresh(), 15_000);
     return () => window.clearInterval(timer);
   }, [refresh]);
+  useEffect(() => {
+    const navigate = () =>
+      setTab(
+        selectedTab(new URLSearchParams(window.location.search).get("tab")),
+      );
+    window.addEventListener("popstate", navigate);
+    return () => window.removeEventListener("popstate", navigate);
+  }, []);
 
   if (loading) return <main className="loading">Loading worker…</main>;
   if (!detail)
@@ -401,6 +409,19 @@ export function WorkerDetail() {
             aria-current={item === tab ? "page" : undefined}
             href={`/?view=worker&worker=${encodeURIComponent(worker.id)}&tab=${item}`}
             key={item}
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              window.history.pushState({}, "", event.currentTarget.href);
+              setTab(item);
+            }}
           >
             {item}
           </a>
