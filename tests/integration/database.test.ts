@@ -73,6 +73,10 @@ describe("PostgreSQL persistence foundation", () => {
         "memory_entries",
         "knowledge_chunks",
         "knowledge_resources",
+        "marketing_opportunity_sources",
+        "marketing_research_opportunities",
+        "marketing_research_runs",
+        "marketing_research_sources",
         "permission_policies",
         "schema_migrations",
         "skills",
@@ -113,6 +117,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "Recruitment1722000012000" },
       { name: "WorkerTemplates1722000013000" },
       { name: "DomainOperatingConfiguration1722000014000" },
+      { name: "MarketingResearch1722000015000" },
     ]);
   });
 

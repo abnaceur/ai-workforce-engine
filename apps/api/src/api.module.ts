@@ -34,6 +34,10 @@ import {
   PostgresWorkerTemplateRepository,
   WorkerTemplateService,
 } from "@1122/worker-templates";
+import {
+  MarketingResearchService,
+  PostgresMarketingResearchRepository,
+} from "@1122/marketing";
 
 import {
   DATABASE_SOURCE,
@@ -55,6 +59,8 @@ import {
   WORKER_TEMPLATE_SERVICE,
   WORKER_DETAIL_SERVICE,
   WORKER_CONFIGURATION_SERVICE,
+  MARKETING_RESEARCH_REPOSITORY,
+  MARKETING_RESEARCH_SERVICE,
 } from "./tokens.js";
 import { DomainsController } from "./domains/domains.controller.js";
 import {
@@ -69,6 +75,7 @@ import { WorkerConfigurationController } from "./worker-configuration/worker-con
 import { WorkerConfigurationService } from "./worker-configuration/worker-configuration.service.js";
 import { RecruitmentController } from "./recruitment/recruitment.controller.js";
 import { WorkerTemplatesController } from "./worker-templates/worker-templates.controller.js";
+import { MarketingController } from "./marketing/marketing.controller.js";
 
 @Injectable()
 class DatabaseLifecycle implements OnApplicationShutdown {
@@ -101,6 +108,7 @@ export class ApiModule {
         WorkerConfigurationController,
         RecruitmentController,
         WorkerTemplatesController,
+        MarketingController,
       ],
       providers: [
         { provide: DATABASE_SOURCE, useValue: dataSource },
@@ -115,6 +123,14 @@ export class ApiModule {
           provide: WORKER_TEMPLATE_REPOSITORY,
           useFactory: (source: DataSource): PostgresWorkerTemplateRepository =>
             new PostgresWorkerTemplateRepository(source),
+          inject: [DATABASE_SOURCE],
+        },
+        {
+          provide: MARKETING_RESEARCH_REPOSITORY,
+          useFactory: (
+            source: DataSource,
+          ): PostgresMarketingResearchRepository =>
+            new PostgresMarketingResearchRepository(source),
           inject: [DATABASE_SOURCE],
         },
         {
@@ -238,6 +254,14 @@ export class ApiModule {
             repository: PostgresWorkerTemplateRepository,
           ): WorkerTemplateService => new WorkerTemplateService(repository),
           inject: [WORKER_TEMPLATE_REPOSITORY],
+        },
+        {
+          provide: MARKETING_RESEARCH_SERVICE,
+          useFactory: (
+            repository: PostgresMarketingResearchRepository,
+          ): MarketingResearchService =>
+            new MarketingResearchService(repository),
+          inject: [MARKETING_RESEARCH_REPOSITORY],
         },
         DatabaseLifecycle,
       ],

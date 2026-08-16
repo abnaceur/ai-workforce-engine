@@ -11,6 +11,7 @@
     { "path": "packages/database" },
     { "path": "packages/events" },
     { "path": "packages/knowledge" },
+    { "path": "packages/marketing" },
     { "path": "packages/memory" },
     { "path": "packages/recruitment" },
     { "path": "packages/skills" },

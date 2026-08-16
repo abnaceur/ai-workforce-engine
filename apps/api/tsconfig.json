@@ -14,6 +14,7 @@
     { "path": "../../packages/conversations" },
     { "path": "../../packages/database" },
     { "path": "../../packages/events" },
+    { "path": "../../packages/marketing" },
     { "path": "../realtime" },
     { "path": "../../packages/recruitment" },
     { "path": "../../packages/skills" },
