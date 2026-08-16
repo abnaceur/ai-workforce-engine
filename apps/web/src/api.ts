@@ -1,4 +1,9 @@
-import type { Domain, Worker } from "@1122/worker-protocol";
+import type {
+  CreateWorkerInput,
+  Domain,
+  Skill,
+  Worker,
+} from "@1122/worker-protocol";
 
 export interface Attachment {
   readonly id: string;
@@ -98,6 +103,25 @@ export interface WorkerDetailView {
   readonly meetings: readonly MeetingView[];
   readonly activity: readonly ActivityView[];
 }
+export interface CreationAvatar {
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  readonly license: string;
+  readonly capabilities: Readonly<Record<string, unknown>>;
+}
+export interface CreationTool {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly version: number;
+  readonly permissions: readonly string[];
+}
+export interface WorkerCreationCatalog {
+  readonly avatars: readonly CreationAvatar[];
+  readonly tools: readonly CreationTool[];
+}
 export type ChatResult =
   | {
       readonly outcome: "task";
@@ -124,12 +148,34 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       | undefined;
     throw new Error(problem?.message ?? `Request failed (${response.status})`);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
 export const workforceApi = {
   workers: (): Promise<readonly Worker[]> => request("/workers"),
+  createWorker: (input: CreateWorkerInput): Promise<Worker> =>
+    request("/workers", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
   domains: (): Promise<readonly Domain[]> => request("/domains"),
+  skills: (): Promise<readonly Skill[]> => request("/skills"),
+  creationCatalog: (): Promise<WorkerCreationCatalog> =>
+    request("/worker-creation/catalog"),
+  assignSkill: (workerId: string, skillId: string): Promise<void> =>
+    request(`/workers/${workerId}/skills/${skillId}`, { method: "POST" }),
+  configureTool: (
+    workerId: string,
+    toolId: string,
+    permissions: readonly string[],
+  ): Promise<CreationTool> =>
+    request(`/workers/${workerId}/tools/${toolId}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ permissions, operatorId: "operator-web" }),
+    }),
   detail: (workerId: string): Promise<WorkerDetailView> =>
     request(`/workers/${workerId}/detail`),
   tasks: (workerId: string): Promise<readonly ChatTask[]> =>

@@ -946,6 +946,130 @@ Produce verified marketing research.
     expect((await request("/workers/not-a-uuid/detail")).status).toBe(400);
   });
 
+  it("lists creation assets and persists audited least-privilege tool configuration", async () => {
+    const worker = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker({ slug: "wizard-worker" }),
+    });
+    const tools = (await dataSource?.query(
+      `INSERT INTO tools
+         (slug, name, description, permissions, input_schema)
+       VALUES ('filesystem', 'Filesystem', 'Bounded filesystem access',
+               '["filesystem.read","filesystem.write"]'::jsonb,
+               '{}'::jsonb)
+       RETURNING id`,
+    )) as Array<{ id: string }>;
+    const toolId = tools[0]?.id ?? "";
+
+    const catalog = await request<{
+      avatars: Array<{ id: string; version: string; license: string }>;
+      tools: Array<{ id: string; permissions: string[] }>;
+    }>("/worker-creation/catalog");
+    expect(catalog.status).toBe(200);
+    expect(catalog.body.avatars).toContainEqual(
+      expect.objectContaining({ id: "mounir", license: expect.any(String) }),
+    );
+    expect(catalog.body.tools).toContainEqual(
+      expect.objectContaining({
+        id: toolId,
+        permissions: ["filesystem.read", "filesystem.write"],
+      }),
+    );
+
+    const configured = await request<{ id: string }>(
+      `/workers/${worker.body.id}/tools/${toolId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          permissions: ["filesystem.read"],
+          operatorId: "operator-integration",
+        }),
+      },
+    );
+    expect(configured).toMatchObject({ status: 200, body: { id: toolId } });
+    expect(
+      await dataSource?.query(
+        `SELECT permissions FROM worker_tools
+         WHERE worker_id = $1 AND tool_id = $2`,
+        [worker.body.id, toolId],
+      ),
+    ).toEqual([{ permissions: ["filesystem.read"] }]);
+    expect(
+      await dataSource?.query(
+        `SELECT permission, effect FROM permission_policies
+         WHERE scope = 'worker' AND scope_id = $1 ORDER BY permission`,
+        [worker.body.id],
+      ),
+    ).toEqual([{ permission: "filesystem.read", effect: "allow" }]);
+    expect(
+      await dataSource?.query(
+        `SELECT actor_type, actor_id, action, result, metadata
+         FROM audit_logs WHERE worker_id = $1`,
+        [worker.body.id],
+      ),
+    ).toEqual([
+      {
+        actor_type: "operator",
+        actor_id: "operator-integration",
+        action: "worker.tool.configure",
+        result: "success",
+        metadata: {
+          tool: "filesystem",
+          permissions: ["filesystem.read"],
+        },
+      },
+    ]);
+
+    const escalation = await request(
+      `/workers/${worker.body.id}/tools/${toolId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          permissions: ["shell.execute"],
+          operatorId: "operator-integration",
+        }),
+      },
+    );
+    expect(escalation.status).toBe(400);
+    expect(
+      await dataSource?.query(
+        `SELECT permissions FROM worker_tools
+         WHERE worker_id = $1 AND tool_id = $2`,
+        [worker.body.id, toolId],
+      ),
+    ).toEqual([{ permissions: ["filesystem.read"] }]);
+    expect(
+      await dataSource?.query(
+        `SELECT result, metadata FROM audit_logs
+         WHERE worker_id = $1 ORDER BY created_at, id`,
+        [worker.body.id],
+      ),
+    ).toEqual([
+      {
+        result: "success",
+        metadata: {
+          tool: "filesystem",
+          permissions: ["filesystem.read"],
+        },
+      },
+      {
+        result: "denied",
+        metadata: { reason: "UNDECLARED_PERMISSION" },
+      },
+    ]);
+    expect(
+      (
+        await request(`/workers/${randomUUID()}/tools/${toolId}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            permissions: ["filesystem.read"],
+            operatorId: "operator-integration",
+          }),
+        })
+      ).status,
+    ).toBe(404);
+  });
+
   it("rejects invalid skill definitions and filesystem paths", async () => {
     expect(
       (

@@ -68,7 +68,12 @@ export function Dashboard() {
             <h1>Workforce</h1>
             <p>Live worker, task, and workstation readiness.</p>
           </div>
-          <time>Refreshes every 15 seconds</time>
+          <div className="dashboard-heading-actions">
+            <time>Refreshes every 15 seconds</time>
+            <a className="primary-action" href="/?view=create-worker">
+              Create worker
+            </a>
+          </div>
         </div>
         {error && (
           <p className="dashboard-error" role="alert">

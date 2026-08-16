@@ -42,6 +42,7 @@ import {
   WORKER_REPOSITORY,
   WORKER_SERVICE,
   WORKER_DETAIL_SERVICE,
+  WORKER_CONFIGURATION_SERVICE,
 } from "./tokens.js";
 import { DomainsController } from "./domains/domains.controller.js";
 import {
@@ -52,6 +53,8 @@ import { WorkersController } from "./workers/workers.controller.js";
 import { WorkerChatController } from "./chat/chat.controller.js";
 import { WorkerDetailController } from "./worker-detail/worker-detail.controller.js";
 import { WorkerDetailService } from "./worker-detail/worker-detail.service.js";
+import { WorkerConfigurationController } from "./worker-configuration/worker-configuration.controller.js";
+import { WorkerConfigurationService } from "./worker-configuration/worker-configuration.service.js";
 
 @Injectable()
 class DatabaseLifecycle implements OnApplicationShutdown {
@@ -80,6 +83,7 @@ export class ApiModule {
         WorkersController,
         WorkerChatController,
         WorkerDetailController,
+        WorkerConfigurationController,
       ],
       providers: [
         { provide: DATABASE_SOURCE, useValue: dataSource },
@@ -183,6 +187,12 @@ export class ApiModule {
             TASK_SERVICE,
             SKILL_SERVICE,
           ],
+        },
+        {
+          provide: WORKER_CONFIGURATION_SERVICE,
+          useFactory: (source: DataSource): WorkerConfigurationService =>
+            new WorkerConfigurationService(source),
+          inject: [DATABASE_SOURCE],
         },
         DatabaseLifecycle,
       ],

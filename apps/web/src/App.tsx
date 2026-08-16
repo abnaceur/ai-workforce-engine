@@ -3,12 +3,14 @@ import type { Worker } from "@1122/worker-protocol";
 import { workforceApi, type ChatTask, type Message } from "./api.js";
 import { Dashboard } from "./Dashboard.js";
 import { WorkerDetail } from "./WorkerDetail.js";
+import { WorkerWizard } from "./WorkerWizard.js";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function App() {
   const query = new URLSearchParams(window.location.search);
+  if (query.get("view") === "create-worker") return <WorkerWizard />;
   if (query.get("view") === "worker") return <WorkerDetail />;
   if (query.get("view") === "chat" || query.has("conversation"))
     return <WorkerChat />;
