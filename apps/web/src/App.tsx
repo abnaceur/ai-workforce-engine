@@ -5,6 +5,8 @@ import { Dashboard } from "./Dashboard.js";
 import { WorkerDetail } from "./WorkerDetail.js";
 import { WorkerWizard } from "./WorkerWizard.js";
 import { WorkerRecruitment } from "./WorkerRecruitment.js";
+import { CodexSettings } from "./CodexSettings.js";
+import { AvatarConversation } from "./AvatarConversation.js";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -13,6 +15,8 @@ export function App() {
   const query = new URLSearchParams(window.location.search);
   if (query.get("view") === "create-worker") return <WorkerWizard />;
   if (query.get("view") === "recruit-worker") return <WorkerRecruitment />;
+  if (query.get("view") === "settings") return <CodexSettings />;
+  if (query.get("view") === "voice") return <AvatarConversation />;
   if (query.get("view") === "worker") return <WorkerDetail />;
   if (query.get("view") === "chat" || query.has("conversation"))
     return <WorkerChat />;
@@ -117,7 +121,7 @@ export function WorkerChat({
           ...current.filter(({ id }) => id !== result.task.id),
           result.task,
         ]);
-      else setPendingResponse(true);
+      else setPendingResponse(result.responseStatus === "requested");
       const context = await workforceApi.context(
         worker.id,
         result.conversation.id,
@@ -138,6 +142,7 @@ export function WorkerChat({
     return (
       <main className="loading error">{error || "Worker unavailable"}</main>
     );
+  const workerLanguage = worker.languageCode ?? "en";
   const chat = (
     <section
       className={`chat-panel${embedded ? " embedded-chat" : ""}`}
@@ -165,7 +170,26 @@ export function WorkerChat({
                 })}
               </time>
             </div>
-            <p>{message.content}</p>
+            <p lang={workerLanguage} dir="auto">
+              {message.content}
+            </p>
+            {message.role === "assistant" && "speechSynthesis" in window && (
+              <button
+                className="speak-message"
+                type="button"
+                aria-label={`Speak response from ${message.author.displayName}`}
+                onClick={() => {
+                  window.speechSynthesis.cancel();
+                  const utterance = new SpeechSynthesisUtterance(
+                    message.content,
+                  );
+                  utterance.lang = workerLanguage;
+                  window.speechSynthesis.speak(utterance);
+                }}
+              >
+                Speak
+              </button>
+            )}
             {message.attachments.map((item) => (
               <span className="attachment" key={item.id}>
                 Workspace file · {item.workspaceFileId.slice(0, 8)}
@@ -216,9 +240,14 @@ export function WorkerChat({
         <textarea
           aria-label={`Message ${worker.name}`}
           placeholder={`Message ${worker.name}…`}
+          lang={workerLanguage}
+          dir="auto"
+          inputMode="text"
+          spellCheck
           value={content}
           onChange={(event) => setContent(event.target.value)}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
               event.currentTarget.form?.requestSubmit();
@@ -269,7 +298,7 @@ export function WorkerChat({
       <section className="worker-rail">
         {worker.avatarId === "mounir" ? (
           <img
-            src="/avatars/mounir/thumbnail/mounir.webp"
+            src="/avatars/mounir/previews/front.png"
             alt={`${worker.name} avatar`}
           />
         ) : (

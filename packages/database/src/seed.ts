@@ -1,7 +1,13 @@
-import type { DataSource } from "typeorm";
+import type { AvatarManifest } from "@1122/avatar-protocol";
+import type { DataSource, EntityManager } from "typeorm";
 import {
+  AMARA_AFRICA_AVATAR_MANIFEST,
+  KAI_1122_AVATAR_MANIFEST,
+  LAYLA_HIJAB_AVATAR_MANIFEST,
   compareAvatarVersions,
   hashAvatarManifest,
+  MAGHREB_1122_AVATAR_MANIFEST,
+  MRH_RAOUF_AVATAR_MANIFEST,
   MOUNIR_AVATAR_MANIFEST,
 } from "@1122/avatar-registry";
 
@@ -54,6 +60,69 @@ function mutationRows<Row>(result: unknown): Row[] {
   ) as Row[];
 }
 
+async function seedAdditionalAvatar(
+  manager: EntityManager,
+  manifest: AvatarManifest,
+): Promise<void> {
+  const hash = hashAvatarManifest(manifest);
+  await manager.query(
+    `INSERT INTO avatars (id, name, current_version)
+     VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
+    [manifest.id, manifest.name, manifest.version],
+  );
+  const rows = (await manager.query(
+    `SELECT current_version, deleted_at FROM avatars WHERE id = $1`,
+    [manifest.id],
+  )) as Array<{ current_version: string; deleted_at: Date | null }>;
+  const avatar = rows[0];
+  if (!avatar || avatar.deleted_at)
+    throw new Error(`System avatar seed conflicts with ${manifest.name}`);
+  const activeVersion =
+    compareAvatarVersions(avatar.current_version, manifest.version) > 0
+      ? avatar.current_version
+      : manifest.version;
+  const animations = [
+    ...new Set(
+      Object.values(manifest.animations.clipMap).filter(
+        (value): value is string => typeof value === "string",
+      ),
+    ),
+  ].sort();
+  await manager.query(
+    `INSERT INTO avatar_versions (
+       avatar_id, name, version, model_path, license, capabilities,
+       animations, face_support, viseme_support, manifest, content_hash
+     ) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9,$10::jsonb,$11)
+     ON CONFLICT (avatar_id, version) DO NOTHING`,
+    [
+      manifest.id,
+      manifest.name,
+      manifest.version,
+      manifest.model.path,
+      manifest.source.license,
+      JSON.stringify(manifest.capabilities),
+      JSON.stringify(animations),
+      manifest.capabilities.facialExpressions,
+      manifest.capabilities.visemes,
+      JSON.stringify(manifest),
+      hash,
+    ],
+  );
+  const versions = (await manager.query(
+    `SELECT content_hash FROM avatar_versions WHERE avatar_id = $1 AND version = $2`,
+    [manifest.id, manifest.version],
+  )) as Array<{ content_hash: string }>;
+  if (versions[0]?.content_hash !== hash)
+    throw new Error(
+      `System avatar seed conflicts with immutable ${manifest.name} version`,
+    );
+  await manager.query(
+    `UPDATE avatars SET name = $2, current_version = $3, updated_at = now()
+     WHERE id = $1`,
+    [manifest.id, manifest.name, activeVersion],
+  );
+}
+
 export interface SeedResult {
   readonly digitalMarketingDomainId: string;
   readonly mounirAvatarId: string;
@@ -83,17 +152,17 @@ export async function seedSystemData(
       deleted_at: Date | null;
     }>;
     const avatar = avatarRows[0];
-    if (
-      !avatar ||
-      avatar.deleted_at ||
+    if (!avatar || avatar.deleted_at)
+      throw new Error(
+        "System avatar seed conflicts with registered Moneer metadata",
+      );
+    const activeAvatarVersion =
       compareAvatarVersions(
         avatar.current_version,
         MOUNIR_AVATAR_MANIFEST.version,
-      ) < 0
-    )
-      throw new Error(
-        "System avatar seed conflicts with registered Mounir metadata",
-      );
+      ) > 0
+        ? avatar.current_version
+        : MOUNIR_AVATAR_MANIFEST.version;
     const animations = [
       ...new Set(
         Object.values(MOUNIR_AVATAR_MANIFEST.animations.clipMap).filter(
@@ -127,8 +196,23 @@ export async function seedSystemData(
     )) as Array<{ content_hash: string }>;
     if (avatarVersions[0]?.content_hash !== avatarHash)
       throw new Error(
-        "System avatar seed conflicts with immutable Mounir version",
+        "System avatar seed conflicts with immutable Moneer version",
       );
+    await manager.query(
+      `UPDATE avatars
+       SET name = $2, current_version = $3, updated_at = now()
+       WHERE id = $1`,
+      [
+        MOUNIR_AVATAR_MANIFEST.id,
+        MOUNIR_AVATAR_MANIFEST.name,
+        activeAvatarVersion,
+      ],
+    );
+    await seedAdditionalAvatar(manager, MAGHREB_1122_AVATAR_MANIFEST);
+    await seedAdditionalAvatar(manager, MRH_RAOUF_AVATAR_MANIFEST);
+    await seedAdditionalAvatar(manager, KAI_1122_AVATAR_MANIFEST);
+    await seedAdditionalAvatar(manager, LAYLA_HIJAB_AVATAR_MANIFEST);
+    await seedAdditionalAvatar(manager, AMARA_AFRICA_AVATAR_MANIFEST);
     const rows = (await manager.query(
       `
         WITH inserted AS (

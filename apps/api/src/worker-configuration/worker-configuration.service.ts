@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import type { JsonValue } from "@1122/task-protocol";
+import { generateKeyPairSync } from "node:crypto";
 import type { DataSource, EntityManager } from "typeorm";
 
 export interface CreationAvatar {
@@ -8,6 +9,7 @@ export interface CreationAvatar {
   readonly version: string;
   readonly license: string;
   readonly capabilities: Readonly<Record<string, JsonValue>>;
+  readonly thumbnail?: string;
 }
 
 export interface CreationTool {
@@ -24,12 +26,28 @@ export interface WorkerCreationCatalog {
   readonly tools: readonly CreationTool[];
 }
 
+export interface WorkerRemoteServerView {
+  readonly configured: boolean;
+  readonly publicKey?: string;
+  readonly host?: string;
+  readonly username?: string;
+  readonly reportPath?: string;
+  readonly updatedAt?: Date;
+}
+
+export interface WorkerRemoteServerInput {
+  readonly host: string;
+  readonly username: string;
+  readonly reportPath: string;
+}
+
 interface AvatarRow {
   readonly id: string;
   readonly name: string;
   readonly version: string;
   readonly license: string;
   readonly capabilities: Record<string, JsonValue>;
+  readonly thumbnail: string | null;
 }
 
 interface ToolRow {
@@ -41,6 +59,52 @@ interface ToolRow {
   readonly permissions: string[];
 }
 
+interface RemoteServerRow {
+  readonly host: string | null;
+  readonly username: string | null;
+  readonly reportPath: string | null;
+  readonly publicKey: string;
+  readonly updatedAt: Date;
+}
+
+interface SshIdentity {
+  readonly publicKey: string;
+  readonly privateKeyPem: string;
+}
+
+function mutationRows<Row>(value: unknown): Row[] {
+  if (!Array.isArray(value))
+    throw new Error("Remote server mutation returned invalid data");
+  return (
+    Array.isArray(value[0]) && typeof value[1] === "number" ? value[0] : value
+  ) as Row[];
+}
+
+function sshField(value: Buffer): Buffer {
+  const length = Buffer.allocUnsafe(4);
+  length.writeUInt32BE(value.length);
+  return Buffer.concat([length, value]);
+}
+
+export function createWorkerSshIdentity(workerId: string): SshIdentity {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const jwk = publicKey.export({ format: "jwk" });
+  if (!jwk.x) throw new Error("Generated SSH public key is unavailable");
+  const algorithm = Buffer.from("ssh-ed25519", "ascii");
+  const keyBytes = Buffer.from(jwk.x, "base64url");
+  const authorizedKey = Buffer.concat([
+    sshField(algorithm),
+    sshField(keyBytes),
+  ]).toString("base64");
+  return Object.freeze({
+    publicKey: `ssh-ed25519 ${authorizedKey} 1122-worker-${workerId}`,
+    privateKeyPem: privateKey.export({
+      format: "pem",
+      type: "pkcs8",
+    }) as string,
+  });
+}
+
 export class WorkerConfigurationService {
   constructor(private readonly source: DataSource) {}
 
@@ -49,7 +113,8 @@ export class WorkerConfigurationService {
       this.source.query(
         `SELECT avatars.id, avatars.name,
                 avatar_versions.version, avatar_versions.license,
-                avatar_versions.capabilities
+                avatar_versions.capabilities,
+                avatar_versions.manifest ->> 'thumbnail' AS thumbnail
          FROM avatars
          INNER JOIN avatar_versions
            ON avatar_versions.avatar_id = avatars.id
@@ -67,10 +132,11 @@ export class WorkerConfigurationService {
     ]);
     return Object.freeze({
       avatars: Object.freeze(
-        avatars.map((avatar) =>
+        avatars.map(({ thumbnail, ...avatar }) =>
           Object.freeze({
             ...avatar,
             capabilities: Object.freeze({ ...avatar.capabilities }),
+            ...(thumbnail ? { thumbnail } : {}),
           }),
         ),
       ),
@@ -181,12 +247,129 @@ export class WorkerConfigurationService {
     }
   }
 
+  async remoteServer(workerId: string): Promise<WorkerRemoteServerView> {
+    await this.requireWorker(this.source.manager, workerId);
+    const rows = (await this.source.query(
+      `SELECT host, username, report_path AS "reportPath",
+              public_key AS "publicKey", updated_at AS "updatedAt"
+       FROM worker_remote_servers WHERE worker_id = $1`,
+      [workerId],
+    )) as RemoteServerRow[];
+    return this.remoteServerView(rows[0]);
+  }
+
+  async ensureRemoteServerIdentity(
+    workerId: string,
+    operatorId: string,
+  ): Promise<WorkerRemoteServerView> {
+    return this.source.transaction("READ COMMITTED", async (manager) => {
+      await this.requireWorker(manager, workerId, true);
+      const existing = await this.remoteServerRow(manager, workerId);
+      if (existing) return this.remoteServerView(existing);
+      const identity = createWorkerSshIdentity(workerId);
+      const rows = (await manager.query(
+        `INSERT INTO worker_remote_servers
+           (worker_id, public_key, private_key_pem)
+         VALUES ($1, $2, $3)
+         RETURNING host, username, report_path AS "reportPath",
+                   public_key AS "publicKey", updated_at AS "updatedAt"`,
+        [workerId, identity.publicKey, identity.privateKeyPem],
+      )) as RemoteServerRow[];
+      await manager.query(
+        `INSERT INTO audit_logs
+           (actor_type, actor_id, worker_id, action, resource_type,
+            resource_id, result, metadata)
+         VALUES ('operator', $1, $2::uuid, 'worker.remote-ssh-key.generate',
+                 'worker_remote_server', ($2::uuid)::text, 'success', '{}'::jsonb)`,
+        [operatorId, workerId],
+      );
+      return this.remoteServerView(rows[0]);
+    });
+  }
+
+  async configureRemoteServer(
+    workerId: string,
+    input: WorkerRemoteServerInput,
+    operatorId: string,
+  ): Promise<WorkerRemoteServerView> {
+    return this.source.transaction("READ COMMITTED", async (manager) => {
+      await this.requireWorker(manager, workerId, true);
+      let identity = await this.remoteServerRow(manager, workerId);
+      if (!identity) {
+        const generated = createWorkerSshIdentity(workerId);
+        const rows = (await manager.query(
+          `INSERT INTO worker_remote_servers
+             (worker_id, public_key, private_key_pem)
+           VALUES ($1, $2, $3)
+           RETURNING host, username, report_path AS "reportPath",
+                     public_key AS "publicKey", updated_at AS "updatedAt"`,
+          [workerId, generated.publicKey, generated.privateKeyPem],
+        )) as RemoteServerRow[];
+        identity = rows[0];
+      }
+      if (!identity) throw new Error("Worker SSH identity was not persisted");
+      const rows = mutationRows<RemoteServerRow>(
+        await manager.query(
+          `UPDATE worker_remote_servers
+         SET host = $2, username = $3, report_path = $4
+         WHERE worker_id = $1
+         RETURNING host, username, report_path AS "reportPath",
+                   public_key AS "publicKey", updated_at AS "updatedAt"`,
+          [workerId, input.host, input.username, input.reportPath],
+        ),
+      );
+      await manager.query(
+        `INSERT INTO audit_logs
+           (actor_type, actor_id, worker_id, action, resource_type,
+            resource_id, result, metadata)
+         VALUES ('operator', $1, $2::uuid, 'worker.remote-server.configure',
+                 'worker_remote_server', ($2::uuid)::text, 'success',
+                 '{"fields":["host","username","reportPath"]}'::jsonb)`,
+        [operatorId, workerId],
+      );
+      return this.remoteServerView(rows[0]);
+    });
+  }
+
+  private async remoteServerRow(
+    manager: EntityManager,
+    workerId: string,
+  ): Promise<RemoteServerRow | undefined> {
+    const rows = (await manager.query(
+      `SELECT host, username, report_path AS "reportPath",
+              public_key AS "publicKey", updated_at AS "updatedAt"
+       FROM worker_remote_servers WHERE worker_id = $1 FOR UPDATE`,
+      [workerId],
+    )) as RemoteServerRow[];
+    return rows[0];
+  }
+
+  private remoteServerView(
+    row: RemoteServerRow | undefined,
+  ): WorkerRemoteServerView {
+    if (!row) return Object.freeze({ configured: false });
+    const configured = Boolean(row.host && row.username && row.reportPath);
+    return Object.freeze({
+      configured,
+      publicKey: row.publicKey,
+      ...(configured
+        ? {
+            host: String(row.host),
+            username: String(row.username),
+            reportPath: String(row.reportPath),
+          }
+        : {}),
+      updatedAt: row.updatedAt,
+    });
+  }
+
   private async requireWorker(
     manager: EntityManager,
     workerId: string,
+    lock = false,
   ): Promise<void> {
     const rows = (await manager.query(
-      "SELECT id FROM workers WHERE id = $1 AND deleted_at IS NULL FOR SHARE",
+      `SELECT id FROM workers WHERE id = $1 AND deleted_at IS NULL${lock ? " FOR UPDATE" : " FOR SHARE"}`,
       [workerId],
     )) as Array<{ id: string }>;
     if (!rows[0]) throw new NotFoundException("Worker was not found");

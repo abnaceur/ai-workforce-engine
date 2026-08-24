@@ -9,7 +9,12 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@1122/avatar-core": "0.1.0",
+    "@1122/avatar-protocol": "0.1.0",
+    "@1122/avatar-react": "0.1.0",
+    "@1122/avatar-three": "0.1.0",
     "@1122/worker-protocol": "0.1.0",
+    "livekit-client": "^2.22.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

@@ -1,0 +1,36 @@
+{
+  "name": "toigo_male_suit_3",
+  "author": "MargaretToigo",
+  "source": "https://static.makehumancommunity.org/assets/assetpacks/suits01.html",
+  "sourceRepository": "https://github.com/makehumancommunity/makehuman-assets",
+  "originalFile": "../source/original-suit/suit3.obj",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "commercialUse": true,
+  "modificationAllowed": true,
+  "redistributionAllowed": true,
+  "downloadedAt": "2026-08-15",
+  "modified": true,
+  "modifications": [
+    "scaled and proportionally fitted existing suit vertices to Mounir",
+    "converted the existing MakeHuman A-pose sleeves to Mounir's T-pose",
+    "separated existing loose jacket, shirt, tie, trouser, cuff, and button regions for weighting",
+    "bound existing garment regions to Mounir's canonical armature",
+    "corrected the existing sleeve and cuff rest-pose alignment without changing topology",
+    "masked body faces hidden beneath the outfit in the derived character only",
+    "converted source materials to WebGL-compatible PBR materials",
+    "resized runtime textures to at most 1024 pixels",
+    "exported a glTF 2.0 GLB"
+  ],
+  "sha256": "1412a998988f19696e00637afd69e64499d727a0c6ab7527f8713129990f0e43",
+  "componentAssets": [
+    {
+      "name": "shoes01",
+      "author": "MakeHuman system asset authors",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html",
+      "originalFile": "../source/original-shoes/shoes01.obj",
+      "license": "CC0-1.0",
+      "sha256": "eac355a842a8eb8ae2f09fac8dd18a877a24ef2521ed2d6bf38559b42ce4b49a"
+    }
+  ]
+}

@@ -292,7 +292,7 @@ export function WorkerWizard() {
                   onClick={() => update({ avatarId: avatar.id })}
                 >
                   {avatar.id === "mounir" && (
-                    <img src="/avatars/mounir/thumbnail/mounir.webp" alt="" />
+                    <img src="/avatars/mounir/previews/front.png" alt="" />
                   )}
                   <strong>{avatar.name}</strong>
                   <span>

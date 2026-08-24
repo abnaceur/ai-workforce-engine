@@ -49,6 +49,38 @@ const stateClipName = (value: string) =>
       .pop() ?? value,
   );
 
+const LIGHT_COMPLEXION_CACHE_KEY = "1122-light-complexion-v1";
+
+function applyLightComplexion(material: THREE.Material): void {
+  if (!(material instanceof THREE.MeshStandardMaterial) || !material.map)
+    return;
+  const name = normalizeName(material.name);
+  if (!name.includes("body") && !name.includes("head")) return;
+  // Male_Adult_16 already has the requested natural fair complexion. Keep the
+  // authored skin tones intact instead of applying the legacy Mounir tint.
+  if (name.includes("m019")) return;
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `#include <map_fragment>
+#ifdef USE_MAP
+  // Preserve the suit, shirt, hair, eyes, and texture detail while moving only
+  // warm skin pixels toward a lighter neutral complexion.
+  float skinRed = smoothstep(0.018, 0.13, diffuseColor.r - diffuseColor.g);
+  float skinWarm = smoothstep(0.008, 0.095, diffuseColor.g - diffuseColor.b);
+  float skinValue = smoothstep(0.13, 0.48, diffuseColor.r);
+  float skinMask = clamp(skinRed * skinWarm * skinValue, 0.0, 1.0);
+  vec3 lightComplexion = vec3(0.78, 0.49, 0.35);
+  diffuseColor.rgb = mix(diffuseColor.rgb, lightComplexion, skinMask * 0.72);
+#endif`,
+    );
+  };
+  material.customProgramCacheKey = () => LIGHT_COMPLEXION_CACHE_KEY;
+  material.needsUpdate = true;
+}
+
 export class ThreeAvatarAdapter implements AvatarAdapter {
   #container?: HTMLElement;
   #callbacks?: AvatarAdapterCallbacks;
@@ -81,13 +113,22 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   #emotion: AvatarEmotion = "neutral";
   #expression: AvatarExpression = "neutral";
   #lookTarget = new THREE.Vector3(0, 1.55, 2);
+  #trackCamera = true;
   #cameraTarget = new THREE.Vector3(0, 1.15, 0);
   #cameraGoal = new THREE.Vector3(...CAMERA_PRESETS["full-body"].position);
   #cameraTargetGoal = new THREE.Vector3(...CAMERA_PRESETS["full-body"].target);
   #visemes = new Map<Viseme, number>();
-  #gesture?: { name: AvatarGesture; elapsed: number; duration: number };
+  #gesture?: {
+    name: AvatarGesture;
+    elapsed: number;
+    duration: number;
+    clipDriven: boolean;
+  };
   #gazeYaw = 0;
   #gazePitch = 0;
+  #gazeDrift = new THREE.Vector2();
+  #gazeDriftGoal = new THREE.Vector2();
+  #nextGazeShift = 0.8 + Math.random() * 1.4;
   #blinkElapsed = 0;
   #nextBlink = 2 + Math.random() * 2.5;
   #elapsed = 0;
@@ -184,6 +225,10 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
           if (node instanceof THREE.SkinnedMesh) this.#skinnedMeshCount += 1;
           if (node.morphTargetDictionary && node.morphTargetInfluences)
             this.#morphMeshes.push(node as MorphMesh);
+          const materials = Array.isArray(node.material)
+            ? node.material
+            : [node.material];
+          materials.forEach(applyLightComplexion);
         }
       });
       const adaptation = createSkeletonAdapter(manifest.skeleton.adapter).adapt(
@@ -283,24 +328,49 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
 
   playGesture(gesture: AvatarGesture): void {
     const clip = this.#findClip(gesture);
-    if (clip && this.#mixer) {
+    const useSubtleOverlay =
+      this.#manifest?.animations.additiveGestures?.includes(gesture) ?? false;
+    if (clip && this.#mixer && !useSubtleOverlay) {
       const action = this.#mixer.clipAction(clip);
+      if (action === this.#currentAction) {
+        this.#gestureAction?.fadeOut(0.15);
+        this.#gestureAction = undefined;
+        this.#gesture = {
+          name: gesture,
+          elapsed: 0,
+          duration: gesture === "present" ? 1.8 : 1.35,
+          clipDriven: true,
+        };
+        return;
+      }
       action.reset().setLoop(THREE.LoopOnce, 1).fadeIn(0.2).play();
       action.clampWhenFinished = true;
       this.#gestureAction?.fadeOut(0.15);
       this.#gestureAction = action;
       const duration = clip.duration;
-      this.#gesture = { name: gesture, elapsed: 0, duration };
+      this.#gesture = {
+        name: gesture,
+        elapsed: 0,
+        duration,
+        clipDriven: true,
+      };
       return;
     }
-    this.#gesture = { name: gesture, elapsed: 0, duration: 1.35 };
+    this.#gesture = {
+      name: gesture,
+      elapsed: 0,
+      duration: gesture === "explain" || gesture === "present" ? 1.8 : 1.35,
+      clipDriven: false,
+    };
   }
 
   lookAt(target: LookTarget): void {
     if (typeof target === "object") {
+      this.#trackCamera = false;
       this.#lookTarget.set(target.x, target.y, target.z);
       return;
     }
+    this.#trackCamera = target === "camera" || target === "user";
     if (target === "left") this.#lookTarget.set(-1.25, 1.45, 1.4);
     else if (target === "right" || target === "screen")
       this.#lookTarget.set(1.25, 1.45, 1.4);
@@ -450,6 +520,8 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
           if (normalizeName(expressionName) === normalized)
             desired = Math.max(desired, value);
         if (
+          normalized === normalizeName("eyeBlinkLeft") ||
+          normalized === normalizeName("eyeBlinkRight") ||
           normalized === normalizeName("eyesBlinkLeft") ||
           normalized === normalizeName("eyesBlinkRight")
         )
@@ -465,13 +537,13 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
         )
           desired = Math.max(desired, Math.max(0, this.#gazePitch) * 1.8);
         if (
-          normalized === normalizeName("eyeLookOutLeft") ||
-          normalized === normalizeName("eyeLookInRight")
+          normalized === normalizeName("eyeLookInLeft") ||
+          normalized === normalizeName("eyeLookOutRight")
         )
           desired = Math.max(desired, Math.max(0, this.#gazeYaw) * 1.5);
         if (
-          normalized === normalizeName("eyeLookInLeft") ||
-          normalized === normalizeName("eyeLookOutRight")
+          normalized === normalizeName("eyeLookOutLeft") ||
+          normalized === normalizeName("eyeLookInRight")
         )
           desired = Math.max(desired, Math.max(0, -this.#gazeYaw) * 1.5);
         for (const [viseme, weight] of this.#visemes)
@@ -550,19 +622,26 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     const head = this.#bones.get(normalizeName("head"));
     const neck = this.#bones.get(normalizeName("neck"));
     if (!head || !this.#root) return;
+    if (this.#trackCamera) this.#lookTarget.copy(this.#camera.position);
+    if (this.#elapsed >= this.#nextGazeShift) {
+      const thinking = this.#state === "thinking";
+      this.#gazeDriftGoal.set(
+        (Math.random() - 0.5) * (thinking ? 0.15 : 0.035),
+        (Math.random() - 0.5) * (thinking ? 0.08 : 0.024),
+      );
+      this.#nextGazeShift = this.#elapsed + 0.75 + Math.random() * 1.8;
+    }
+    this.#gazeDrift.lerp(this.#gazeDriftGoal, Math.min(1, delta * 8));
     const world = new THREE.Vector3();
     head.getWorldPosition(world);
     const direction = this.#lookTarget.clone().sub(world).normalize();
-    const saccade =
-      Math.sin(this.#elapsed * 0.83) * 0.009 +
-      Math.sin(this.#elapsed * 1.91) * 0.004;
     const yaw = THREE.MathUtils.clamp(
-      Math.atan2(direction.x, direction.z) + saccade,
+      Math.atan2(direction.x, direction.z) + this.#gazeDrift.x,
       -Math.PI / 4,
       Math.PI / 4,
     );
     const pitch = THREE.MathUtils.clamp(
-      -Math.asin(direction.y) + saccade * 0.4,
+      -Math.asin(direction.y) + this.#gazeDrift.y,
       -THREE.MathUtils.degToRad(20),
       THREE.MathUtils.degToRad(20),
     );
@@ -603,28 +682,12 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
         alpha,
       );
     }
-    for (const eyeName of ["LeftEye", "RightEye"]) {
-      const normalized = normalizeName(eyeName);
-      const eye = this.#bones.get(normalized);
-      const eyeRest = this.#boneRest.get(normalized);
-      if (!eye) continue;
-      eye.rotation.y = THREE.MathUtils.lerp(
-        eye.rotation.y,
-        (eyeRest?.y ?? 0) + yaw * 0.55,
-        alpha,
-      );
-      eye.rotation.x = THREE.MathUtils.lerp(
-        eye.rotation.x,
-        (eyeRest?.x ?? 0) + pitch * 0.55,
-        alpha,
-      );
-    }
   }
 
   #updateGesture(delta: number): void {
     if (!this.#gesture) return;
     this.#gesture.elapsed += delta;
-    this.#applyAdditiveGesture(this.#gesture);
+    if (!this.#gesture.clipDriven) this.#applyAdditiveGesture(this.#gesture);
     if (this.#gesture.elapsed >= this.#gesture.duration) {
       const gesture = this.#gesture.name;
       this.#gesture = undefined;
@@ -638,6 +701,7 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     name: AvatarGesture;
     elapsed: number;
     duration: number;
+    clipDriven: boolean;
   }): void {
     const t = gesture.elapsed / gesture.duration;
     const envelope = Math.sin(Math.min(1, t) * Math.PI);

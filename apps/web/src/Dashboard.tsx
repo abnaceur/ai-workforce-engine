@@ -56,6 +56,7 @@ export function Dashboard() {
         </a>
         <span>AI Workforce</span>
         <nav>Workforce overview</nav>
+        <a href="/?view=settings">Settings</a>
         <button aria-label="Refresh workforce" onClick={() => void refresh()}>
           ↻
         </button>
@@ -96,8 +97,11 @@ export function Dashboard() {
               key={worker.id}
             >
               <div className="worker-portrait">
-                {worker.avatarId === "mounir" ? (
-                  <img src="/avatars/mounir/thumbnail/mounir.webp" alt="" />
+                {worker.avatarId ? (
+                  <img
+                    src={`/avatars/${worker.avatarId}/previews/front.png`}
+                    alt=""
+                  />
                 ) : (
                   <span>{worker.name.slice(0, 2).toUpperCase()}</span>
                 )}

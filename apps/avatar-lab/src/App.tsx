@@ -17,9 +17,9 @@ import { MeetingVideoPreview } from "./MeetingVideoPreview";
 
 const mounir: WorkerDefinition = {
   id: "digital-marketing-agent",
-  name: "Mounir",
+  name: "Moneer",
   role: "Digital Marketing Agent",
-  avatar: { id: "mounir", model: "/avatars/mounir/base/mounir-base.glb" },
+  avatar: { id: "mounir", outfit: "white-thobe" },
 };
 
 const STATES: AvatarState[] = [
@@ -98,7 +98,9 @@ function MounirPage() {
             ? `Connected · ${event.validation.compatibilityLevel}`
             : "Validation issues",
         );
-        log(`Mounir V0 loaded · ${event.validation.animations.count} clips`);
+        log(
+          `Moneer White Thobe Avatar v3 loaded · ${event.validation.animations.count} clips`,
+        );
       } else if (event.type === "avatar.state.changed") {
         setStateValue(event.to);
         log(`${label(event.from)} → ${label(event.to)}`);
@@ -163,8 +165,8 @@ function MounirPage() {
       <section className="workspace">
         <div className="stage-panel">
           <div className="stage-meta">
-            <span>Quaternius character runtime</span>
-            <span>MOUNIR V0</span>
+            <span>RocketBox realistic character runtime</span>
+            <span>CASUAL HUMAN V2</span>
           </div>
           <div className="stage-grid" />
           <AvatarRuntime
@@ -194,7 +196,7 @@ function MounirPage() {
           <div className="identity-card">
             <div className="avatar-index">01</div>
             <div>
-              <h1>Mounir</h1>
+              <h1>Moneer</h1>
               <p>AI Digital Marketing Agent</p>
             </div>
             <span className="identity-tag">
@@ -202,7 +204,7 @@ function MounirPage() {
             </span>
           </div>
           <div className="stage-hint">
-            Official CC0 base <span>•</span> Transparent WebGL
+            Official MIT model <span>•</span> Transparent WebGL
           </div>
         </div>
 
@@ -210,7 +212,7 @@ function MounirPage() {
           <div className="controls-heading">
             <div>
               <span>Developer controls</span>
-              <h2>Direct Mounir</h2>
+              <h2>Direct Moneer</h2>
             </div>
             <a className="validator-link" href="/avatar-lab/validator">
               Validator
@@ -303,7 +305,7 @@ function MounirPage() {
             label="FPS"
             good={fps >= 30}
           />
-          <Metric value="10.1 MB" label="Base GLB" />
+          <Metric value="12.3 MB" label="Runtime GLB" />
           <Metric
             value={String(validation?.animations.count ?? "—")}
             label="Embedded clips"
@@ -355,8 +357,8 @@ function ValidatorPage() {
           <span>1122 avatar validation</span>
           <h1>Inspect a character</h1>
           <p>
-            Check a GLB against the Quaternius mapping and 1122 Avatar L1 body
-            standard.
+            Check a GLB against the 1122 humanoid, facial, and speech-morph
+            standards.
           </p>
         </div>
         <label className="drop-zone">
@@ -428,7 +430,7 @@ function ValidatorPage() {
           </div>
         )}
         <a className="back-link" href="/avatar-lab/mounir">
-          ← Back to Mounir
+          ← Back to Moneer
         </a>
       </section>
     </main>
@@ -478,7 +480,7 @@ function CapabilityList({
   ];
   return (
     <div className="capabilities">
-      <div className="section-label">Mounir V0 capabilities</div>
+      <div className="section-label">Moneer V3 capabilities</div>
       {rows.map(([name, enabled]) => (
         <div key={name}>
           <span>{name}</span>

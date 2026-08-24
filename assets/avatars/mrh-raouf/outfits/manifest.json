@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "default": "black-embroidered",
+  "outfits": {
+    "black-embroidered": {
+      "id": "black-embroidered",
+      "name": "Black Hooded Embroidered Garment",
+      "model": "/avatars/mrh-raouf/outfits/black-embroidered/avatar.glb",
+      "characterModel": "/avatars/mrh-raouf/outfits/black-embroidered/avatar.glb",
+      "type": "complete-character",
+      "license": "MIT",
+      "source": "Microsoft RocketBox Male_Adult_17_facial adapted to the Raouf reference",
+      "enabled": true,
+      "active": true
+    }
+  }
+}

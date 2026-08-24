@@ -11,10 +11,19 @@ describe("OutfitManager", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("keeps the base avatar unchanged when the wardrobe is empty", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
-      schemaVersion: "1.0",
-      outfits: {},
-    }), { status: 200, headers: { "content-type": "application/json" } })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              schemaVersion: "1.0",
+              outfits: {},
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    );
 
     const resolved = await new OutfitManager().resolve(baseAvatar);
 
@@ -23,36 +32,71 @@ describe("OutfitManager", () => {
   });
 
   it("resolves an active licensed outfit to its complete character GLB", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
-      schemaVersion: "1.0",
-      default: "formal-suit-01",
-      outfits: {
-        "formal-suit-01": {
-          model: "/avatars/mounir/production/mounir-formal-suit-01.glb",
-          characterModel: "/avatars/mounir/production/mounir-formal-suit-01.glb",
-          type: "adapted-existing-geometry",
-          license: "CC0-1.0",
-          source: "MakeHuman system assets",
-          active: true,
-        },
-      },
-    }), { status: 200, headers: { "content-type": "application/json" } })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              schemaVersion: "1.0",
+              default: "business",
+              outfits: {
+                business: {
+                  id: "business",
+                  name: "Business Suit",
+                  model: "/avatars/mounir/outfits/business/suit.glb",
+                  characterModel: "/avatars/mounir/outfits/business/suit.glb",
+                  type: "adapted-existing-geometry",
+                  license: "CC0-1.0",
+                  source: "MakeHuman suits01",
+                  enabled: true,
+                  active: true,
+                },
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    );
 
-    const resolved = await new OutfitManager().resolve(baseAvatar, "formal-suit-01");
+    const resolved = await new OutfitManager().resolve(baseAvatar, "business");
 
-    expect(resolved.model.path).toBe("/avatars/mounir/production/mounir-formal-suit-01.glb");
+    expect(resolved.model.path).toBe(
+      "/avatars/mounir/outfits/business/suit.glb",
+    );
     expect(baseAvatar.model.path).toBe("/avatars/mounir/base/mounir-base.glb");
   });
 
   it("rejects inactive defaults and traversal-shaped model paths", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
-      schemaVersion: "1.0",
-      default: "unsafe",
-      outfits: {
-        unsafe: { model: "/avatars/../secret.glb", characterModel: "/avatars/../secret.glb", type: "asset", license: "unknown", source: "test", active: false },
-      },
-    }), { status: 200 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              schemaVersion: "1.0",
+              default: "unsafe",
+              outfits: {
+                unsafe: {
+                  id: "unsafe",
+                  name: "Unsafe",
+                  model: "/avatars/../secret.glb",
+                  characterModel: "/avatars/../secret.glb",
+                  type: "asset",
+                  license: "unknown",
+                  source: "test",
+                  enabled: false,
+                  active: false,
+                },
+              },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
 
-    await expect(new OutfitManager().resolve(baseAvatar, "unsafe")).rejects.toThrow("Invalid avatar manifest");
+    await expect(
+      new OutfitManager().resolve(baseAvatar, "unsafe"),
+    ).rejects.toThrow("Invalid avatar manifest");
   });
 });

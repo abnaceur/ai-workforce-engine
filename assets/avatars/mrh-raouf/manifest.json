@@ -1,0 +1,94 @@
+{
+  "schemaVersion": "1.0",
+  "id": "mrh-raouf",
+  "name": "MrH — Raouf",
+  "version": "1.0.0",
+  "workerRole": "student-life",
+  "source": {
+    "provider": "Microsoft RocketBox with 42 Abu Dhabi likeness reference",
+    "asset": "Male_Adult_17_facial adapted to Raouf reference",
+    "license": "MIT",
+    "urls": [
+      "https://github.com/microsoft/Microsoft-Rocketbox",
+      "https://42abudhabi.ae/meet-the-team/",
+      "https://42abudhabi.ae/wp-content/uploads/2023/10/0G2A5895.jpeg"
+    ]
+  },
+  "model": {
+    "path": "/avatars/mrh-raouf/outfits/black-embroidered/avatar.glb",
+    "rig": "1122-humanoid-v1"
+  },
+  "skeleton": {
+    "adapter": "1122",
+    "boneMap": {
+      "root": "root",
+      "hips": "pelvis",
+      "spine": "spine_01",
+      "chest": "spine_03",
+      "neck": "neck_01",
+      "head": "Head",
+      "leftShoulder": "clavicle_l",
+      "leftUpperArm": "upperarm_l",
+      "leftLowerArm": "lowerarm_l",
+      "leftHand": "hand_l",
+      "rightShoulder": "clavicle_r",
+      "rightUpperArm": "upperarm_r",
+      "rightLowerArm": "lowerarm_r",
+      "rightHand": "hand_r",
+      "leftUpperLeg": "thigh_l",
+      "leftLowerLeg": "calf_l",
+      "leftFoot": "foot_l",
+      "rightUpperLeg": "thigh_r",
+      "rightLowerLeg": "calf_r",
+      "rightFoot": "foot_r"
+    }
+  },
+  "animations": {
+    "crossfadeMs": 300,
+    "clipMap": {
+      "entering": "Idle_Loop",
+      "idle": "Idle_Loop",
+      "listening": "Listening_Loop",
+      "thinking": "Thinking",
+      "speaking": "Idle_Talking_Loop",
+      "presenting": "Interact",
+      "walking": "Walk_Formal_Loop",
+      "sitting": "Sitting_Idle_Loop",
+      "exiting": "Idle_Loop",
+      "listen": "Listening_Loop",
+      "think": "Thinking",
+      "speak": "Idle_Talking_Loop",
+      "explain": "Interact",
+      "present": "Interact",
+      "agree": "Agree",
+      "disagree": "Disagree",
+      "success": "Success",
+      "walk": "Walk_Formal_Loop",
+      "sit": "Sitting_Enter"
+    },
+    "additiveGestures": []
+  },
+  "capabilities": {
+    "body": true,
+    "humanoidRig": true,
+    "animations": true,
+    "gestures": true,
+    "headTracking": true,
+    "eyeTracking": true,
+    "facialExpressions": true,
+    "visemes": true,
+    "speech": true
+  },
+  "clothing": {
+    "profile": "1122-clothing-v1",
+    "canonicalArmature": "1122-humanoid-v1",
+    "restPose": "a-pose",
+    "singleArmature": true,
+    "slots": ["upper-body", "lower-body", "feet"]
+  },
+  "appearance": { "adapter": "native" },
+  "defaultOutfit": "black-embroidered",
+  "thumbnail": "/avatars/mrh-raouf/thumbnail/mrh-raouf.png",
+  "defaultState": "idle",
+  "camera": { "defaultDistance": 4.25, "defaultMode": "full-body" }
+}

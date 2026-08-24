@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0",
+  "id": "mounir",
+  "name": "Moneer",
+  "role": "AI Digital Marketing Worker",
+  "baseModel": "./outfits/white-thobe/avatar.glb",
+  "outfit": {
+    "id": "white-thobe",
+    "name": "White Thobe",
+    "model": "./outfits/white-thobe/avatar.glb",
+    "source": "Microsoft RocketBox Male_Adult_21_facial authored white thobe and keffiyeh",
+    "license": "MIT",
+    "enabled": true
+  },
+  "runtimeModel": "./runtime/mounir.glb"
+}

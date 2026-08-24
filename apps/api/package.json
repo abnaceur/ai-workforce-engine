@@ -9,7 +9,9 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@1122/agent-runtime": "0.1.0",
     "@1122/chat": "0.1.0",
+    "@1122/codex-adapter": "0.1.0",
     "@1122/config": "0.1.0",
     "@1122/conversations": "0.1.0",
     "@1122/database": "0.1.0",
@@ -28,6 +30,7 @@
     "@nestjs/platform-express": "^11.2.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "livekit-server-sdk": "^2.17.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typeorm": "^1.1.0"

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "id": "polo",
+  "name": "1122 Polo and Jeans",
+  "model": "./avatar.glb",
+  "license": "MIT",
+  "enabled": true,
+  "source": "Microsoft RocketBox: Male_Adult_16_facial with 1122 polo treatment",
+  "metadata": "../../source/rocketbox/SOURCE.md"
+}

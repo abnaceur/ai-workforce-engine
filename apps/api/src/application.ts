@@ -17,6 +17,18 @@ import { ChatErrorFilter } from "./chat/chat-error.filter.js";
 import { RecruitmentErrorFilter } from "./recruitment/recruitment-error.filter.js";
 import { WorkerTemplateErrorFilter } from "./worker-templates/worker-template-error.filter.js";
 import { MarketingResearchErrorFilter } from "./marketing/marketing-error.filter.js";
+import { CodexChatErrorFilter } from "./codex/codex-error.filter.js";
+import { AgentIntegrationErrorFilter } from "./agent-integrations/agent-integration-error.filter.js";
+import type {
+  CodexChatRuntimeBundle,
+  CodexSettingsService,
+} from "./codex/codex-chat.js";
+import type { DigitalMarketingAgentClient } from "./agent-integrations/digital-marketing.client.js";
+import type { SpeechTranscriptionConfiguration } from "./speech/speech-transcription.js";
+import type { WebSpeechSynthesisConfiguration } from "./speech/speech-synthesis.js";
+import { SpeechTranscriptionErrorFilter } from "./speech/speech-error.filter.js";
+import type { LiveKitVoiceConfiguration } from "./voice/livekit-voice.js";
+import { RealtimeVoiceErrorFilter } from "./voice/livekit-voice-error.filter.js";
 
 export interface ApiApplicationOptions {
   readonly logger?: false;
@@ -24,6 +36,13 @@ export interface ApiApplicationOptions {
   readonly realtimeSecret?: string;
   readonly skillsRoot?: string;
   readonly runtimeProfileIds?: readonly string[];
+  readonly codexChat?: CodexChatRuntimeBundle & {
+    readonly settings?: CodexSettingsService;
+  };
+  readonly digitalMarketingClient?: DigitalMarketingAgentClient;
+  readonly speechTranscription?: SpeechTranscriptionConfiguration;
+  readonly speechSynthesis?: WebSpeechSynthesisConfiguration;
+  readonly liveKitVoice?: LiveKitVoiceConfiguration;
 }
 
 interface AccessRequest {
@@ -53,6 +72,11 @@ export async function createApiApplication(
       eventBus,
       options.skillsRoot ?? resolve(process.cwd(), "skills"),
       options.runtimeProfileIds ?? ["codex-default"],
+      options.codexChat,
+      options.digitalMarketingClient,
+      options.speechTranscription,
+      options.speechSynthesis,
+      options.liveKitVoice,
     ),
     {
       ...(options.logger === undefined ? {} : { logger: options.logger }),
@@ -97,6 +121,10 @@ export async function createApiApplication(
     }),
   );
   app.useGlobalFilters(
+    new RealtimeVoiceErrorFilter(),
+    new SpeechTranscriptionErrorFilter(),
+    new AgentIntegrationErrorFilter(),
+    new CodexChatErrorFilter(),
     new MarketingResearchErrorFilter(),
     new WorkerTemplateErrorFilter(),
     new RecruitmentErrorFilter(),

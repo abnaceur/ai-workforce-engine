@@ -120,7 +120,7 @@ export function MeetingVideoPreview({
       <video
         ref={videoRef}
         data-testid="meeting-avatar-video"
-        aria-label="Remote meeting participant view of Mounir"
+        aria-label="Remote meeting participant view of Moneer"
         autoPlay
         muted
         playsInline

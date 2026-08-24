@@ -8,5 +8,11 @@
     "types": ["vite/client"]
   },
   "include": ["src"],
-  "references": [{ "path": "../../packages/worker-protocol" }]
+  "references": [
+    { "path": "../../packages/avatar-core" },
+    { "path": "../../packages/avatar-protocol" },
+    { "path": "../../packages/avatar-react" },
+    { "path": "../../packages/avatar-three" },
+    { "path": "../../packages/worker-protocol" }
+  ]
 }

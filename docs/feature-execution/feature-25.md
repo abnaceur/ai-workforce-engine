@@ -8,7 +8,8 @@ COMPLETE
 
 - Preserved the existing avatar protocol, controller, Three.js adapter, skeleton, and animation mixer
 - Preserved an untouched reversible Mounir base GLB
-- Selected existing MakeHuman `male_casualsuit06` and `shoes01` CC0 geometry
+- Replaced the incomplete casual outfit with the existing complete MakeHuman
+  `toigo_male_suit_3` and `shoes01` CC0 assets
 - Recorded source, download, license, and modification provenance
 - Added a reproducible Blender import, fit, weight, masking, validation, render, and export pipeline
 - Bound the outfit to Mounir's single existing 65-bone armature
@@ -17,7 +18,7 @@ COMPLETE
 - Added sitting semantics while retaining all existing runtime contracts
 - Preserved eight embedded idle, talk, interaction, walk, and sitting clips
 - Added strict wardrobe parsing and inactive/traversal-shaped asset rejection
-- Added deterministic visual baselines for 14 identity, camera, and pose views
+- Added 33 static, animation, gesture, and extreme-pose validation renders
 
 ## Tests added
 
@@ -36,17 +37,16 @@ COMPLETE
 ## Validation
 
 ```text
-npm audit --audit-level=moderate PASS (0 vulnerabilities)
 npm run lint                   PASS
 npm run typecheck              PASS
-npm run test                   PASS (23 files, 99 tests)
-npm run test:integration       PASS (13 files, 58 tests; production GLB and licenses included)
-npm run build                  PASS (27 workspaces; active 12.23 MiB outfit copied)
-npm run test:e2e               PASS (2 Chromium tests)
-npm run avatar:validate        PASS (15 structural/asset checks)
-npm run avatar:visual          PASS (14 deterministic views)
-manual contact-sheet review    PASS
-npm run verify                 PASS
+npm run avatar:build:mounir    PASS (licensed source to GLB and 33 renders)
+npm run avatar:validate:mounir PASS (30,075 triangles; 15.37 MB; 8 clips)
+npm run avatar:visual          PASS (14 deterministic baselines)
+npm test                       PASS (48 files; 201 tests)
+npm run test:integration       PASS (28 files; 86 tests)
+npm run build                  PASS (all workspaces; business GLB bundled)
+npm run test:e2e               PASS (9 Chromium tests)
+manual pose review             PASS
 ```
 
 ## Result

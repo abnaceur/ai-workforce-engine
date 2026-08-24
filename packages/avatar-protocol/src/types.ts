@@ -131,13 +131,44 @@ export interface WorkerDefinition {
   avatar: { id: string; model?: string; outfit?: string };
 }
 
-export interface AvatarOutfitDefinition {
+export type AssetLicense =
+  | "CC0-1.0"
+  | "CC-BY-4.0"
+  | "MIT"
+  | "Apache-2.0"
+  | "BSD-2-Clause"
+  | "BSD-3-Clause";
+
+export interface AvatarOutfit {
+  id: string;
+  name: string;
   model: string;
+  license: AssetLicense;
+  enabled: boolean;
+}
+
+export interface AvatarOutfitDefinition extends AvatarOutfit {
   characterModel: string;
   type: string;
-  license: string;
   source: string;
   active: boolean;
+}
+
+export interface ThirdPartyAssetMetadata {
+  name: string;
+  author?: string;
+  source: string;
+  sourceRepository?: string;
+  originalFile: string;
+  license: AssetLicense;
+  licenseUrl: string;
+  commercialUse: boolean;
+  modificationAllowed: boolean;
+  redistributionAllowed: boolean;
+  downloadedAt: string;
+  modified: boolean;
+  modifications?: string[];
+  sha256?: string;
 }
 
 export interface AvatarOutfitManifest {

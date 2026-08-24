@@ -43,9 +43,8 @@ IFrame External API in an isolated Playwright browser context. The adapter:
 - closes both browser context and process when leaving.
 
 The runtime starts muted and with video stopped. A coordinator permission check
-must succeed before either track can be enabled. Screen capture is separately
-disabled by default even when the provider supports it; Feature 54 adds the
-approved share-target pipeline.
+must succeed before either track can be enabled. Screen capture remains disabled
+unless both the provider and an exact approved share-target registry enable it.
 
 The integration suite starts an anonymous, repository-owned four-service Jitsi
 10978 environment (web, Prosody, Jicofo, and JVB). Service passwords are random
@@ -78,9 +77,10 @@ emit provider-neutral `meeting.joined` and `meeting.left` events.
 
 ## Current boundary
 
-Feature 50 supplies a real controlled Jitsi session and provider controls. The
-avatar canvas track, approved screen sharing, and turn management are separate
-layers added by Features 53–55.
+Feature 50 supplies a real controlled Jitsi session and provider controls.
+Features 51–54 add audio, turn arbitration, avatar camera video, and approved
+screen sharing as independent layers. Presentation-mode orchestration remains a
+separate Feature 55 concern.
 
 ## Meeting audio pipeline
 
@@ -147,3 +147,29 @@ track is live. The browser acceptance test requires a live remote track, three
 decoded frames, and a valid adaptive 16:9 participant video before considering
 the feature operational. The UI separately verifies that publication begins at
 the requested 1280×720 profile.
+
+## Approved screen sharing
+
+`@1122/meeting-screen-share` is the fail-closed target and frame boundary. An
+operator must register an exact source ID, source kind, owning worker, enabled
+state, classification, and frame factory. Only `shareable` targets authorize;
+`protected`, disabled, missing, kind-mismatched, and cross-worker targets are
+indistinguishable denials. The meeting coordinator also requires the independent
+`meeting.screen.share` permission before consulting this target policy. Without
+a configured source authorizer, every screen target is denied.
+
+The registry supports workstation desktops, worker browsers, presentations, and
+specific applications through the same frame-source contract. The workstation
+factory opens the authenticated short-lived stream from Feature 48, rate-limits
+reads, validates ownership, target, media type, dimensions, byte limits, and
+timestamps, and stops the stream on close. Provider credentials never enter a
+source ID or frame.
+
+When Jitsi sharing starts, its isolated browser requests the first approved
+frame before enabling the provider track. Frames render onto a full-window
+canvas titled for Chromium's preapproved capture source, and Jitsi's supported
+share command publishes that surface. Malformed frames, protected targets,
+source failure, and capture-selection failure all fail closed with redacted
+errors. Ending the share aborts the frame pump, stops the manager stream, removes
+the surface, and confirms the Jitsi share state. Typed start/stop events contain
+only IDs and target kind.

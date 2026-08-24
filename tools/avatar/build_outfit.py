@@ -1,4 +1,7 @@
-"""Build Mounir's production outfit from verified existing MakeHuman geometry."""
+"""Deprecated pre-business-outfit builder retained for historical rebuilds.
+
+Use ``build_mounir.py`` for the active complete-suit pipeline.
+"""
 
 from __future__ import annotations
 

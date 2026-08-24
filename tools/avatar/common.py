@@ -76,7 +76,10 @@ def mark_makehuman_sleeves(garment: bpy.types.Object) -> int:
     indices = []
     for vertex in garment.data.vertices:
         world = garment.matrix_world @ vertex.co
-        if abs(world.x) > 1.2 and world.z > 2.5:
+        # Formal MakeHuman suit sleeves end slightly below source Z=2.5. The
+        # authored trouser region ends below Z=1.82, so Z=2.0 captures complete
+        # sleeves without rotating trouser vertices into the T-pose.
+        if abs(world.x) > 1.2 and world.z > 2.0:
             indices.append(vertex.index)
     if indices:
         group.add(indices, 1.0, "REPLACE")
@@ -113,11 +116,17 @@ def world_bounds(objects: Iterable[bpy.types.Object]) -> tuple[Vector, Vector]:
 
 def mesh_metrics(objects: Iterable[bpy.types.Object]) -> dict[str, int]:
     meshes = [obj for obj in objects if obj.type == "MESH"]
+    unique_materials = {
+        material
+        for obj in meshes
+        for material in obj.data.materials
+        if material is not None
+    }
     return {
         "meshCount": len(meshes),
         "vertices": sum(len(obj.data.vertices) for obj in meshes),
         "triangles": sum(sum(max(0, len(poly.vertices) - 2) for poly in obj.data.polygons) for obj in meshes),
-        "materials": sum(len(obj.data.materials) for obj in meshes),
+        "materials": len(unique_materials),
     }
 
 
@@ -259,6 +268,57 @@ def separate_white_shirt_outfit(garment: bpy.types.Object) -> tuple[bpy.types.Ob
     return shirt, trousers
 
 
+def separate_business_suit_regions(garment: bpy.types.Object) -> dict[str, list[bpy.types.Object]]:
+    """Separate and classify authored loose regions in a complete suit mesh.
+
+    The selected MakeHuman suit is authored as one OBJ containing disconnected
+    jacket, trouser, shirt, tie, cuff, and button regions. Separation preserves
+    every source vertex, UV, face, and material; it only allows each existing
+    region to receive suitable weights instead of stretching across bones.
+    """
+    before = set(bpy.data.objects)
+    bpy.ops.object.select_all(action="DESELECT")
+    garment.select_set(True)
+    bpy.context.view_layer.objects.active = garment
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.separate(type="LOOSE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    regions = [garment, *[obj for obj in bpy.data.objects if obj not in before and obj.type == "MESH"]]
+    ranked = sorted(
+        regions,
+        key=lambda obj: sum(max(0, len(poly.vertices) - 2) for poly in obj.data.polygons),
+        reverse=True,
+    )
+    if len(ranked) < 4:
+        raise RuntimeError(f"Complete suit must contain jacket, trousers, shirt, and tie; found {len(ranked)} regions")
+    # The remaining authored regions are the two sleeve cuffs, their six cuff
+    # buttons, and the three central jacket buttons. They are deliberately
+    # retained: the cuffs complete the jacket sleeves and are not optional
+    # accessories. Binding them separately prevents bone heat from attracting
+    # the small loose shells to fingers on Mounir's different rig.
+    detail_regions = ranked[4:]
+    result = {
+        "jacket": [ranked[0]],
+        "trousers": [ranked[1]],
+        "shirt": [ranked[2]],
+        "tie": [ranked[3]],
+        "details": detail_regions,
+        "removed": [],
+    }
+    names = {
+        "jacket": "Outfit_Business_Jacket_01",
+        "trousers": "Outfit_Business_Trousers_01",
+        "shirt": "Outfit_Business_Shirt_01",
+        "tie": "Outfit_Business_Tie_01",
+    }
+    for kind, name in names.items():
+        result[kind][0].name = name
+    for index, detail in enumerate(result["details"], start=1):
+        detail.name = f"Outfit_Business_Detail_{index:02d}"
+    return result
+
+
 def canonical_anchor(armature: bpy.types.Object, bone_name: str, tail: bool = False) -> Vector:
     bone = armature.data.bones.get(bone_name)
     if bone is None:
@@ -297,19 +357,28 @@ def fit_static_garment(garment: bpy.types.Object, armature: bpy.types.Object) ->
     inverse = garment.matrix_world.inverted()
     for vertex in garment.data.vertices:
         world = garment.matrix_world @ vertex.co
-        sleeve_blend = (
-            smoothstep(0.16, 0.38, abs(world.x)) * smoothstep(0.92, 1.18, world.z)
-            if vertex.index in source_sleeves else 0.0
-        )
+        # The source suit is authored in a MakeHuman A-pose. Use the source
+        # sleeve marker for the entire sleeve, including cuffs below the torso
+        # height; a height gate would rotate only the upper sleeve and create a
+        # false elbow in the canonical T-pose.
+        sleeve_blend = smoothstep(0.16, 0.38, abs(world.x)) if vertex.index in source_sleeves else 0.0
         if sleeve_blend > 0:
             side = 1.0 if world.x > 0 else -1.0
             pivot = Vector((side * shoulder_x, world.y, shoulder_z))
             relative = world - pivot
-            angle = math.radians(-43.0 * side * sleeve_blend)
+            # The selected suit's authored arm axis is about 62 degrees below
+            # horizontal. Rotate that existing sleeve geometry into Mounir's
+            # T-pose so its cuff center lands on the canonical hand joint.
+            angle = math.radians(-62.0 * side * sleeve_blend)
             rotated_x = math.cos(angle) * relative.x + math.sin(angle) * relative.z
             rotated_z = -math.sin(angle) * relative.x + math.cos(angle) * relative.z
             world.x = pivot.x + rotated_x
             world.z = pivot.z + rotated_z
+            # MakeHuman's arm tubes sit slightly behind the Quaternius arm
+            # plane after OBJ axis conversion. Align their centerline before
+            # weighting so skin remains inside the jacket during arm motion.
+            world.y += 0.20 * sleeve_blend
+            world.z -= 0.043 * sleeve_blend
             vertex.co = inverse @ world
     garment.data.update()
 
@@ -332,10 +401,7 @@ def fit_static_garment(garment: bpy.types.Object, armature: bpy.types.Object) ->
     # source sleeve seam/UV topology remains unchanged.
     for vertex in garment.data.vertices:
         world = garment.matrix_world @ vertex.co
-        sleeve_blend = (
-            smoothstep(0.25, 0.44, abs(world.x)) * smoothstep(1.05, 1.25, world.z)
-            if vertex.index in source_sleeves else 0.0
-        )
+        sleeve_blend = smoothstep(0.25, 0.44, abs(world.x)) if vertex.index in source_sleeves else 0.0
         if sleeve_blend > 0:
             world.y *= 1.0 + 0.34 * sleeve_blend
             world.z = shoulder_z + (world.z - shoulder_z) * (1.0 + 0.30 * sleeve_blend)
@@ -364,7 +430,7 @@ def fit_static_garment(garment: bpy.types.Object, armature: bpy.types.Object) ->
 
     for vertex in garment.data.vertices:
         world = garment.matrix_world @ vertex.co
-        if vertex.index in source_sleeves and abs(world.x) > torso_boundary and world.z > 0.86:
+        if vertex.index in source_sleeves and abs(world.x) > torso_boundary:
             world.x = math.copysign(torso_boundary + (abs(world.x) - torso_boundary) * sleeve_factor, world.x)
             vertex.co = inverse @ world
     garment.data.update()
@@ -451,6 +517,71 @@ def _prepare_semantic_binding(garment: bpy.types.Object, armature: bpy.types.Obj
     garment.parent = armature
     garment.matrix_parent_inverse = armature.matrix_world.inverted()
     return groups
+
+
+def bind_business_suit_regions(regions: dict[str, list[bpy.types.Object]], armature: bpy.types.Object) -> None:
+    """Bind existing complete-suit regions to Mounir's canonical skeleton."""
+    torso_bones = {"pelvis", "spine_01", "spine_02", "spine_03"}
+    leg_bones = {"thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"}
+
+    shoulder_x = max(abs(canonical_anchor(armature, "upperarm_l").x), abs(canonical_anchor(armature, "upperarm_r").x))
+
+    def assign(groups: dict[str, bpy.types.VertexGroup], index: int, values: dict[str, float]) -> None:
+        positive = {name: max(0.0, value) for name, value in values.items() if value > 0.0}
+        total = sum(positive.values())
+        if total <= 0:
+            raise RuntimeError("Suit vertex received no canonical weight")
+        for name, weight in positive.items():
+            groups[name].add([index], weight / total, "REPLACE")
+
+    jacket = regions["jacket"][0]
+    # The MakeHuman jacket is continuous across the torso and sleeves, but its
+    # proportions differ enough from Mounir that generic bone heat attracts
+    # parts of the lower sleeves to torso and hand bones. Use the deterministic
+    # canonical-region mapping so both sleeve tubes blend from upperarm to
+    # lowerarm and stay attached through sitting and presentation gestures.
+    bind_semantic_suit_weights(jacket, armature)
+
+    trousers = regions["trousers"][0]
+    groups = _prepare_semantic_binding(trousers, armature, {"pelvis"} | leg_bones)
+    for vertex in trousers.data.vertices:
+        world = trousers.matrix_world @ vertex.co
+        side = "l" if world.x >= 0 else "r"
+        hip = smoothstep(0.77, 0.96, world.z)
+        knee = smoothstep(0.37, 0.66, world.z)
+        ankle = 1.0 - smoothstep(0.13, 0.35, world.z)
+        thigh = knee * (1.0 - hip)
+        calf = max(0.0, 1.0 - hip - thigh - ankle)
+        assign(groups, vertex.index, {
+            "pelvis": hip,
+            f"thigh_{side}": thigh,
+            f"calf_{side}": calf,
+            f"foot_{side}": ankle,
+        })
+
+    for kind in ("shirt", "tie"):
+        region = regions[kind][0]
+        groups = _prepare_semantic_binding(region, armature, torso_bones)
+        for vertex in region.data.vertices:
+            # These authored regions are a shirt front/collar and tie beneath
+            # the jacket, not a full independent shirt with sleeves. Keeping
+            # each on the chest bone prevents the lapel opening from stretching
+            # when the arms move across the torso.
+            assign(groups, vertex.index, {"spine_03": 1.0})
+
+    for detail in regions["details"]:
+        lower_bound, upper_bound = world_bounds([detail])
+        center = (lower_bound + upper_bound) * 0.5
+        if abs(center.x) > shoulder_x * 1.2:
+            side = "l" if center.x >= 0 else "r"
+            groups = _prepare_semantic_binding(detail, armature, {f"lowerarm_{side}"})
+            for vertex in detail.data.vertices:
+                assign(groups, vertex.index, {f"lowerarm_{side}": 1.0})
+        else:
+            groups = _prepare_semantic_binding(detail, armature, torso_bones)
+            target = "spine_03" if center.z >= 1.30 else "spine_02" if center.z >= 1.08 else "spine_01"
+            for vertex in detail.data.vertices:
+                assign(groups, vertex.index, {target: 1.0})
 
 
 def bind_semantic_suit_weights(garment: bpy.types.Object, armature: bpy.types.Object) -> None:
@@ -600,6 +731,12 @@ def mask_covered_body(body: bpy.types.Object, *, short_sleeves: bool = False) ->
 
     def is_visible(vertex) -> bool:
         bone = dominant_bone(vertex)
+        if bone in {"lowerarm_l", "lowerarm_r"}:
+            # Preserve only the distal wrist band. It closes the animated cuff
+            # boundary without reintroducing forearm penetration through the
+            # jacket's elbow and sleeve surfaces.
+            world = body.matrix_world @ vertex.co
+            return abs(world.x) >= 0.57
         if short_sleeves and bone in {"upperarm_l", "upperarm_r"}:
             world = body.matrix_world @ vertex.co
             return abs(world.x) >= 0.26

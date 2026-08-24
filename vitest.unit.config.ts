@@ -46,6 +46,12 @@ export default defineConfig({
       "@1122/meeting-avatar": fileURLToPath(
         new URL("./packages/meeting-avatar/src/index.ts", import.meta.url),
       ),
+      "@1122/meeting-screen-share": fileURLToPath(
+        new URL(
+          "./packages/meeting-screen-share/src/index.ts",
+          import.meta.url,
+        ),
+      ),
       "@1122/jitsi-adapter": fileURLToPath(
         new URL("./packages/jitsi-adapter/src/index.ts", import.meta.url),
       ),

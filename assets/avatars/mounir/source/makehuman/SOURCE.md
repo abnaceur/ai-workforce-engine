@@ -2,14 +2,14 @@
 
 Downloaded: 2026-08-15
 
-## White shirt and trousers
+## Complete business suit
 
-- Asset: `male_casualsuit06`
-- Creator: MakeHuman system asset authors
-- Distribution: MakeHuman system assets
+- Asset: `toigo_male_suit_3`
+- Creator: MargaretToigo
+- Distribution: MakeHuman `suits01`
 - License: CC0
-- Source: https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
-- Untouched archive: `original/makehuman_system_assets_cc0.zip` (ignored source input)
+- Source: https://static.makehumancommunity.org/assets/assetpacks/suits01.html
+- Untouched selected files: `assets/clothing/mounir-business-suit/source/original-suit/`
 
 ## Dress shoes
 
@@ -18,6 +18,6 @@ Downloaded: 2026-08-15
 - Distribution: MakeHuman system assets
 - License: CC0
 - Source: https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
-- Untouched archive: `original/makehuman_system_assets_cc0.zip` (ignored source input)
+- Untouched selected files: `assets/clothing/mounir-business-suit/source/original-shoes/`
 
-Modifications are limited to separating source garment regions, fit, rest-pose adjustment, canonical bone-heat binding/weight correction, material conversion, hidden-body masking, and GLB export. No garment or shoe geometry is generated.
+Modifications are limited to separating authored loose regions, fit, rest-pose adjustment, canonical binding/weight correction, removal of ill-fitting cuff accessories from the derived mesh, material conversion, hidden-body masking, and GLB export. No garment or shoe geometry is generated.

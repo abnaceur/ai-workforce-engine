@@ -1,0 +1,20 @@
+{
+  "name": "@1122/meeting-screen-share",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@1122/meeting-protocol": "0.1.0",
+    "@1122/workstation-client": "0.1.0"
+  }
+}

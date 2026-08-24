@@ -141,8 +141,11 @@ describe("WorkerService", () => {
     expect(await service.get(created.id)).toBe(created);
     expect(await service.list()).toEqual([created]);
     expect(
-      await service.update(created.id, { name: "Mounir 1122" }),
-    ).toMatchObject({ name: "Mounir 1122" });
+      await service.update(created.id, {
+        name: "Mounir 1122",
+        languageCode: "ar-AE",
+      }),
+    ).toMatchObject({ name: "Mounir 1122", languageCode: "ar-AE" });
     await service.delete(created.id);
     await expect(service.get(created.id)).rejects.toBeInstanceOf(
       WorkerNotFoundError,

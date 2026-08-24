@@ -8,6 +8,11 @@ import type { INestApplication } from "@nestjs/common";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startTestPostgres, stopTestPostgres } from "../support/postgres.js";
+import type { AgentRuntime } from "@1122/agent-runtime";
+import {
+  CodexSettingsService,
+  createCodexChatConfiguration,
+} from "../../apps/api/src/codex/codex-chat.js";
 
 describe("worker chat API with PostgreSQL", () => {
   let app: INestApplication;
@@ -15,6 +20,38 @@ describe("worker chat API with PostgreSQL", () => {
   let containerName: string | undefined;
   let baseUrl: string;
   let workerId: string;
+  const runtime: AgentRuntime = {
+    descriptor: {
+      provider: "codex",
+      version: "test",
+      capabilities: ["chat"],
+    },
+    async startTask(request) {
+      return {
+        id: "codex-chat-thread",
+        provider: "codex",
+        taskId: request.task.taskId,
+        workerId: request.task.workerId,
+        status: "completed",
+        startedAt: new Date(),
+        finishedAt: new Date(),
+        output: { response: `Codex answer from ${request.task.workerId}.` },
+      };
+    },
+    async continueTask(request) {
+      return {
+        id: request.runId,
+        provider: "codex",
+        taskId: request.taskId,
+        workerId: request.workerId,
+        status: "completed",
+        startedAt: new Date(),
+        finishedAt: new Date(),
+        output: { response: "Codex continued the existing conversation." },
+      };
+    },
+    async cancel() {},
+  };
 
   async function request<T>(
     path: string,
@@ -45,7 +82,23 @@ describe("worker chat API with PostgreSQL", () => {
       [seed.digitalMarketingDomainId],
     )) as Array<{ id: string }>;
     workerId = rows[0]?.id ?? "";
-    app = await createApiApplication(source, { logger: false });
+    const configuration = createCodexChatConfiguration({
+      NODE_ENV: "test",
+      CODEX_CHAT_ENABLED: "true",
+      CODEX_RUNTIME_PROFILES: "codex-default",
+    });
+    app = await createApiApplication(source, {
+      logger: false,
+      codexChat: {
+        configuration,
+        runtime,
+        settings: new CodexSettingsService(
+          configuration,
+          "codex",
+          async () => "Logged in using ChatGPT",
+        ),
+      },
+    });
     await app.listen(0, "127.0.0.1");
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
@@ -121,12 +174,14 @@ describe("worker chat API with PostgreSQL", () => {
     });
   });
 
-  it("requests an asynchronous runtime response without fabricating assistant text", async () => {
+  it("uses Codex behind worker chat and persists the assistant response", async () => {
     const response = await request<{
       outcome: string;
       responseStatus: string;
       conversation: { id: string };
       message: { id: string };
+      response: { role: string; content: string };
+      runtime: { provider: string; model: string; runId: string };
     }>(`/workers/${workerId}/chat`, {
       method: "POST",
       body: JSON.stringify({
@@ -137,7 +192,19 @@ describe("worker chat API with PostgreSQL", () => {
     });
     expect(response).toMatchObject({
       status: 201,
-      body: { outcome: "conversation_response", responseStatus: "requested" },
+      body: {
+        outcome: "conversation_response",
+        responseStatus: "completed",
+        response: {
+          role: "assistant",
+          content: `Codex answer from ${workerId}.`,
+        },
+        runtime: {
+          provider: "codex",
+          model: "gpt-5.3-codex-spark",
+          runId: "codex-chat-thread",
+        },
+      },
     });
     const events = (await source.query(
       "SELECT type, payload FROM worker_events WHERE worker_id = $1 ORDER BY sequence",
@@ -147,6 +214,7 @@ describe("worker chat API with PostgreSQL", () => {
       "conversation.created",
       "conversation.message.created",
       "conversation.response.requested",
+      "conversation.message.created",
     ]);
     expect(events[2]?.payload.messageId).toBe(response.body.message.id);
     expect(
@@ -156,10 +224,94 @@ describe("worker chat API with PostgreSQL", () => {
     ).toEqual([]);
     expect(
       await source.query(
-        "SELECT id FROM conversation_messages WHERE role = 'assistant'",
+        "SELECT content FROM conversation_messages WHERE role = 'assistant'",
         [],
       ),
-    ).toEqual([]);
+    ).toEqual([{ content: `Codex answer from ${workerId}.` }]);
+  });
+
+  it("reuses the Codex thread for later turns in the same conversation", async () => {
+    const first = await request<{ conversation: { id: string } }>(
+      `/workers/${workerId}/chat`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          operatorId: "operator-voice",
+          operatorName: "Voice operator",
+          content: "How is the campaign going?",
+        }),
+      },
+    );
+    const second = await request<{
+      response: { content: string };
+      runtime: { runId: string };
+    }>(`/workers/${workerId}/chat`, {
+      method: "POST",
+      body: JSON.stringify({
+        conversationId: first.body.conversation.id,
+        operatorId: "operator-voice",
+        operatorName: "Voice operator",
+        content: "What should we do next?",
+      }),
+    });
+
+    expect(second).toMatchObject({
+      status: 201,
+      body: {
+        response: { content: "Codex continued the existing conversation." },
+        runtime: { runId: "codex-chat-thread" },
+      },
+    });
+  });
+
+  it("asks the worker for a persisted, evidence-based status update", async () => {
+    const taskRows = (await source.query(
+      `INSERT INTO tasks (worker_id, title, objective, status)
+       VALUES ($1, 'Review campaign analytics', 'Review current campaign', 'running')
+       RETURNING id`,
+      [workerId],
+    )) as Array<{ id: string }>;
+    await source.query(
+      `INSERT INTO worker_events (worker_id, task_id, type, payload)
+       VALUES ($1, $2, 'task.started', '{"schemaVersion":1}'::jsonb)`,
+      [workerId, taskRows[0]?.id],
+    );
+    const response = await request<{
+      outcome: string;
+      conversation: { id: string };
+      message: { role: string; content: string };
+      snapshot: { activeTasks: number; completedTasks: number };
+    }>(`/workers/${workerId}/updates`, {
+      method: "POST",
+      body: JSON.stringify({
+        operatorId: "operator-1",
+        operatorName: "Operator",
+      }),
+    });
+    expect(response).toMatchObject({
+      status: 201,
+      body: {
+        outcome: "worker_update",
+        message: { role: "assistant" },
+        snapshot: { activeTasks: 1, completedTasks: 0 },
+      },
+    });
+    expect(response.body.message.content).toBe(
+      `Codex answer from ${workerId}.`,
+    );
+    const context = await request<{
+      messages: Array<{ role: string; content: string }>;
+    }>(`/workers/${workerId}/conversations/${response.body.conversation.id}`);
+    expect(context.body.messages).toEqual([
+      expect.objectContaining({
+        role: "user",
+        content: "Give me a concise update on your current work and status.",
+      }),
+      expect.objectContaining({
+        role: "assistant",
+        content: response.body.message.content,
+      }),
+    ]);
   });
 
   it("rejects malformed attachment and cross-worker conversation references", async () => {

@@ -8,6 +8,7 @@ import type {
   MeetingProviderCapability,
   MeetingProviderOperationContext,
   MeetingScreenSource,
+  MeetingScreenSourceAuthorizer,
   ProviderMeetingConnection,
 } from "./contracts.js";
 import { MEETING_PROVIDER_CAPABILITIES } from "./contracts.js";
@@ -32,6 +33,7 @@ export interface MeetingCoordinatorOptions {
   readonly providers: readonly MeetingProvider[];
   readonly authorizer: MeetingAuthorizer;
   readonly events: EventBus;
+  readonly screenSourceAuthorizer?: MeetingScreenSourceAuthorizer;
   readonly joinTimeoutMs?: number;
   readonly operationTimeoutMs?: number;
 }
@@ -318,6 +320,7 @@ export class MeetingCoordinator {
     source: MeetingScreenSource,
   ): Promise<MeetingConnection> {
     if (
+      !source ||
       !["workstation", "browser", "presentation", "application"].includes(
         source.kind,
       ) ||
@@ -329,11 +332,37 @@ export class MeetingCoordinator {
       );
     const meeting = this.requireActive(meetingId, workerId);
     this.requireCapability(meeting, "screen.share");
+    if (meeting.screenSource)
+      throw new MeetingProtocolError(
+        "MEETING_SCREEN_ALREADY_ACTIVE",
+        "A meeting screen source is already active",
+      );
     await this.authorize(workerId, meetingId, "meeting.screen.share");
+    const approvedSource = Object.freeze({ ...source });
+    let approved = false;
+    try {
+      approved = await (
+        this.options.screenSourceAuthorizer ?? {
+          authorize: async () => false,
+        }
+      ).authorize({ meetingId, workerId, source: approvedSource });
+    } catch {
+      approved = false;
+    }
+    if (!approved)
+      throw new MeetingProtocolError(
+        "MEETING_SCREEN_SOURCE_DENIED",
+        "Meeting screen source is not approved",
+      );
     await this.operation(meeting, (context) =>
-      meeting.provider.shareScreen(context, Object.freeze({ ...source })),
+      meeting.provider.shareScreen(context, approvedSource),
     );
-    meeting.screenSource = Object.freeze({ ...source });
+    meeting.screenSource = approvedSource;
+    await this.publishScreenEvent(
+      "meeting.screen.shared",
+      meeting,
+      approvedSource,
+    );
     return this.view(meeting);
   }
 
@@ -347,8 +376,35 @@ export class MeetingCoordinator {
     await this.operation(meeting, (context) =>
       meeting.provider.stopScreenShare(context),
     );
+    const source = meeting.screenSource;
     meeting.screenSource = undefined;
+    if (source)
+      await this.publishScreenEvent("meeting.screen.stopped", meeting, source);
     return this.view(meeting);
+  }
+
+  private publishScreenEvent(
+    type: "meeting.screen.shared" | "meeting.screen.stopped",
+    meeting: ActiveMeeting,
+    source: MeetingScreenSource,
+  ): Promise<void> {
+    return this.options.events.publish(
+      createDomainEvent({
+        type,
+        subject: { kind: "meeting", id: meeting.meetingId },
+        correlation: {
+          meetingId: meeting.meetingId,
+          workerId: meeting.workerId,
+        },
+        data: {
+          meetingId: meeting.meetingId,
+          workerId: meeting.workerId,
+          providerId: meeting.provider.descriptor.id,
+          sourceKind: source.kind,
+          sourceId: source.sourceId,
+        },
+      }),
+    );
   }
 
   private async toggle(

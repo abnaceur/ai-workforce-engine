@@ -1,13 +1,16 @@
 {
   "schemaVersion": "1.0",
-  "default": "formal-suit-01",
+  "default": "white-thobe",
   "outfits": {
-    "formal-suit-01": {
-      "model": "/avatars/mounir/production/mounir-formal-suit-01.glb",
-      "characterModel": "/avatars/mounir/production/mounir-formal-suit-01.glb",
-      "type": "adapted-existing-geometry",
-      "license": "CC0-1.0",
-      "source": "MakeHuman system assets: male_casualsuit06 + shoes01",
+    "white-thobe": {
+      "id": "white-thobe",
+      "name": "White Thobe",
+      "model": "/avatars/mounir/outfits/white-thobe/avatar.glb",
+      "characterModel": "/avatars/mounir/outfits/white-thobe/avatar.glb",
+      "type": "complete-character",
+      "license": "MIT",
+      "source": "Microsoft RocketBox: Male_Adult_21_facial authored white thobe and keffiyeh",
+      "enabled": true,
       "active": true
     }
   }

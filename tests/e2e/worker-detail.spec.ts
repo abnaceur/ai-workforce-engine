@@ -20,6 +20,28 @@ const worker = {
 };
 
 test("operator inspects every live worker detail tab", async ({ page }) => {
+  let remoteServer = {
+    configured: false,
+    publicKey:
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestWorkerKey 1122-worker-22222222-2222-4222-8222-222222222222",
+  } as {
+    configured: boolean;
+    publicKey: string;
+    host?: string;
+    username?: string;
+    reportPath?: string;
+  };
+  await page.route(`**/workers/${workerId}/remote-server`, async (route) => {
+    if (route.request().method() === "PUT") {
+      const input = route.request().postDataJSON() as {
+        host: string;
+        username: string;
+        reportPath: string;
+      };
+      remoteServer = { ...remoteServer, ...input, configured: true };
+    }
+    await route.fulfill({ json: remoteServer });
+  });
   await page.route(`**/workers/${workerId}/detail`, (route) =>
     route.fulfill({
       json: {
@@ -177,6 +199,36 @@ test("operator inspects every live worker detail tab", async ({ page }) => {
   await page.route(`**/workers/${workerId}/tasks`, (route) =>
     route.fulfill({ json: [] }),
   );
+  await page.route(`**/workers/${workerId}/updates`, (route) =>
+    route.fulfill({
+      json: {
+        outcome: "worker_update",
+        conversation: { id: "33333333-3333-4333-8333-333333333333" },
+        request: {
+          id: "request-1",
+          role: "user",
+          content: "Give me a concise update on your current work and status.",
+          author: { displayName: "Operator" },
+          attachments: [],
+          createdAt: "2026-08-17T08:00:00.000Z",
+        },
+        message: {
+          id: "message-1",
+          role: "assistant",
+          content:
+            "Hello, this is Mounir. My current priority is Research AI trends. It is running.",
+          author: { displayName: "Mounir" },
+          attachments: [],
+          createdAt: "2026-08-17T08:00:01.000Z",
+        },
+        snapshot: {
+          workerStatus: "working",
+          activeTasks: 1,
+          completedTasks: 0,
+        },
+      },
+    }),
+  );
 
   await page.goto(`/?view=worker&worker=${workerId}`);
   await expect(page.getByRole("heading", { name: "Mounir" })).toBeVisible();
@@ -185,10 +237,19 @@ test("operator inspects every live worker detail tab", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText("Research AI trends")).toBeVisible();
   await expect(page.getByText("3 / day")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Talk to Mounir" }),
+  ).toHaveAttribute("href", `/?view=voice&worker=${workerId}`);
   const tabs = page.getByRole("navigation", { name: "Worker detail" });
   await expect(tabs.getByRole("link")).toHaveCount(10);
   await expect(page.getByText("Active tasks")).toBeVisible();
   await expect(page.getByText("task.started")).toBeVisible();
+  await page.getByRole("button", { name: "Ask Mounir for an update" }).click();
+  await expect(
+    page.getByText("My current priority is Research AI trends", {
+      exact: false,
+    }),
+  ).toBeVisible();
 
   await tabs.getByRole("link", { name: "tasks" }).click();
   await expect(
@@ -218,6 +279,17 @@ test("operator inspects every live worker detail tab", async ({ page }) => {
   await expect(page.getByText("Sequence 12", { exact: false })).toBeVisible();
   await tabs.getByRole("link", { name: "settings" }).click();
   await expect(page.getByText("mounir-professional")).toBeVisible();
+  await expect(page.getByLabel("Worker public key")).toContainText(
+    "ssh-ed25519",
+  );
+  await page.getByLabel("Target server IP address").fill("203.0.113.42");
+  await page.getByLabel("Target server username").fill("worker_reports");
+  await page.getByLabel("Report path").fill("/srv/reports/latest.json");
+  await page.getByRole("button", { name: "Save remote access" }).click();
+  await expect(
+    page.getByText("Remote server configuration saved."),
+  ).toBeVisible();
+  await expect(page.getByText("Configured", { exact: true })).toBeVisible();
   await tabs.getByRole("link", { name: "chat" }).click();
   await expect(page.getByLabel("Message Mounir")).toBeVisible();
 });

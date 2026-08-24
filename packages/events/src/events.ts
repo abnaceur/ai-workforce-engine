@@ -140,6 +140,8 @@ export interface EventDataMap {
     readonly previousFramesPerSecond: number;
   };
   "meeting.avatar.video.stopped": MeetingAvatarVideoData;
+  "meeting.screen.shared": MeetingScreenShareData;
+  "meeting.screen.stopped": MeetingScreenShareData;
 }
 
 export interface WorkerTransitionData {
@@ -217,6 +219,15 @@ interface MeetingAvatarVideoData extends MeetingIdentityData {
   readonly width: number;
   readonly height: number;
   readonly framesPerSecond: number;
+}
+
+interface MeetingScreenShareData extends MeetingIdentityData {
+  readonly sourceKind:
+    | "workstation"
+    | "browser"
+    | "presentation"
+    | "application";
+  readonly sourceId: string;
 }
 
 export type EventType = keyof EventDataMap;

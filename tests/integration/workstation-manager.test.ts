@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import type { AddressInfo } from "node:net";
+import { WorkstationScreenFrameFactory } from "@1122/meeting-screen-share";
 import {
   HttpWorkstationManagerClient,
   WORKSTATION_MEDIA_DIRECTORIES,
@@ -228,6 +229,31 @@ describe("dedicated workstation manager", () => {
     await expect(
       client.readScreenStreamFrame({ workstationId, streamId: stream.id }),
     ).rejects.toMatchObject({ code: "WORKSTATION_STREAM_NOT_FOUND" });
+
+    const meetingFrames = await new WorkstationScreenFrameFactory(client, {
+      workstationId,
+      target: "browser",
+      framesPerSecond: 10,
+      durationSeconds: 30,
+    }).open(
+      {
+        meetingId: randomUUID(),
+        workerId,
+        source: { kind: "browser", sourceId: "mounir-browser" },
+      },
+      new AbortController().signal,
+    );
+    const meetingFrame = await meetingFrames.read(new AbortController().signal);
+    expect(meetingFrame).toMatchObject({
+      mediaType: "image/png",
+      width: 1280,
+      height: 720,
+    });
+    expect(
+      Buffer.from(meetingFrame.contentBase64, "base64").subarray(0, 8),
+    ).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    await meetingFrames.close();
+
     const expiring = await client.startScreenStream({
       workstationId,
       target: "desktop",

@@ -1,0 +1,17 @@
+{
+  "name": "@1122/voice-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "node --enable-source-maps dist/main.js dev",
+    "start": "node --enable-source-maps dist/main.js start",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@livekit/agents": "^1.6.4",
+    "@livekit/agents-plugin-openai": "^1.6.4",
+    "@livekit/agents-plugin-silero": "^1.6.4"
+  }
+}

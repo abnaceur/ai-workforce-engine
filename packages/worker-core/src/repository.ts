@@ -28,6 +28,7 @@ interface WorkerRow {
   readonly domain_id: string;
   readonly avatar_id: string | null;
   readonly voice_id: string | null;
+  readonly language_code: "en" | "ar" | "ar-AE";
   readonly runtime_profile_id: string;
   readonly workstation_profile_id: string | null;
   readonly status: WorkerStatus;
@@ -74,6 +75,7 @@ function toWorker(row: WorkerRow): Worker {
     domainId: row.domain_id,
     ...(row.avatar_id === null ? {} : { avatarId: row.avatar_id }),
     ...(row.voice_id === null ? {} : { voiceId: row.voice_id }),
+    languageCode: row.language_code,
     runtimeProfileId: row.runtime_profile_id,
     ...(row.workstation_profile_id === null
       ? {}
@@ -184,7 +186,7 @@ function translateWriteError(error: unknown, slug?: string): never {
 }
 
 const RETURNING_WORKER = `
-  id, slug, name, role, description, domain_id, avatar_id, voice_id,
+  id, slug, name, role, description, domain_id, avatar_id, voice_id, language_code,
   runtime_profile_id, workstation_profile_id, status, created_at, updated_at
 `;
 
@@ -203,9 +205,9 @@ export class PostgresWorkerRepository implements WorkerRepository {
             `
               INSERT INTO workers (
                 slug, name, role, description, domain_id, avatar_id, voice_id,
-                runtime_profile_id, workstation_profile_id
+                language_code, runtime_profile_id, workstation_profile_id
               )
-              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
               RETURNING ${RETURNING_WORKER}
             `,
             [
@@ -216,6 +218,7 @@ export class PostgresWorkerRepository implements WorkerRepository {
               input.domainId,
               input.avatarId ?? null,
               input.voiceId ?? null,
+              input.languageCode ?? "en",
               input.runtimeProfileId,
               input.workstationProfileId ?? null,
             ],
@@ -282,6 +285,7 @@ export class PostgresWorkerRepository implements WorkerRepository {
       domainId: "domain_id",
       avatarId: "avatar_id",
       voiceId: "voice_id",
+      languageCode: "language_code",
       runtimeProfileId: "runtime_profile_id",
       workstationProfileId: "workstation_profile_id",
     };

@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import type {
+  MeetingScreenFrame,
+  MeetingScreenFrameProvider,
   MeetingProviderOperationContext,
   ProviderMeetingConnection,
 } from "@1122/meeting-protocol";
@@ -172,9 +174,40 @@ describe("Jitsi adapter against a controlled Jitsi deployment", () => {
       ignoreHTTPSErrors: true,
       joinTimeoutMs: 90_000,
     } as const;
+    const shareFrame: MeetingScreenFrame = {
+      mediaType: "image/png",
+      width: 1280,
+      height: 720,
+      contentBase64:
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      capturedAt: new Date().toISOString(),
+    };
+    const screenFrames: MeetingScreenFrameProvider = {
+      open: async () => {
+        let closed = false;
+        return {
+          read: async (signal) => {
+            if (closed || signal.aborted)
+              throw new DOMException("aborted", "AbortError");
+            await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+            if (closed || signal.aborted)
+              throw new DOMException("aborted", "AbortError");
+            return shareFrame;
+          },
+          close: async () => {
+            closed = true;
+          },
+        };
+      },
+    };
     const mounir = new JitsiMeetingProvider({
-      runtime: new PlaywrightJitsiBrowserRuntime(runtimeOptions),
+      runtime: new PlaywrightJitsiBrowserRuntime({
+        ...runtimeOptions,
+        screenCaptureAllowed: true,
+        screenFrameProvider: screenFrames,
+      }),
       allowedOrigins: [origin],
+      allowedScreenSources: ["workstation"],
     });
     const operator = new JitsiMeetingProvider({
       runtime: new PlaywrightJitsiBrowserRuntime(runtimeOptions),
@@ -238,6 +271,27 @@ describe("Jitsi adapter against a controlled Jitsi deployment", () => {
       ).toEqual(expect.arrayContaining(["Mounir", "Operator"]));
       expect(metadata.audioAvailable).toBe(true);
       expect(metadata.videoAvailable).toBe(true);
+      await mounir.shareScreen(mounirContext, {
+        kind: "workstation",
+        sourceId: "mounir-desktop",
+      });
+      await expect(
+        eventuallyMetadata(
+          mounir,
+          "meeting-mounir",
+          "worker-mounir",
+          (value) => value.screenSharing,
+        ),
+      ).resolves.toMatchObject({ screenSharing: true });
+      await mounir.stopScreenShare(mounirContext);
+      await expect(
+        eventuallyMetadata(
+          mounir,
+          "meeting-mounir",
+          "worker-mounir",
+          (value) => !value.screenSharing,
+        ),
+      ).resolves.toMatchObject({ screenSharing: false });
     } finally {
       await Promise.allSettled([
         mounir.leave(mounirContext),

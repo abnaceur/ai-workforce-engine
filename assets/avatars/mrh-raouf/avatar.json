@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "id": "mrh-raouf",
+  "name": "MrH — Raouf",
+  "role": "AI Worker Avatar",
+  "baseModel": "./outfits/black-embroidered/avatar.glb",
+  "outfit": {
+    "id": "black-embroidered",
+    "name": "Black Hooded Embroidered Garment",
+    "model": "./outfits/black-embroidered/avatar.glb",
+    "source": "Microsoft RocketBox Male_Adult_17_facial adapted to the Raouf reference",
+    "license": "MIT",
+    "enabled": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "id": "casual",
+  "name": "Casual T-shirt and Jeans",
+  "model": "./avatar.glb",
+  "license": "MIT",
+  "enabled": true,
+  "source": "Microsoft RocketBox: Male_Adult_16_facial",
+  "metadata": "../../source/rocketbox/SOURCE.md"
+}

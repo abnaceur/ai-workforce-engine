@@ -94,3 +94,66 @@ test("operator sees live workforce readiness and opens a worker", async ({
   await expect(researcher).toContainText("No active task");
   await expect(researcher).toContainText("Not configured");
 });
+
+test("dashboard and settings stay usable at mobile width", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/workers", (route) => route.fulfill({ json: [] }));
+  await page.route("**/domains", (route) => route.fulfill({ json: [] }));
+  await page.route("**/settings/codex", (route) =>
+    route.fulfill({
+      json: {
+        provider: "codex",
+        enabled: true,
+        model: "gpt-5.3-codex-spark",
+        reasoningEffort: "low",
+        timeoutMs: 120000,
+        loggedIn: true,
+        authMethod: "chatgpt",
+        checkedAt: "2026-08-17T10:00:00.000Z",
+        ready: true,
+        message: "Codex is ready to answer worker conversations.",
+        login: { running: false, output: "" },
+        models: [
+          {
+            id: "gpt-5.3-codex-spark",
+            name: "GPT-5.3-Codex-Spark",
+            description: "Ultra-fast coding model.",
+            defaultReasoningEffort: "high",
+            supportedReasoningEfforts: ["low", "high"],
+          },
+        ],
+        runtime: {
+          model: "gpt-5.3-codex-spark",
+          sandboxMode: "read-only",
+          approvalPolicy: "never",
+          networkAccessEnabled: false,
+          webSearchMode: "disabled",
+        },
+      },
+    }),
+  );
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Workforce" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create worker" })).toBeVisible();
+  await expect(page.locator(".summary-grid article")).toHaveCount(9);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Codex" })).toBeVisible();
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".codex-settings-card dd", {
+      hasText: "gpt-5.3-codex-spark",
+    }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});

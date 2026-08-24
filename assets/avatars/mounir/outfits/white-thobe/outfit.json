@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "id": "white-thobe",
+  "name": "White Thobe",
+  "model": "./avatar.glb",
+  "type": "complete-character",
+  "license": "MIT",
+  "source": "Microsoft RocketBox Male_Adult_21_facial",
+  "enabled": true
+}

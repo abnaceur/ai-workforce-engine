@@ -29,13 +29,13 @@ Secrets must be injected through the process environment or the deployment platf
 
 TTS remains optional for processes that do not synthesize audio. Supplying any provider, endpoint, or credential enables and validates the complete provider configuration.
 
-| Variable              | Required                  | Default  | Purpose                                                                  |
-| --------------------- | ------------------------- | -------- | ------------------------------------------------------------------------ |
-| `TTS_PROVIDER`        | When TTS is configured    | None     | Registered provider identifier.                                          |
-| `TTS_ENDPOINT`        | When TTS is configured    | None     | Absolute provider HTTP endpoint without credentials, query, or fragment. |
-| `TTS_API_KEY`         | Configured production TTS | None     | Provider credential; 16–8192 characters.                                 |
-| `TTS_MAX_CONCURRENCY` | No                        | `1`      | Simultaneous synthesis streams, from 1 through 32.                       |
-| `TTS_TIMEOUT_MS`      | No                        | `120000` | Total synthesis/stream timeout, from 1000 through 900000 ms.             |
+| Variable              | Required                  | Default  | Purpose                                                                          |
+| --------------------- | ------------------------- | -------- | -------------------------------------------------------------------------------- |
+| `TTS_PROVIDER`        | When TTS is configured    | None     | Registered provider identifier.                                                  |
+| `TTS_ENDPOINT`        | When TTS is configured    | None     | OpenAI-compatible audio-speech endpoint without credentials, query, or fragment. |
+| `TTS_API_KEY`         | Configured production TTS | None     | Provider credential; 16–8192 characters.                                         |
+| `TTS_MAX_CONCURRENCY` | No                        | `1`      | Simultaneous synthesis streams, from 1 through 32.                               |
+| `TTS_TIMEOUT_MS`      | No                        | `120000` | Total synthesis/stream timeout, from 1000 through 900000 ms.                     |
 
 Configured production endpoints must use HTTPS. Safe diagnostics expose the provider ID, numeric limits, and configuration booleans—not the endpoint or credential value.
 
@@ -43,16 +43,40 @@ Configured production endpoints must use HTTPS. Safe diagnostics expose the prov
 
 STT remains optional for processes that do not transcribe audio. Supplying any provider, endpoint, or credential enables and validates the complete provider configuration.
 
-| Variable              | Required                  | Default     | Purpose                                                                  |
-| --------------------- | ------------------------- | ----------- | ------------------------------------------------------------------------ |
-| `STT_PROVIDER`        | When STT is configured    | None        | Registered provider identifier.                                          |
-| `STT_ENDPOINT`        | When STT is configured    | None        | Absolute provider HTTP endpoint without credentials, query, or fragment. |
-| `STT_API_KEY`         | Configured production STT | None        | Provider credential; 16–8192 characters.                                 |
-| `STT_MAX_CONCURRENCY` | No                        | `2`         | Simultaneous transcription streams, from 1 through 32.                   |
-| `STT_TIMEOUT_MS`      | No                        | `300000`    | Total transcription timeout, from 1000 through 1800000 ms.               |
-| `STT_MAX_AUDIO_BYTES` | No                        | `104857600` | Maximum declared or observed audio input, from 1024 through 1073741824.  |
+| Variable              | Required                  | Default     | Purpose                                                                                 |
+| --------------------- | ------------------------- | ----------- | --------------------------------------------------------------------------------------- |
+| `STT_PROVIDER`        | When STT is configured    | None        | Registered provider identifier.                                                         |
+| `STT_ENDPOINT`        | When STT is configured    | None        | OpenAI-compatible audio-transcription endpoint without credentials, query, or fragment. |
+| `STT_API_KEY`         | Configured production STT | None        | Provider credential; 16–8192 characters.                                                |
+| `STT_MAX_CONCURRENCY` | No                        | `2`         | Simultaneous transcription streams, from 1 through 32.                                  |
+| `STT_TIMEOUT_MS`      | No                        | `300000`    | Total transcription timeout, from 1000 through 1800000 ms.                              |
+| `STT_MAX_AUDIO_BYTES` | No                        | `104857600` | Maximum declared or observed audio input, from 1024 through 1073741824.                 |
 
 Configured production endpoints must use HTTPS. Safe diagnostics never expose STT endpoints, credentials, transcript text, or audio.
+
+## Continuous realtime voice configuration
+
+Realtime avatar conversations use a self-hostable LiveKit room. The API creates
+a short-lived, worker-scoped participant token; the `@1122/voice-agent`
+process joins through an explicit agent dispatch and connects local VAD,
+Whisper STT, the existing worker conversation API, and Kokoro TTS. When this
+configuration is absent, the browser automatically keeps the existing
+push-to-talk path available.
+
+| Variable                    | Required when enabled | Default           | Purpose                                                       |
+| --------------------------- | --------------------- | ----------------- | ------------------------------------------------------------- |
+| `LIVEKIT_URL`               | Yes                   | None              | Browser-reachable LiveKit `ws://` or `wss://` signaling URL.  |
+| `LIVEKIT_API_KEY`           | Yes                   | None              | LiveKit server API key used only by trusted processes.        |
+| `LIVEKIT_API_SECRET`        | Yes                   | None              | LiveKit signing secret; at least 32 characters in production. |
+| `LIVEKIT_AGENT_NAME`        | No                    | `workforce-voice` | Named agent used by explicit room dispatch.                   |
+| `LIVEKIT_TOKEN_TTL_SECONDS` | No                    | `300`             | Browser session-token lifetime, from 60 through 3600 seconds. |
+| `WORKFORCE_API_ORIGIN`      | Voice agent           | None              | API origin used by the voice agent for worker chat turns.     |
+| `TTS_VOICE_ID`              | No                    | `bm_george`       | OpenAI-compatible TTS provider voice selected by the agent.   |
+| `VOICE_LANGUAGE`            | No                    | `en`              | BCP-47-style language hint supplied to speech recognition.    |
+
+Production signaling must use `wss://`. Keep the API secret out of the web
+bundle: the web application receives only a short-lived participant JWT from
+`POST /workers/:workerId/voice/sessions`.
 
 ## Codex provider configuration
 
@@ -74,6 +98,20 @@ Configured production endpoints must use HTTPS. Safe diagnostics never expose ST
 | `CODEX_MAX_CONTEXT_BYTES` | No                                | `1048576`         | Maximum serialized bytes across all context sections.                                       |
 
 The Codex subprocess receives an allowlisted environment rather than the complete platform environment. Use `getSafeCodexConfigSummary()` for startup logs; it reports only whether a key and custom endpoint are configured.
+
+Worker conversation uses a separate latency-oriented profile. It defaults to enabled outside
+tests, `gpt-5.3-codex-spark`, low reasoning (its fastest supported effort), read-only sandboxing, no network, no web search, and host
+authentication. Configure it with `CODEX_CHAT_ENABLED`, `CODEX_CHAT_MODEL`,
+`CODEX_CHAT_REASONING_EFFORT`, and `CODEX_CHAT_TIMEOUT_MS`. Check the effective non-secret state at
+`GET /settings/codex` or on the workforce Settings page. The page discovers selectable models
+from the installed Codex CLI and persists the choice to `.dev/codex-settings.json`. Set
+`CODEX_SETTINGS_PATH` to use a different local settings file.
+
+The optional digital-marketing connection uses `DIGITAL_MARKETING_AGENT_URL`,
+`DIGITAL_MARKETING_AGENT_TOKEN`, `DIGITAL_MARKETING_WORKER_SLUG`, and
+`DIGITAL_MARKETING_AGENT_TIMEOUT_MS`. URL and token must be configured together. The token must be
+at least 32 characters, is sent only as a bearer credential to the connected agent, and is never
+placed in Codex context or API responses.
 
 ## Workstation manager configuration
 

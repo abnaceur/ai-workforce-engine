@@ -93,6 +93,7 @@ describe("PostgreSQL persistence foundation", () => {
         "worker_events",
         "worker_readiness_checks",
         "worker_recruitments",
+        "worker_remote_servers",
         "worker_schedules",
         "worker_template_versions",
         "worker_templates",
@@ -127,6 +128,7 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "MarketingContent1722000016000" },
       { name: "MediaInbox1722000017000" },
       { name: "Scheduling1722000018000" },
+      { name: "WorkerRemoteServers1722000019000" },
     ]);
   });
 
@@ -231,13 +233,13 @@ describe("PostgreSQL persistence foundation", () => {
       await source.query("SELECT id,current_version FROM avatars WHERE id=$1", [
         first.mounirAvatarId,
       ]),
-    ).toEqual([{ id: "mounir", current_version: "0.1" }]);
+    ).toEqual([{ id: "mounir", current_version: "1.0" }]);
     expect(
       await source.query(
         "SELECT version,license FROM avatar_versions WHERE avatar_id=$1",
         [first.mounirAvatarId],
       ),
-    ).toEqual([{ version: "0.1", license: "CC0-1.0" }]);
+    ).toEqual([{ version: "1.0", license: "CC0-1.0" }]);
     expect(
       await source.query(
         `SELECT slug, role, version FROM worker_templates

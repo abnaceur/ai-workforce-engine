@@ -1,36 +1,32 @@
 # Mounir professional clothing evaluation
 
-Date: 2026-08-15
+Date: 2026-08-16
 
-Status: **COMPLETE — selected outfit active in production**
+Status: **selected asset integrated**
 
-## License gate
+The selected source is MargaretToigo's existing MakeHuman
+`toigo_male_suit_3`, supplemented by existing MakeHuman `shoes01`. Both are
+CC0. See `mounir-suit-selection.md` for the three-candidate comparison and
+`assets/clothing/mounir-business-suit/metadata/` for preserved license and
+provenance evidence.
 
-The selected shirt/trouser source and shoes came from the official MakeHuman system-assets archive. The catalog and extracted `.mhclo` headers record the assets as CC0. The untouched archive is preserved under the ignored source/original directory and passed ZIP integrity validation.
+The deterministic Blender build adapts existing vertices only. It aligns the
+MakeHuman A-pose sleeves with Mounir's T-pose, proportionally fits the garment,
+separates the authored loose regions, transfers/corrects weights onto Mounir's
+single armature, masks covered body faces in the derived model, and exports GLB.
+It does not create or reconstruct garment geometry.
 
-## Neutral-fit comparison
+Derived runtime result:
 
-All candidates were imported as existing OBJ geometry, normalized to Mounir's 1.80 m canonical body, converted from the MakeHuman A-pose to Mounir's rest pose, and rendered from front, side, and back. No clothing geometry was generated.
+- one canonical 65-bone skin;
+- 30,075 triangles for the complete character;
+- 21 meshes and seven unique materials;
+- 12 embedded textures, each at most 1024 px;
+- eight preserved idle/talk/interaction/walk/sitting animations;
+- 15.37 MB GLB;
+- jacket, shirt, tie, trousers, authored cuffs/buttons, and shoes;
+- preserved head, eyes, eyebrows, hair, and beard nodes.
 
-| Candidate | Format | Triangles | Rig | Appearance | Static fit | Deformation risk | Browser budget | Result |
-| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | --- |
-| `toigo_male_suit_tie_and_jacket` | OBJ + UV textures | 19,202 | unrigged / MakeHuman projection | 7/10 | 7/10 | 6/10 | 8/10 | replaced: gray/black presentation |
-| `toigo_male_suit_3` | OBJ + UV textures | 16,250 | unrigged / MakeHuman projection | 9/10 | 7/10 | 5/10 | 8/10 | rejected: animated calf openings |
-| `toigo_male_double-breasted_suit` | OBJ + UV textures | 10,062 | unrigged / MakeHuman projection | 8/10 | 5/10 | 4/10 | 10/10 | rejected: sleeves collapsed during animation |
-| `male_casualsuit04` | OBJ + UV textures | 3,240 | unrigged / MakeHuman projection | 6/10 | 8/10 | 7/10 | 10/10 | rejected: less suitable sleeve shape |
-| `male_casualsuit06` | OBJ + UV textures | 7,168 | unrigged / MakeHuman projection | 8/10 | 9/10 | 8/10 | 10/10 | **selected** |
-
-The selected shirt, trousers, and shoes are registered as Mounir's default production outfit. Candidate results remain an audit record for the selection decision.
-
-## Derived production result
-
-- Canonical armatures: 1
-- Canonical bones: 65
-- Complete character triangles after outfit integration: 21,765
-- Shirt/trouser source triangles: 7,168
-- Materials: fewer than 10
-- GLB animations preserved: idle, talking, interaction/presentation, formal walk, and sitting
-- Active garment meshes are `Outfit_White_Shirt_01`, `Outfit_Smart_Trousers_01`, and `Outfit_Shoes`
-- Covered body faces are masked only in the derived production file; the untouched Mounir base remains in `assets/avatars/mounir/base/`
-
-The evaluation source renders and machine-readable metrics are generated under `test-results/avatar/clothing-candidates-rest/` and are intentionally not production assets.
+The generated quick-fit working files are disposable; the selected untouched
+source, editable `.blend`, optimized GLB, manifests, and 33 validation renders
+are repository assets.

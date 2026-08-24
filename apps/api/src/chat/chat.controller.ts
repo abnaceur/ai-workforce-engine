@@ -19,6 +19,11 @@ import type { TaskService } from "@1122/task-core";
 import type { Task } from "@1122/task-protocol";
 import { CHAT_SERVICE, CONVERSATION_SERVICE, TASK_SERVICE } from "../tokens.js";
 import { SendWorkerMessageDto } from "./dto.js";
+import { CODEX_CHAT_RESPONDER } from "../tokens.js";
+import type {
+  CodexConversationResponder,
+  CompletedConversationResponse,
+} from "../codex/codex-chat.js";
 
 const workerIdPipe = new ParseUUIDPipe({ version: "4" });
 const conversationIdPipe = new ParseUUIDPipe({ version: "4" });
@@ -30,14 +35,29 @@ export class WorkerChatController {
     @Inject(CONVERSATION_SERVICE)
     private readonly conversations: ConversationService,
     @Inject(TASK_SERVICE) private readonly tasks: TaskService,
+    @Inject(CODEX_CHAT_RESPONDER)
+    private readonly responder: CodexConversationResponder,
   ) {}
 
   @Post("chat")
-  send(
+  async send(
     @Param("workerId", workerIdPipe) workerId: string,
     @Body() input: SendWorkerMessageDto,
-  ): Promise<WorkerChatResult> {
-    return this.chat.send(workerId, input);
+  ): Promise<WorkerChatResult | CompletedConversationResponse> {
+    const result = await this.chat.send(workerId, input);
+    if (result.outcome === "conversation_response" && this.responder.enabled)
+      return this.responder.answer(
+        workerId,
+        result,
+        input.operatorId === "operator-voice"
+          ? {
+              channel: "voice",
+              latencyPriority: true,
+              responseStyle: "one brief spoken sentence, at most 25 words",
+            }
+          : {},
+      );
+    return result;
   }
 
   @Get("tasks")

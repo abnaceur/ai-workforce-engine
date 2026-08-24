@@ -35,6 +35,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Validate licensed avatar assets
+        run: npm run avatar:validate:mounir
+
       - name: Unit tests
         run: npm run test
 

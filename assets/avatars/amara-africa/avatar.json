@@ -1,0 +1,1 @@
+{"schemaVersion":"1.0","id":"amara-africa","name":"Amara","role":"AI Worker Avatar","baseModel":"./outfits/business-suit/avatar.glb","outfit":{"id":"business-suit","name":"Professional Business Suit","model":"./outfits/business-suit/avatar.glb","source":"Microsoft RocketBox Business_Female_01_facial","license":"MIT","enabled":true}}

@@ -119,6 +119,8 @@ export class JitsiMeetingProvider implements MeetingProvider {
     try {
       const runtime = await this.options.runtime.connect(
         {
+          meetingId: request.meetingId,
+          workerId: request.workerId,
           meetingUrl: url.toString(),
           roomName,
           displayName: request.displayName,

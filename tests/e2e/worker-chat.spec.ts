@@ -17,6 +17,7 @@ test("operator assigns work from persisted worker chat", async ({ page }) => {
           role: "Digital Marketing Agent",
           domainId: "11111111-1111-4111-8111-111111111111",
           avatarId: "mounir",
+          languageCode: "ar-AE",
           runtimeProfileId: "codex-default",
           status: "ready",
           createdAt: "2026-08-16T00:00:00.000Z",
@@ -81,12 +82,20 @@ test("operator assigns work from persisted worker chat", async ({ page }) => {
   await expect(page.getByText("ready", { exact: true })).toBeVisible();
   await page
     .getByLabel("Message Mounir")
-    .fill("Prepare tomorrow's 1122 marketing campaign.");
+    .fill("حضّر حملة 1122 التسويقية لباكر.");
+  await expect(page.getByLabel("Message Mounir")).toHaveAttribute(
+    "lang",
+    "ar-AE",
+  );
+  await expect(page.getByLabel("Message Mounir")).toHaveAttribute(
+    "dir",
+    "auto",
+  );
   await page.getByRole("button", { name: "Send" }).click();
   await expect(
     page
       .locator("article.message.user")
-      .getByText("Prepare tomorrow's 1122 marketing campaign.", {
+      .getByText("حضّر حملة 1122 التسويقية لباكر.", {
         exact: true,
       }),
   ).toBeVisible();
@@ -96,7 +105,7 @@ test("operator assigns work from persisted worker chat", async ({ page }) => {
   await expect(
     page
       .locator("article.message.user")
-      .getByText("Prepare tomorrow's 1122 marketing campaign.", {
+      .getByText("حضّر حملة 1122 التسويقية لباكر.", {
         exact: true,
       }),
   ).toBeVisible();

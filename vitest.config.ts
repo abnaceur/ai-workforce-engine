@@ -1,0 +1,13 @@
+import { fileURLToPath, URL } from "node:url";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@1122/avatar-protocol": fileURLToPath(new URL("./packages/avatar-protocol/src/index.ts", import.meta.url)),
+      "@1122/avatar-core": fileURLToPath(new URL("./packages/avatar-core/src/index.ts", import.meta.url)),
+      "@1122/avatar-three": fileURLToPath(new URL("./packages/avatar-three/src/index.ts", import.meta.url)),
+      "@1122/avatar-react": fileURLToPath(new URL("./packages/avatar-react/src/index.ts", import.meta.url)),
+    },
+  },
+});

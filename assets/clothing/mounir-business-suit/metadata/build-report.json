@@ -1,0 +1,51 @@
+{
+  "meshCount": 22,
+  "vertices": 16707,
+  "triangles": 30155,
+  "materials": 7,
+  "armatures": 1,
+  "bones": 65,
+  "garments": [
+    "Outfit_Business_Jacket_01",
+    "Outfit_Business_Trousers_01",
+    "Outfit_Business_Shirt_01",
+    "Outfit_Business_Tie_01",
+    "Outfit_Business_Detail_01",
+    "Outfit_Business_Detail_02",
+    "Outfit_Business_Detail_03",
+    "Outfit_Business_Detail_04",
+    "Outfit_Business_Detail_05",
+    "Outfit_Business_Detail_06",
+    "Outfit_Business_Detail_07",
+    "Outfit_Business_Detail_08",
+    "Outfit_Business_Detail_09",
+    "Outfit_Business_Detail_10",
+    "Outfit_Business_Detail_11",
+    "Outfit_Business_Shoes_01"
+  ],
+  "actions": [
+    "Idle_Loop_Armature",
+    "Idle_Talking_Loop_Armature",
+    "Interact_Armature",
+    "Sitting_Enter_Armature",
+    "Sitting_Exit_Armature",
+    "Sitting_Idle_Loop_Armature",
+    "Sitting_Talking_Loop_Armature",
+    "Walk_Formal_Loop_Armature"
+  ],
+  "triangleBudgetPass": true,
+  "sourceAsset": "toigo_male_suit_3",
+  "sourceSleeveVertices": 2136,
+  "suitFit": {
+    "uniformScale": 0.09527637875845099,
+    "sleeveFactor": 1.0
+  },
+  "shoeSourceAsset": "shoes01",
+  "shoeFit": {
+    "uniformScale": 0.10694340233436227
+  },
+  "maskedBodyFaces": 6148,
+  "neckSkinFaces": 1496,
+  "license": "CC0-1.0",
+  "garmentGeometryCreated": false
+}

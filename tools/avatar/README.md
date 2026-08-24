@@ -1,45 +1,59 @@
-# Mounir clothing pipeline
+# Mounir realistic avatar pipeline
 
-These scripts adapt imported garment geometry to Mounir. They do not generate clothing geometry. The current default outfit is rebuilt by the production command below.
+The production pipeline packages Microsoft RocketBox's MIT-licensed
+`Male_Adult_16_facial` human as Mounir, with a fair complexion, black 1122
+T-shirt, jeans, and trainers. It retains the authored character geometry,
+full finger rig, 15 visemes, 52 ARKit facial shapes, and motion-captured body
+animation. The offline build normalizes runtime names/materials, assigns the
+source T-shirt faces to a black fabric material and adds raised white 1122
+chest-logo geometry without replacing the existing garment.
 
-The local toolchain uses Blender 4.0.2 extracted from Ubuntu 24.04 packages under `.tools/blender-deb/`. It is not installed system-wide and `.tools/` is Git-ignored.
-
-Run Blender through:
+The repository-local Blender 4.0.2 executable lives under the ignored
+`.tools/blender-deb/` directory. Confirm it with:
 
 ```bash
 tools/avatar/run_blender.sh --background --version
 ```
 
-The pipeline stages are:
-
-1. `import_clothing.py` — import Mounir and the selected existing OBJ garment;
-2. `fit_clothing.py` — apply only transforms and proportional fit adjustments;
-3. `transfer_weights.py` — bind the imported mesh to Mounir's existing armature;
-4. `optimize_mesh.py` — clean imported topology and runtime materials;
-5. `validate_clothing.py` — enforce skeleton, mesh, transform and budget checks;
-6. `export_mounir.py` — export the adapted garment and character as glTF/GLB.
-
-`evaluate_candidates.py` creates neutral-pose comparison renders before a source asset is selected.
-
-The reproducible production command is:
+## Reproducible commands
 
 ```bash
-tools/avatar/run_blender.sh --background --python tools/avatar/build_outfit.py -- \
-  --base assets/avatars/mounir/base/mounir-base.glb \
-  --archive assets/avatars/mounir/source/makehuman/original/makehuman_system_assets_cc0.zip \
-  --candidate male_casualsuit06 \
-  --shoe-archive assets/avatars/mounir/source/makehuman/original/makehuman_system_assets_cc0.zip \
-  --shoe shoes01 \
-  --blend assets/avatars/mounir/blender/mounir-formal-suit-01.blend \
-  --output assets/avatars/mounir/production/mounir-formal-suit-01.glb \
-  --report test-results/avatar/mounir-outfit-build.json
+npm run avatar:build:mounir
+npm run avatar:build:mounir:black-tshirt
+npm run avatar:validate:mounir
+npm run avatar:test:mounir
+npm run avatar:preview:mounir
 ```
 
-Render the active production outfit regression poses and validate the GLB with:
+`avatar:build:mounir` checks out only the required files from a pinned RocketBox
+commit into the ignored `.tools` cache, verifies every input hash, exports the
+realistic GLB, copies identical runtime artifacts, and invokes the asset
+validator.
 
-```bash
-tools/avatar/run_blender.sh --background --python tools/avatar/render_validation.py -- \
-  --glb assets/avatars/mounir/production/mounir-formal-suit-01.glb \
-  --output tests/avatar/baselines/mounir
-npm run avatar:validate -- mounir
-```
+`avatar:build:mounir:black-tshirt` derives the production black branded T-shirt
+from the existing MIT-licensed casual GLB. The editable result is written to
+`assets/avatars/mounir/blender/mounir-black-tshirt.blend`.
+
+The prior Quaternius character with the adapted MakeHuman suit remains
+rebuildable with `npm run avatar:build:mounir:legacy`.
+
+The legacy clothing stages are separated by responsibility:
+
+1. `inspect_clothing.py` inspects authored connected regions;
+2. `fit_clothing.py` exposes proportional fitting helpers;
+3. `transfer_weights.py` exposes canonical weight transfer;
+4. `optimize_avatar.py` exposes reversible derived-body masking;
+5. `validate_avatar.py` exposes in-scene structural validation;
+6. `export_glb.py` exposes the canonical export entry point;
+7. `build_mounir.py` orchestrates import, fit, weighting, save, and export;
+8. `render_validation.py` produces standard, required-animation, and extreme
+   pose evidence.
+
+The realistic editable build is written to
+`assets/avatars/mounir/blender/mounir-polo.blend` and its canonical output is
+`assets/avatars/mounir/base/mounir-polo.glb`.
+
+The legacy editable clothing build is written to
+`assets/clothing/mounir-business-suit/working/`. The canonical optimized output
+is `assets/clothing/mounir-business-suit/optimized/mounir-suit.glb` and is copied
+unchanged into Mounir's outfit and runtime directories.

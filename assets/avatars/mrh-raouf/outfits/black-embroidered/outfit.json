@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "id": "black-embroidered",
+  "name": "Black Hooded Embroidered Garment",
+  "model": "./avatar.glb",
+  "type": "complete-character",
+  "license": "MIT",
+  "source": "Microsoft RocketBox Male_Adult_17_facial adapted to the Raouf reference",
+  "enabled": true
+}

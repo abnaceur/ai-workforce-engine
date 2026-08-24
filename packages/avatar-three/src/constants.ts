@@ -28,8 +28,8 @@ export const REQUIRED_BONES = [
 ] as const;
 
 export const REQUIRED_FACE = [
-  "eyesBlinkLeft",
-  "eyesBlinkRight",
+  "eyeBlinkLeft",
+  "eyeBlinkRight",
   "jawOpen",
   "mouthSmileLeft",
   "mouthSmileRight",
@@ -112,16 +112,25 @@ export const EXPRESSION_MORPHS: Record<
     mouthSmileLeft: 0.24,
     mouthSmileRight: 0.24,
     browInnerUp: 0.06,
+    cheekSquintLeft: 0.08,
+    cheekSquintRight: 0.08,
   },
   concerned: {
     mouthFrownLeft: 0.18,
     mouthFrownRight: 0.18,
     browInnerUp: 0.25,
   },
-  listening: { browInnerUp: 0.1 },
+  listening: {
+    browInnerUp: 0.12,
+    eyeWideLeft: 0.045,
+    eyeWideRight: 0.045,
+  },
   thinking: {
-    browDownLeft: 0.1,
-    browDownRight: 0.1,
-    browInnerUp: 0.07,
+    browDownLeft: 0.12,
+    browDownRight: 0.06,
+    browInnerUp: 0.08,
+    browOuterUpRight: 0.07,
+    mouthPressLeft: 0.045,
+    mouthPressRight: 0.045,
   },
 };

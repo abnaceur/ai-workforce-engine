@@ -10,6 +10,15 @@ Each workstation has explicit CPU, RAM, PID, shared-memory, tmpfs, and workspace
 
 The dedicated workstation-manager service is the only component that invokes Docker. Its internal HTTP API requires a secret token, and production endpoints require HTTPS. Commands are passed as argument arrays, execute as the worker identity, and are bounded by workspace cwd, timeout, output, and environment policies. File operations normalize paths, reject traversal and symlink escapes, and have transfer-size limits.
 
+Meeting screen sharing has a second authorization layer beyond the
+`meeting.screen.share` permission. Each source is explicitly registered to one
+worker with an exact kind and ID and classified as `shareable` or `protected`.
+The default policy denies all sources; disabled, protected, missing,
+kind-mismatched, and cross-worker sources never reach a provider. Approved
+workstation frames retain authenticated manager access, byte/rate limits, and
+ownership validation, while raw provider or manager credentials never enter
+meeting metadata.
+
 ## Verification
 
 `tests/integration/workstation-security.test.ts` builds the production Dockerfile and inspects and exercises the real kernel/container boundary. It verifies identity, capabilities, privilege flags, seccomp, AppArmor, network and IPC modes, cgroup/resource limits, host and secret isolation, cross-worker volume separation, filesystem restrictions, and disk quota behavior.

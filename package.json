@@ -9,8 +9,24 @@
   ],
   "scripts": {
     "dev": "bash scripts/dev.sh",
+    "dev:setup": "bash scripts/dev.sh setup",
+    "dev:stop": "bash scripts/dev.sh stop",
+    "dev:status": "bash scripts/dev.sh status",
+    "dev:logs": "bash scripts/dev.sh logs",
     "dev:avatar-lab": "npm run dev --workspace @1122/avatar-lab",
+    "worker:prepare:mounir": "node scripts/prepare-digital-marketing-worker.mjs",
     "assets:mounir": "node tools/build-mounir.mjs",
+    "avatar:build:mounir": "bash tools/avatar/build_moneer.sh",
+    "avatar:build:maghreb-1122": "bash tools/avatar/build_maghreb_1122.sh",
+    "avatar:build:mrh-raouf": "bash tools/avatar/build_mrh_raouf.sh",
+    "avatar:build:kai-1122": "bash tools/avatar/build_asian_1122.sh",
+    "avatar:build:layla-hijab": "bash tools/avatar/build_layla_hijab.sh",
+    "avatar:build:amara-africa": "bash tools/avatar/build_amara_africa.sh",
+    "avatar:build:mounir:black-tshirt": "bash tools/avatar/build_black_tshirt.sh",
+    "avatar:build:mounir:legacy": "bash tools/avatar/build_mounir.sh",
+    "avatar:validate:mounir": "tsx scripts/validate-avatar-assets.ts",
+    "avatar:preview:mounir": "npm run dev:avatar-lab",
+    "avatar:test:mounir": "npm run avatar:validate:mounir && vitest run --config vitest.unit.config.ts tests/avatar-protocol.test.ts tests/avatar-controller.test.ts tests/avatar-expression.test.ts tests/lip-sync.test.ts tests/outfit-manager.test.ts && vitest run --config vitest.integration.config.ts tests/integration/mounir-asset.test.ts",
     "avatar:validate": "node tools/avatar/validate-avatar.mjs",
     "avatar:visual": "bash tools/avatar/visual_regression.sh",
     "build": "npm run build --workspaces --if-present",
@@ -21,7 +37,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
     "typecheck": "tsc -b --pretty false && tsc -p tsconfig.quality.json --noEmit --pretty false",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run test:integration && npm run build && npm run test:e2e"
+    "verify": "npm run lint && npm run typecheck && npm run avatar:validate:mounir && npm run test && npm run test:integration && npm run build && npm run test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
@@ -34,6 +50,7 @@
     "globals": "^16.5.0",
     "playwright": "^1.62.1",
     "prettier": "^3.8.2",
+    "tsx": "^4.23.1",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.52.0",
     "vitest": "^4.1.10"

@@ -76,6 +76,7 @@ function coordinator(
     providers: [meetingProvider],
     authorizer,
     events,
+    screenSourceAuthorizer: { authorize: async () => true },
     ...options,
   });
 }
@@ -159,12 +160,31 @@ describe("provider-independent meeting protocol", () => {
     expect(adapter.leave).toHaveBeenCalledOnce();
     expect(events.map(({ type }) => type)).toEqual([
       "meeting.joined",
+      "meeting.screen.shared",
+      "meeting.screen.stopped",
       "meeting.left",
     ]);
     expect(events[0]?.correlation).toMatchObject({
       workerId: "worker-1",
       meetingId: "meeting-1",
     });
+  });
+
+  it("denies unregistered screen targets before provider code runs", async () => {
+    const adapter = provider();
+    const service = new MeetingCoordinator({
+      providers: [adapter],
+      authorizer: allow(),
+      events: new InMemoryEventBus(),
+    });
+    await service.join("controlled", request);
+    await expect(
+      service.shareScreen("meeting-1", "worker-1", {
+        kind: "workstation",
+        sourceId: "worker-desktop",
+      }),
+    ).rejects.toMatchObject({ code: "MEETING_SCREEN_SOURCE_DENIED" });
+    expect(adapter.shareScreen).not.toHaveBeenCalled();
   });
 
   it("denies by default before provider code runs and hides cross-worker sessions", async () => {

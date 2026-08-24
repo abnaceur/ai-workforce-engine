@@ -167,3 +167,9 @@ export const MOUNIR_WORKSTATION_PROFILE = createWorkstationProfile({
     ...WORKSTATION_MEDIA_DIRECTORIES,
   ],
 });
+
+/** Compatibility profile used by the seeded digital-marketing template. */
+export const LINUX_MEDIA_WORKSTATION_PROFILE = createWorkstationProfile({
+  ...MOUNIR_WORKSTATION_PROFILE,
+  id: "linux-media",
+});

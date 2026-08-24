@@ -14,10 +14,13 @@ import type {
   PlaywrightJitsiRuntimeOptions,
 } from "./contracts.js";
 import { JitsiAdapterError } from "./errors.js";
+import { JitsiScreenShareSurface } from "./screen-surface.js";
 
 interface JoinedData {
   participantId: string;
 }
+
+const SCREEN_SHARE_TITLE = "1122 Approved Screen";
 
 function abortError(): Error {
   return new DOMException("The operation was aborted", "AbortError");
@@ -75,7 +78,9 @@ export class PlaywrightJitsiBrowserRuntime implements JitsiBrowserRuntime {
           "--use-fake-device-for-media-stream",
           "--use-fake-ui-for-media-stream",
           ...(this.options.screenCaptureAllowed === true
-            ? ["--auto-select-desktop-capture-source=1122 Jitsi Runtime"]
+            ? [
+                `--auto-select-tab-capture-source-by-title=${SCREEN_SHARE_TITLE}`,
+              ]
             : []),
           ...(this.options.launchArgs ?? []),
         ],
@@ -98,6 +103,16 @@ export class PlaywrightJitsiBrowserRuntime implements JitsiBrowserRuntime {
         this.mountConference(page, request, origin),
         signal,
       );
+      let screenPage: Page | undefined;
+      if (
+        this.options.screenCaptureAllowed === true &&
+        this.options.screenFrameProvider
+      ) {
+        screenPage = await context.newPage();
+        await screenPage.setContent(
+          `<title>${SCREEN_SHARE_TITLE}</title><main aria-label="Approved meeting screen"></main>`,
+        );
+      }
       return new PlaywrightJitsiRuntimeConnection(
         joined.participantId,
         request.roomName,
@@ -105,6 +120,10 @@ export class PlaywrightJitsiBrowserRuntime implements JitsiBrowserRuntime {
         context,
         browser,
         this.options.screenCaptureAllowed === true,
+        screenPage,
+        this.options.screenFrameProvider,
+        request.meetingId,
+        request.workerId,
       );
     } catch (error) {
       await context?.close().catch(() => undefined);
@@ -124,7 +143,9 @@ export class PlaywrightJitsiBrowserRuntime implements JitsiBrowserRuntime {
     origin: string,
   ): Promise<JoinedData> {
     await page.goto(`${origin}/robots.txt`, { waitUntil: "load" });
-    await page.setContent('<main id="meet"></main>');
+    await page.setContent(
+      '<title>1122 Jitsi Runtime</title><main id="meet"></main>',
+    );
     try {
       await page.addScriptTag({ url: `${origin}/external_api.js` });
     } catch (error) {
@@ -146,7 +167,7 @@ export class PlaywrightJitsiBrowserRuntime implements JitsiBrowserRuntime {
                 ) => {
                   addListener(
                     name: string,
-                    listener: (data: JoinedData) => void,
+                    listener: (data: never) => void,
                   ): void;
                   dispose(): void;
                 };
@@ -169,10 +190,20 @@ export class PlaywrightJitsiBrowserRuntime implements JitsiBrowserRuntime {
               },
             });
             (globalThis as unknown as { __jitsiApi: unknown }).__jitsiApi = api;
-            api.addListener("videoConferenceJoined", (data) => {
+            (
+              globalThis as unknown as { __jitsiScreenSharing: boolean }
+            ).__jitsiScreenSharing = false;
+            api.addListener("screenSharingStatusChanged", ((data: {
+              on: boolean;
+            }) => {
+              (
+                globalThis as unknown as { __jitsiScreenSharing: boolean }
+              ).__jitsiScreenSharing = data.on === true;
+            }) as (data: never) => void);
+            api.addListener("videoConferenceJoined", ((data: JoinedData) => {
               globalThis.clearTimeout(timer);
               resolve(data);
-            });
+            }) as (data: never) => void);
           }),
         {
           domain: new URL(origin).host,
@@ -194,6 +225,7 @@ export class PlaywrightJitsiBrowserRuntime implements JitsiBrowserRuntime {
 
 class PlaywrightJitsiRuntimeConnection implements JitsiRuntimeConnection {
   private closed = false;
+  private readonly screenSurface?: JitsiScreenShareSurface;
 
   constructor(
     readonly participantId: string,
@@ -202,7 +234,22 @@ class PlaywrightJitsiRuntimeConnection implements JitsiRuntimeConnection {
     private readonly context: BrowserContext,
     private readonly browser: Browser,
     private readonly screenCaptureAllowed: boolean,
-  ) {}
+    screenPage: Page | undefined,
+    screenFrameProvider:
+      | import("@1122/meeting-protocol").MeetingScreenFrameProvider
+      | undefined,
+    meetingId: string,
+    workerId: string,
+  ) {
+    if (screenFrameProvider && screenPage)
+      this.screenSurface = new JitsiScreenShareSurface(
+        screenPage,
+        screenFrameProvider,
+        meetingId,
+        workerId,
+        async () => this.toggleShare(false),
+      );
+  }
 
   async setAudioMuted(muted: boolean, signal: AbortSignal): Promise<void> {
     await this.commandMuted("isAudioMuted", "toggleAudio", muted, signal);
@@ -214,30 +261,30 @@ class PlaywrightJitsiRuntimeConnection implements JitsiRuntimeConnection {
 
   async setScreenSharing(
     active: boolean,
-    _source: MeetingScreenSource | undefined,
+    source: MeetingScreenSource | undefined,
     signal: AbortSignal,
   ): Promise<void> {
-    if (active && !this.screenCaptureAllowed)
+    if (
+      active &&
+      (!this.screenCaptureAllowed || !source || !this.screenSurface)
+    )
       throw new JitsiAdapterError(
         "JITSI_PERMISSION_DENIED",
-        "Jitsi screen capture is disabled",
+        "Jitsi screen source is unavailable",
       );
     await this.assertOpen();
-    await withAbort(
-      this.page.evaluate(async (expected) => {
-        const api = (
-          globalThis as unknown as {
-            __jitsiApi: {
-              isSharingScreen(): Promise<boolean>;
-              executeCommand(command: string): void;
-            };
-          }
-        ).__jitsiApi;
-        if ((await api.isSharingScreen()) !== expected)
-          api.executeCommand("toggleShareScreen");
-      }, active),
-      signal,
-    );
+    if (active) {
+      await this.screenSurface!.start(source!, signal);
+      try {
+        await withAbort(this.toggleShare(true), signal);
+      } catch (error) {
+        await this.screenSurface!.stop();
+        throw error;
+      }
+      return;
+    }
+    await withAbort(this.toggleShare(false), signal);
+    await this.screenSurface?.stop();
   }
 
   async getMetadata(signal: AbortSignal): Promise<JitsiMeetingMetadata> {
@@ -286,6 +333,9 @@ class PlaywrightJitsiRuntimeConnection implements JitsiRuntimeConnection {
           videoMuted,
           audioAvailable,
           videoAvailable,
+          screenSharing:
+            (globalThis as unknown as { __jitsiScreenSharing: boolean })
+              .__jitsiScreenSharing === true,
         };
       }),
       signal,
@@ -303,11 +353,13 @@ class PlaywrightJitsiRuntimeConnection implements JitsiRuntimeConnection {
       videoMuted: value.videoMuted,
       audioAvailable: value.audioAvailable,
       videoAvailable: value.videoAvailable,
+      screenSharing: value.screenSharing,
     });
   }
 
   async leave(signal: AbortSignal): Promise<void> {
     if (this.closed) return;
+    await this.screenSurface?.stop().catch(() => undefined);
     await withAbort(
       this.page.evaluate(() => {
         const api = (
@@ -360,5 +412,26 @@ class PlaywrightJitsiRuntimeConnection implements JitsiRuntimeConnection {
         "JITSI_CONNECTION_NOT_FOUND",
         "Jitsi connection was closed",
       );
+  }
+
+  private toggleShare(expected: boolean): Promise<void> {
+    return this.page.evaluate(async (active) => {
+      const api = globalThis as unknown as {
+        __jitsiApi: {
+          executeCommand(command: string): void;
+        };
+        __jitsiScreenSharing: boolean;
+      };
+      if (api.__jitsiScreenSharing !== active) {
+        const externalApi = api.__jitsiApi;
+        externalApi.executeCommand("toggleShareScreen");
+        const deadline = Date.now() + 5_000;
+        while (api.__jitsiScreenSharing !== active) {
+          if (Date.now() >= deadline)
+            throw new Error("Screen share state did not change");
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      }
+    }, expected);
   }
 }

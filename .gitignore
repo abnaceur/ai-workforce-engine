@@ -7,6 +7,11 @@ coverage/
 .tools/
 __pycache__/
 test-results/
-assets/avatars/mounir/blender/*.blend*
+.dev/
+.env.development.local
+# Generated avatar authoring/build intermediates. Runtime GLBs are committed.
+assets/avatars/*/blender/*.blend*
+assets/clothing/*/working/*.blend*
+assets/avatars/**/*.next.glb
 assets/avatars/mounir/source/quaternius/original/*
 assets/avatars/mounir/source/makehuman/original/*

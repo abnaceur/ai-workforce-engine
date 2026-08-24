@@ -1,6 +1,7 @@
 import { Transform } from "class-transformer";
 import {
   IsNotEmpty,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -8,6 +9,7 @@ import {
   MaxLength,
   ValidateIf,
 } from "class-validator";
+import { WORKER_LANGUAGE_CODES, type WorkerLanguageCode } from "@1122/worker-protocol";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REFERENCE_PATTERN = /^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/;
@@ -54,6 +56,10 @@ export class CreateWorkerDto {
   @Matches(REFERENCE_PATTERN)
   @MaxLength(200)
   declare voiceId?: string;
+
+  @IsOptional()
+  @IsIn(WORKER_LANGUAGE_CODES)
+  declare languageCode?: WorkerLanguageCode;
 
   @IsString()
   @Matches(REFERENCE_PATTERN)
@@ -109,6 +115,10 @@ export class UpdateWorkerDto {
   @Matches(REFERENCE_PATTERN)
   @MaxLength(200)
   declare voiceId?: string | null;
+
+  @IsOptional()
+  @IsIn(WORKER_LANGUAGE_CODES)
+  declare languageCode?: WorkerLanguageCode;
 
   @IsOptional()
   @IsString()

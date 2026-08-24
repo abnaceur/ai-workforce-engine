@@ -131,6 +131,7 @@ Produce verified marketing research.
       role: "Digital Marketing Agent",
       domainId,
       avatarId: "mounir",
+      languageCode: "en",
       runtimeProfileId: "codex-default",
       ...overrides,
     });
@@ -241,12 +242,14 @@ Produce verified marketing research.
         name: "Mounir 1122",
         description: "Reference production worker",
         avatarId: null,
+        languageCode: "ar-AE",
       }),
     });
     expect(updated.status).toBe(200);
     expect(updated.body).toMatchObject({
       name: "Mounir 1122",
       description: "Reference production worker",
+      languageCode: "ar-AE",
     });
     expect(updated.body).not.toHaveProperty("avatarId");
 
@@ -582,6 +585,14 @@ Produce verified marketing research.
         await request(`/workers/${created.body.id}`, {
           method: "PATCH",
           body: JSON.stringify({}),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(`/workers/${created.body.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ languageCode: "ar-SA" }),
         })
       ).status,
     ).toBe(400);
@@ -1093,8 +1104,22 @@ Produce verified marketing research.
       tools: Array<{ id: string; permissions: string[] }>;
     }>("/worker-creation/catalog");
     expect(catalog.status).toBe(200);
+    expect(catalog.body.avatars).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "mounir", license: expect.any(String) }),
+        expect.objectContaining({ id: "kai-1122", license: "MIT" }),
+        expect.objectContaining({ id: "layla-hijab", license: "MIT" }),
+        expect.objectContaining({ id: "amara-africa", license: "MIT" }),
+      ]),
+    );
     expect(catalog.body.avatars).toContainEqual(
-      expect.objectContaining({ id: "mounir", license: expect.any(String) }),
+      expect.objectContaining({
+        id: "maghreb-1122",
+        license: "MIT",
+      }),
+    );
+    expect(catalog.body.avatars).toContainEqual(
+      expect.objectContaining({ id: "mrh-raouf", license: "MIT" }),
     );
     expect(catalog.body.tools).toContainEqual(
       expect.objectContaining({
@@ -1194,6 +1219,98 @@ Produce verified marketing research.
           }),
         })
       ).status,
+    ).toBe(404);
+  });
+
+  it("generates a worker SSH identity and persists remote report access", async () => {
+    const worker = await request<Worker>("/workers", {
+      method: "POST",
+      body: validWorker({ slug: "remote-report-worker" }),
+    });
+    const path = `/workers/${worker.body.id}/remote-server`;
+
+    expect(await request(path)).toMatchObject({
+      status: 200,
+      body: { configured: false },
+    });
+    const identity = await request<{
+      configured: boolean;
+      publicKey: string;
+    }>(`${path}/ssh-key`, {
+      method: "POST",
+      body: JSON.stringify({ operatorId: "operator-remote" }),
+    });
+    expect(identity).toMatchObject({
+      status: 201,
+      body: {
+        configured: false,
+        publicKey: expect.stringMatching(/^ssh-ed25519 /u),
+      },
+    });
+    expect(JSON.stringify(identity.body)).not.toContain("PRIVATE KEY");
+
+    const configured = await request<{
+      configured: boolean;
+      publicKey: string;
+      host: string;
+      username: string;
+      reportPath: string;
+    }>(path, {
+      method: "PUT",
+      body: JSON.stringify({
+        host: "203.0.113.42",
+        username: "worker_reports",
+        reportPath: "/srv/reports/latest.json",
+        operatorId: "operator-remote",
+      }),
+    });
+    expect(configured).toMatchObject({
+      status: 200,
+      body: {
+        configured: true,
+        publicKey: identity.body.publicKey,
+        host: "203.0.113.42",
+        username: "worker_reports",
+        reportPath: "/srv/reports/latest.json",
+      },
+    });
+    expect(await request(path)).toMatchObject({
+      status: 200,
+      body: configured.body,
+    });
+    expect(
+      await dataSource?.query(
+        `SELECT private_key_pem LIKE '-----BEGIN PRIVATE KEY-----%' AS valid
+         FROM worker_remote_servers WHERE worker_id = $1`,
+        [worker.body.id],
+      ),
+    ).toEqual([{ valid: true }]);
+    expect(
+      await dataSource?.query(
+        `SELECT action, result FROM audit_logs
+         WHERE worker_id = $1 ORDER BY created_at, id`,
+        [worker.body.id],
+      ),
+    ).toEqual([
+      { action: "worker.remote-ssh-key.generate", result: "success" },
+      { action: "worker.remote-server.configure", result: "success" },
+    ]);
+
+    expect(
+      (
+        await request(path, {
+          method: "PUT",
+          body: JSON.stringify({
+            host: "reports.example.com",
+            username: "worker_reports",
+            reportPath: "/srv/reports/latest.json",
+            operatorId: "operator-remote",
+          }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await request(`/workers/${randomUUID()}/remote-server`)).status,
     ).toBe(404);
   });
 

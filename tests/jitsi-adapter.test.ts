@@ -26,6 +26,7 @@ function runtimeConnection(): JitsiRuntimeConnection {
         videoMuted: true,
         audioAvailable: true,
         videoAvailable: true,
+        screenSharing: false,
       }),
     ),
     leave: vi.fn(async () => undefined),

@@ -33,6 +33,27 @@ describe("avatar lip sync", () => {
     expect(face.weights.get("aa")).toBeGreaterThan(0);
   });
 
+  it("preserves A E I O U and M/B/P visemes and returns to rest", () => {
+    const face = new RecordingFace();
+    const visemes = ["aa", "E", "ih", "oh", "ou", "PP"] as const;
+    const session = new AvatarLipSync(face, {
+      visemes: visemes.map((viseme, index) => ({
+        viseme,
+        startMs: index * 120,
+        endMs: index * 120 + 120,
+      })),
+    });
+    visemes.forEach((viseme, index) => {
+      session.update(index * 120 + 60);
+      expect(face.weights.get(viseme), `${viseme} did not activate`).toBe(1);
+    });
+    session.stop();
+    expect(face.weights.get("sil")).toBe(0);
+    expect([...face.weights.values()].every((weight) => weight === 0)).toBe(
+      true,
+    );
+  });
+
   it("derives mouth movement from normalized audio energy", () => {
     const face = new RecordingFace();
     const session = new AvatarLipSync(face, { audioEnergyAvailable: true });

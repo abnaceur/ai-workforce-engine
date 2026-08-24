@@ -1,4 +1,7 @@
-import type { MeetingScreenSource } from "@1122/meeting-protocol";
+import type {
+  MeetingScreenFrameProvider,
+  MeetingScreenSource,
+} from "@1122/meeting-protocol";
 
 export interface JitsiParticipant {
   readonly id: string;
@@ -14,9 +17,12 @@ export interface JitsiMeetingMetadata {
   readonly videoMuted: boolean;
   readonly audioAvailable: boolean;
   readonly videoAvailable: boolean;
+  readonly screenSharing: boolean;
 }
 
 export interface JitsiRuntimeJoinRequest {
+  readonly meetingId: string;
+  readonly workerId: string;
   readonly meetingUrl: string;
   readonly roomName: string;
   readonly displayName: string;
@@ -60,4 +66,5 @@ export interface PlaywrightJitsiRuntimeOptions {
   readonly joinTimeoutMs?: number;
   readonly ignoreHTTPSErrors?: boolean;
   readonly screenCaptureAllowed?: boolean;
+  readonly screenFrameProvider?: MeetingScreenFrameProvider;
 }

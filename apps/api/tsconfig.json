@@ -9,6 +9,8 @@
   },
   "include": ["src"],
   "references": [
+    { "path": "../../packages/agent-runtime" },
+    { "path": "../../packages/codex-adapter" },
     { "path": "../../packages/config" },
     { "path": "../../packages/chat" },
     { "path": "../../packages/conversations" },

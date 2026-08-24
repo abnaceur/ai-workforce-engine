@@ -1,6 +1,6 @@
-"""Production export is intentionally centralized in build_outfit.py."""
+"""Production export is intentionally centralized in build_mounir.py."""
 
-from build_outfit import main
+from build_mounir import main
 
 if __name__ == "__main__":
     main()

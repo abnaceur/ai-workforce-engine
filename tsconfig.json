@@ -17,6 +17,7 @@
     { "path": "packages/meeting-audio" },
     { "path": "packages/meeting-turns" },
     { "path": "packages/meeting-avatar" },
+    { "path": "packages/meeting-screen-share" },
     { "path": "packages/jitsi-adapter" },
     { "path": "packages/media" },
     { "path": "packages/memory" },
@@ -45,6 +46,7 @@
     { "path": "apps/web" },
     { "path": "apps/api" },
     { "path": "apps/realtime" },
+    { "path": "apps/voice-agent" },
     { "path": "apps/workstation-manager" }
   ]
 }

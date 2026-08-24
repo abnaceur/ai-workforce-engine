@@ -1,24 +1,24 @@
 {
   "schemaVersion": "1.0",
   "id": "mounir",
-  "name": "Mounir",
-  "version": "0.1",
+  "name": "Moneer",
+  "version": "3.0.0",
   "workerRole": "digital-marketing",
   "source": {
-    "provider": "Quaternius",
-    "asset": "Universal Base Characters",
-    "license": "CC0-1.0",
+    "provider": "Microsoft RocketBox",
+    "asset": "Male_Adult_21_facial",
+    "license": "MIT",
     "urls": [
-      "https://quaternius.com/packs/universalbasecharacters.html",
-      "https://quaternius.com/packs/universalanimationlibrary.html"
+      "https://github.com/microsoft/Microsoft-Rocketbox",
+      "https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_21"
     ]
   },
   "model": {
-    "path": "/avatars/mounir/base/mounir-base.glb",
+    "path": "/avatars/mounir/outfits/white-thobe/avatar.glb",
     "rig": "1122-humanoid-v1"
   },
   "skeleton": {
-    "adapter": "quaternius",
+    "adapter": "1122",
     "boneMap": {
       "root": "root",
       "hips": "pelvis",
@@ -47,31 +47,25 @@
     "clipMap": {
       "entering": "Idle_Loop",
       "idle": "Idle_Loop",
-      "listening": "Idle_Loop",
-      "thinking": "Idle_Loop",
+      "listening": "Listening_Loop",
+      "thinking": "Thinking",
       "speaking": "Idle_Talking_Loop",
       "presenting": "Interact",
       "walking": "Walk_Formal_Loop",
       "sitting": "Sitting_Idle_Loop",
       "exiting": "Idle_Loop",
-      "listen": "Idle_Loop",
-      "think": "Idle_Loop",
+      "listen": "Listening_Loop",
+      "think": "Thinking",
       "speak": "Idle_Talking_Loop",
       "explain": "Interact",
       "present": "Interact",
-      "agree": "Idle_Loop",
-      "success": "Interact",
+      "agree": "Agree",
+      "disagree": "Disagree",
+      "success": "Success",
       "walk": "Walk_Formal_Loop",
       "sit": "Sitting_Enter"
     },
-    "additiveGestures": [
-      "think",
-      "agree",
-      "disagree",
-      "explain",
-      "present",
-      "success"
-    ]
+    "additiveGestures": []
   },
   "capabilities": {
     "body": true,
@@ -79,21 +73,21 @@
     "animations": true,
     "gestures": true,
     "headTracking": true,
-    "eyeTracking": false,
-    "facialExpressions": false,
-    "visemes": false,
+    "eyeTracking": true,
+    "facialExpressions": true,
+    "visemes": true,
     "speech": true
   },
   "clothing": {
     "profile": "1122-clothing-v1",
     "canonicalArmature": "1122-humanoid-v1",
-    "restPose": "t-pose",
+    "restPose": "a-pose",
     "singleArmature": true,
     "slots": ["upper-body", "lower-body", "feet"]
   },
   "appearance": { "adapter": "native" },
-  "defaultOutfit": "formal-suit-01",
-  "thumbnail": "/avatars/mounir/thumbnail/mounir.webp",
+  "defaultOutfit": "white-thobe",
+  "thumbnail": "/avatars/mounir/thumbnail/moneer.png",
   "defaultState": "idle",
   "camera": {
     "defaultDistance": 4.25,

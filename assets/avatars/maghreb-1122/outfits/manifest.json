@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "default": "black-1122-tshirt",
+  "outfits": {
+    "black-1122-tshirt": {
+      "id": "black-1122-tshirt",
+      "name": "Black 1122 T-shirt",
+      "model": "/avatars/maghreb-1122/outfits/black-1122-tshirt/avatar.glb",
+      "characterModel": "/avatars/maghreb-1122/outfits/black-1122-tshirt/avatar.glb",
+      "type": "complete-character",
+      "license": "MIT",
+      "source": "Microsoft RocketBox Male_Adult_17 head and Male_Adult_16 T-shirt body",
+      "enabled": true,
+      "active": true
+    }
+  }
+}

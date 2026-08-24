@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "id": "black-tshirt",
+  "name": "Black 1122 T-shirt and Jeans",
+  "model": "./avatar.glb",
+  "license": "MIT",
+  "enabled": true,
+  "source": "Microsoft RocketBox: existing Male_Adult_16_facial casual T-shirt with 1122 branding",
+  "metadata": "../../source/rocketbox/SOURCE.md"
+}

@@ -3,6 +3,7 @@ import type {
   Domain,
   Skill,
   Worker,
+  WorkerLanguageCode,
 } from "@1122/worker-protocol";
 
 export interface Attachment {
@@ -147,6 +148,7 @@ export interface CreationAvatar {
   readonly version: string;
   readonly license: string;
   readonly capabilities: Readonly<Record<string, unknown>>;
+  readonly thumbnail?: string;
 }
 export interface CreationTool {
   readonly id: string;
@@ -159,6 +161,14 @@ export interface CreationTool {
 export interface WorkerCreationCatalog {
   readonly avatars: readonly CreationAvatar[];
   readonly tools: readonly CreationTool[];
+}
+export interface WorkerRemoteServerView {
+  readonly configured: boolean;
+  readonly publicKey?: string;
+  readonly host?: string;
+  readonly username?: string;
+  readonly reportPath?: string;
+  readonly updatedAt?: string;
 }
 export interface WorkerTemplateView {
   readonly id: string;
@@ -197,6 +207,94 @@ export interface RecruitmentView {
   readonly updatedAt: string;
   readonly hiredAt?: string;
 }
+export interface WorkerUpdateView {
+  readonly outcome: "worker_update";
+  readonly conversation: { readonly id: string };
+  readonly request: Message;
+  readonly message: Message;
+  readonly snapshot: {
+    readonly workerStatus: string;
+    readonly activeTasks: number;
+    readonly completedTasks: number;
+    readonly latestActivityAt?: string;
+    readonly remoteUpdates: number;
+  };
+}
+export interface CodexStatusView {
+  readonly provider: "codex";
+  readonly enabled: boolean;
+  readonly model: string;
+  readonly reasoningEffort: string;
+  readonly timeoutMs: number;
+  readonly loggedIn: boolean;
+  readonly authMethod: "chatgpt" | "api-key" | "unknown";
+  readonly checkedAt: string;
+  readonly ready: boolean;
+  readonly message: string;
+  readonly login: {
+    readonly running: boolean;
+    readonly output: string;
+    readonly exitCode?: number | null;
+  };
+  readonly models: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+    readonly defaultReasoningEffort: string;
+    readonly supportedReasoningEfforts: readonly string[];
+  }[];
+  readonly runtime: {
+    readonly sandboxMode: string;
+    readonly approvalPolicy: string;
+    readonly networkAccessEnabled: boolean;
+    readonly webSearchMode: string;
+  };
+}
+export interface SpeechRecognitionStatusView {
+  readonly providerId?: string;
+  readonly configured: boolean;
+  readonly ready: boolean;
+  readonly message: string;
+}
+export interface SpeechSynthesisStatusView {
+  readonly providerId?: string;
+  readonly configured: boolean;
+  readonly ready: boolean;
+  readonly voiceId: string;
+  readonly voices: readonly SpeechVoiceView[];
+  readonly message: string;
+}
+export interface SpeechVoiceView {
+  readonly id: string;
+  readonly description: string;
+}
+export interface RealtimeVoiceStatusView {
+  readonly provider: "livekit";
+  readonly configured: boolean;
+  readonly ready: boolean;
+  readonly agentName: string;
+  readonly message: string;
+}
+export interface RealtimeVoiceSessionView {
+  readonly provider: "livekit";
+  readonly serverUrl: string;
+  readonly roomName: string;
+  readonly participantToken: string;
+  readonly expiresInSeconds: number;
+}
+export interface RemoteAgentTaskView {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+  readonly acceptsReference: boolean;
+}
+export interface RemoteTaskDispatchView {
+  readonly accepted: boolean;
+  readonly duplicate?: boolean;
+  readonly task: { readonly id: string; readonly label: string };
+  readonly workflowId: string;
+  readonly reference?: string;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -217,9 +315,10 @@ export type ChatResult =
     }
   | {
       readonly outcome: "conversation_response";
-      readonly responseStatus: "requested";
+      readonly responseStatus: "requested" | "completed";
       readonly conversation: { readonly id: string };
       readonly message: Message;
+      readonly response?: Message;
     };
 
 const origin =
@@ -227,26 +326,172 @@ const origin =
   "";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${origin}${path}`, init);
+  let response: Response;
+  try {
+    response = await fetch(`${origin}${path}`, init);
+  } catch (reason) {
+    throw new ApiError(
+      503,
+      "API_UNREACHABLE",
+      reason instanceof Error && reason.message
+        ? `Cannot reach the workforce API: ${reason.message}`
+        : "Cannot reach the workforce API. Check that the API service is running.",
+    );
+  }
+  if (response.status === 204) return undefined as T;
+
+  const body = await response.text();
+  let payload: unknown;
+  try {
+    payload = body ? JSON.parse(body) : undefined;
+  } catch {
+    const contentType = response.headers.get("content-type") ?? "unknown";
+    throw new ApiError(
+      response.ok ? 502 : response.status,
+      "INVALID_API_RESPONSE",
+      contentType.includes("text/html")
+        ? "The web app reached an HTML page instead of the workforce API. Check the API origin and restart the web server."
+        : `The workforce API returned an invalid response (${response.status}).`,
+    );
+  }
   if (!response.ok) {
-    const problem = (await response.json().catch(() => undefined)) as
-      | { message?: string; code?: string }
-      | undefined;
+    const problem = payload as { message?: string; code?: string } | undefined;
     throw new ApiError(
       response.status,
       problem?.code,
       problem?.message ?? `Request failed (${response.status})`,
     );
   }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  if (payload === undefined)
+    throw new ApiError(
+      502,
+      "EMPTY_API_RESPONSE",
+      "The workforce API returned an empty response.",
+    );
+  return payload as T;
+}
+
+async function audioRequest(path: string, init: RequestInit): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(`${origin}${path}`, init);
+  } catch {
+    throw new ApiError(
+      503,
+      "API_UNREACHABLE",
+      "Cannot reach the worker voice service.",
+    );
+  }
+  if (!response.ok) {
+    let problem: { readonly code?: string; readonly message?: string } = {};
+    try {
+      problem = (await response.json()) as typeof problem;
+    } catch {
+      // Preserve a stable client error when a proxy returns a non-JSON page.
+    }
+    throw new ApiError(
+      response.status,
+      problem.code,
+      problem.message ?? `Voice synthesis failed (${response.status}).`,
+    );
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().startsWith("audio/"))
+    throw new ApiError(
+      502,
+      "INVALID_AUDIO_RESPONSE",
+      "The worker voice service returned invalid audio.",
+    );
+  const audio = await response.blob();
+  if (audio.size === 0)
+    throw new ApiError(
+      502,
+      "EMPTY_AUDIO_RESPONSE",
+      "The worker voice service returned empty audio.",
+    );
+  return audio;
 }
 
 export const workforceApi = {
+  codexStatus: (): Promise<CodexStatusView> => request("/settings/codex"),
+  startCodexLogin: (): Promise<{ readonly login: CodexStatusView["login"] }> =>
+    request("/settings/codex/login", { method: "POST" }),
+  logoutCodex: (): Promise<CodexStatusView> =>
+    request("/settings/codex/logout", { method: "POST" }),
+  selectCodexModel: (model: string): Promise<CodexStatusView> =>
+    request("/settings/codex/model", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model }),
+    }),
+  speechStatus: (): Promise<SpeechRecognitionStatusView> =>
+    request("/settings/speech"),
+  speechSynthesisStatus: (): Promise<SpeechSynthesisStatusView> =>
+    request("/settings/speech/synthesis"),
+  realtimeVoiceStatus: (): Promise<RealtimeVoiceStatusView> =>
+    request("/settings/voice/realtime"),
+  createRealtimeVoiceSession: (
+    workerId: string,
+    voiceId?: string,
+  ): Promise<RealtimeVoiceSessionView> =>
+    request(`/workers/${workerId}/voice/sessions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...(voiceId ? { voiceId } : {}) }),
+    }),
+  synthesizeSpeech: (
+    workerId: string,
+    text: string,
+    voiceId?: string,
+  ): Promise<Blob> =>
+    audioRequest(`/workers/${workerId}/speech/syntheses`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text, ...(voiceId ? { voiceId } : {}) }),
+    }),
+  transcribeSpeech: (
+    workerId: string,
+    audio: Blob,
+    language: string,
+  ): Promise<{ readonly text: string; readonly providerId: string }> =>
+    request(`/workers/${workerId}/speech/transcriptions`, {
+      method: "POST",
+      headers: {
+        "content-type": audio.type || "audio/webm",
+        "x-1122-language": language,
+      },
+      body: audio,
+    }),
+  agentTasks: (workerId: string): Promise<readonly RemoteAgentTaskView[]> =>
+    request(`/workers/${workerId}/agent/tasks`),
+  dispatchAgentTask: (
+    workerId: string,
+    taskId: string,
+  ): Promise<RemoteTaskDispatchView> =>
+    request(`/workers/${workerId}/agent/tasks`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        taskId,
+        idempotencyKey: `operator-web:${taskId}:${new Date().toISOString().slice(0, 16)}`,
+      }),
+    }),
   workers: (): Promise<readonly Worker[]> => request("/workers"),
   createWorker: (input: CreateWorkerInput): Promise<Worker> =>
     request("/workers", {
       method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  updateWorker: (
+    workerId: string,
+    input: {
+      readonly avatarId?: string | null;
+      readonly languageCode?: WorkerLanguageCode;
+    },
+  ): Promise<Worker> =>
+    request(`/workers/${workerId}`, {
+      method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(input),
     }),
@@ -267,6 +512,29 @@ export const workforceApi = {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ permissions, operatorId: "operator-web" }),
+    }),
+  remoteServer: (workerId: string): Promise<WorkerRemoteServerView> =>
+    request(`/workers/${workerId}/remote-server`),
+  ensureRemoteServerIdentity: (
+    workerId: string,
+  ): Promise<WorkerRemoteServerView> =>
+    request(`/workers/${workerId}/remote-server/ssh-key`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ operatorId: "operator-web" }),
+    }),
+  configureRemoteServer: (
+    workerId: string,
+    input: {
+      readonly host: string;
+      readonly username: string;
+      readonly reportPath: string;
+    },
+  ): Promise<WorkerRemoteServerView> =>
+    request(`/workers/${workerId}/remote-server`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...input, operatorId: "operator-web" }),
     }),
   recruitment: (workerId: string): Promise<RecruitmentView> =>
     request(`/workers/${workerId}/recruitment`),
@@ -322,6 +590,19 @@ export const workforceApi = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         ...input,
+        operatorId: "operator-web",
+        operatorName: "Operator",
+      }),
+    }),
+  askForUpdate: (
+    workerId: string,
+    conversationId?: string,
+  ): Promise<WorkerUpdateView> =>
+    request(`/workers/${workerId}/updates`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        ...(conversationId ? { conversationId } : {}),
         operatorId: "operator-web",
         operatorName: "Operator",
       }),

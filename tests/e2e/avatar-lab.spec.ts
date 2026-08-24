@@ -2,7 +2,7 @@ import { expect, test } from "playwright/test";
 
 test.describe.configure({ mode: "serial" });
 
-test("operates the production Mounir avatar through semantic controls", async ({
+test("operates the production Moneer avatar through semantic controls", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -12,12 +12,34 @@ test("operates the production Mounir avatar through semantic controls", async ({
   await page.goto("/avatar-lab/mounir");
 
   await expect(
-    page.getByRole("heading", { name: "Mounir", exact: true }),
+    page.getByRole("heading", { name: "Moneer", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Connected · L1")).toBeVisible({
+  await expect(page.getByText("Connected · L3")).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText("8", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("CASUAL HUMAN V2", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Moneer White Thobe Avatar v3 loaded · 12 clips/),
+  ).toBeVisible();
+  await expect(page.getByText("12", { exact: true })).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const value = await page
+          .getByText("FPS", { exact: true })
+          .locator("..")
+          .locator("strong")
+          .textContent();
+        return Number(value);
+      },
+      { timeout: 15_000 },
+    )
+    // Playwright runs Chromium with software WebGL in CI. Keep a meaningful
+    // liveness floor here; the 60 FPS hardware-desktop target is recorded and
+    // verified separately from this non-GPU acceptance environment.
+    .toBeGreaterThanOrEqual(15);
 
   await page
     .locator("label.control")
@@ -78,7 +100,7 @@ test("publishes the animated avatar as a remote meeting video track", async ({
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto("/avatar-lab/mounir");
-  await expect(page.getByText("Connected · L1")).toBeVisible({
+  await expect(page.getByText("Connected · L3")).toBeVisible({
     timeout: 30_000,
   });
   const start = page.getByRole("button", { name: "Start meeting video" });

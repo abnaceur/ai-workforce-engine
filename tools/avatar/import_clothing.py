@@ -1,6 +1,6 @@
-"""Stage 2/3 entry point. Use build_outfit.py for the complete gated build."""
+"""Compatibility entry point for the canonical build_mounir pipeline."""
 
-from build_outfit import main
+from build_mounir import main
 
 if __name__ == "__main__":
     main()

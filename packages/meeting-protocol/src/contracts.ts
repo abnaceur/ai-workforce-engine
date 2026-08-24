@@ -56,6 +56,39 @@ export interface MeetingScreenSource {
   readonly sourceId: string;
 }
 
+export interface MeetingScreenSourceAuthorizationRequest {
+  readonly meetingId: string;
+  readonly workerId: string;
+  readonly source: MeetingScreenSource;
+}
+
+export interface MeetingScreenSourceAuthorizer {
+  authorize(request: MeetingScreenSourceAuthorizationRequest): Promise<boolean>;
+}
+
+export const DENY_ALL_MEETING_SCREEN_SOURCES: MeetingScreenSourceAuthorizer =
+  Object.freeze({ authorize: async () => false });
+
+export interface MeetingScreenFrame {
+  readonly mediaType: "image/png" | "image/jpeg";
+  readonly width: number;
+  readonly height: number;
+  readonly contentBase64: string;
+  readonly capturedAt: string;
+}
+
+export interface MeetingScreenFrameSession {
+  read(signal: AbortSignal): Promise<MeetingScreenFrame>;
+  close(): Promise<void>;
+}
+
+export interface MeetingScreenFrameProvider {
+  open(
+    request: MeetingScreenSourceAuthorizationRequest,
+    signal: AbortSignal,
+  ): Promise<MeetingScreenFrameSession>;
+}
+
 export interface MeetingProviderOperationContext {
   readonly meetingId: string;
   readonly workerId: string;

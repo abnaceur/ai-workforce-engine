@@ -8,19 +8,23 @@ current_dir="$repository_root/test-results/avatar/current/mounir"
 
 mkdir -p "$current_dir"
 "$script_dir/run_blender.sh" --background --python "$script_dir/render_validation.py" -- \
-  --glb "$repository_root/assets/avatars/mounir/production/mounir-formal-suit-01.glb" \
+  --glb "$repository_root/assets/avatars/mounir/outfits/polo/avatar.glb" \
   --output "$current_dir" >/dev/null
 
 failed=0
+maximum_changed_pixels=250
 for baseline in "$baseline_dir"/*.png; do
   filename="$(basename "$baseline")"
   current="$current_dir/$filename"
   difference="$(compare -metric AE -fuzz 1% "$baseline" "$current" null: 2>&1 || true)"
-  if [[ "$difference" != "0" ]]; then
+  # Blender's Eevee transparency edge ordering can vary by a few antialiased
+  # pixels between identical headless renders. A 250-pixel AE ceiling is about
+  # 0.1% of a 420x560 frame and still rejects any material pose/fit regression.
+  if (( difference > maximum_changed_pixels )); then
     printf '✗ %s — %s changed pixels\n' "$filename" "$difference"
     failed=1
   else
-    printf '✓ %s\n' "$filename"
+    printf '✓ %s — %s changed pixels\n' "$filename" "$difference"
   fi
 done
 

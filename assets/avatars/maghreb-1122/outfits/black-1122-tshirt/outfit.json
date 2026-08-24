@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "id": "black-1122-tshirt",
+  "name": "Black 1122 T-shirt",
+  "model": "./avatar.glb",
+  "type": "complete-character",
+  "license": "MIT",
+  "source": "Microsoft RocketBox Male_Adult_17 head and Male_Adult_16 T-shirt body",
+  "enabled": true
+}
