@@ -1,5 +1,21 @@
 # 1122 AI Workforce Engine
 
+AI teammates with a persistent identity across chat, video meetings and 3D scenes.
+
+<p align="center">
+  <img src="docs/portfolio/workforce.webp" width="552" alt="Three miniature white robots gathered around a blue circular platform.">
+</p>
+
+Follow the same worker from a chat thread into a meeting. Its identity stays with the backend, while a separate runtime decides how the avatar speaks and moves.
+
+The [agent runtime](docs/agent-runtime.md), [avatar bridge](docs/avatar-runtime-bridge.md) and [approval flow](docs/approvals.md) describe where those decisions happen.
+
+`TypeScript` · `Three.js` · `LiveKit` · `PostgreSQL` · `Redis`
+
+[Development setup](#run-the-development-ecosystem) · [Packages](#packages)
+
+## Project notes
+
 The engine includes a reusable workforce backend, browser applications, meeting integrations, and a renderer-independent 3D avatar runtime. Worker identity, avatar commands, runtime behavior, and Three.js rendering remain independent.
 
 ## Run the development ecosystem
