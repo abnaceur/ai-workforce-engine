@@ -48,9 +48,31 @@ def source_directory(root: Path, source: str) -> Path:
 
 def configure_source_materials(options: argparse.Namespace, directory: Path) -> None:
     cache = options.source_root.parent / f"rocketbox-derived/{options.avatar_id}-textures"
-    for region in ("body", "head"):
+    regions = ["body", "head"]
+    regions.extend(
+        path.name.removeprefix(f"{options.texture_prefix}_").removesuffix("_color.tga")
+        for path in sorted((directory / "Textures").glob(f"{options.texture_prefix}_*_color.tga"))
+        if path.name
+        not in {
+            f"{options.texture_prefix}_body_color.tga",
+            f"{options.texture_prefix}_head_color.tga",
+            f"{options.texture_prefix}_opacity_color.tga",
+        }
+        and path.with_name(path.name.replace("_color.tga", "_normal.tga")).is_file()
+    )
+    for region in regions:
+        authored_color = (
+            options.blend.parent.parent
+            / "source"
+            / "design"
+            / f"{options.texture_prefix}_{region}_color.png"
+        )
         color = load_image(
-            directory / "Textures" / f"{options.texture_prefix}_{region}_color.tga",
+            authored_color
+            if authored_color.is_file()
+            else directory
+            / "Textures"
+            / f"{options.texture_prefix}_{region}_color.tga",
             cache,
             f"{options.avatar_id}_{region}_color",
             "sRGB",

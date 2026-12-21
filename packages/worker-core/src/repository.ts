@@ -29,6 +29,7 @@ interface WorkerRow {
   readonly avatar_id: string | null;
   readonly voice_id: string | null;
   readonly language_code: "en" | "ar" | "ar-AE";
+  readonly environment_id: "studio" | "workspace-1122";
   readonly runtime_profile_id: string;
   readonly workstation_profile_id: string | null;
   readonly status: WorkerStatus;
@@ -76,6 +77,7 @@ function toWorker(row: WorkerRow): Worker {
     ...(row.avatar_id === null ? {} : { avatarId: row.avatar_id }),
     ...(row.voice_id === null ? {} : { voiceId: row.voice_id }),
     languageCode: row.language_code,
+    environmentId: row.environment_id,
     runtimeProfileId: row.runtime_profile_id,
     ...(row.workstation_profile_id === null
       ? {}
@@ -186,7 +188,7 @@ function translateWriteError(error: unknown, slug?: string): never {
 }
 
 const RETURNING_WORKER = `
-  id, slug, name, role, description, domain_id, avatar_id, voice_id, language_code,
+  id, slug, name, role, description, domain_id, avatar_id, voice_id, language_code, environment_id,
   runtime_profile_id, workstation_profile_id, status, created_at, updated_at
 `;
 
@@ -205,9 +207,9 @@ export class PostgresWorkerRepository implements WorkerRepository {
             `
               INSERT INTO workers (
                 slug, name, role, description, domain_id, avatar_id, voice_id,
-                language_code, runtime_profile_id, workstation_profile_id
+                language_code, environment_id, runtime_profile_id, workstation_profile_id
               )
-              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
               RETURNING ${RETURNING_WORKER}
             `,
             [
@@ -219,6 +221,7 @@ export class PostgresWorkerRepository implements WorkerRepository {
               input.avatarId ?? null,
               input.voiceId ?? null,
               input.languageCode ?? "en",
+              input.environmentId ?? "workspace-1122",
               input.runtimeProfileId,
               input.workstationProfileId ?? null,
             ],
@@ -286,6 +289,7 @@ export class PostgresWorkerRepository implements WorkerRepository {
       avatarId: "avatar_id",
       voiceId: "voice_id",
       languageCode: "language_code",
+      environmentId: "environment_id",
       runtimeProfileId: "runtime_profile_id",
       workstationProfileId: "workstation_profile_id",
     };

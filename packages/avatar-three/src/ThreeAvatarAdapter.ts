@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { AvatarAdapter, AvatarAdapterCallbacks } from "@1122/avatar-core";
 import { HUMANOID_BONES } from "@1122/avatar-protocol";
@@ -30,6 +31,13 @@ import {
   createSkeletonAdapter,
   type HumanoidSkeleton,
 } from "./SkeletonAdapter.js";
+import {
+  createWorkspace1122Environment,
+  disposeEnvironment,
+  environmentAnimationState,
+  workspaceCameraPreset,
+  type AvatarEnvironmentId,
+} from "./workspace-environment.js";
 
 type MorphMesh = THREE.Mesh & {
   morphTargetDictionary: Record<string, number>;
@@ -81,16 +89,28 @@ function applyLightComplexion(material: THREE.Material): void {
   material.needsUpdate = true;
 }
 
+export interface ThreeAvatarAdapterOptions {
+  readonly environment?: AvatarEnvironmentId;
+  readonly interactiveCamera?: boolean;
+}
+
 export class ThreeAvatarAdapter implements AvatarAdapter {
   #container?: HTMLElement;
   #callbacks?: AvatarAdapterCallbacks;
   #scene = new THREE.Scene();
   #camera = new THREE.PerspectiveCamera(28, 1, 0.05, 100);
   #renderer?: THREE.WebGLRenderer;
+  #controls?: OrbitControls;
+  #environmentRoot?: THREE.Group;
+  #environment: AvatarEnvironmentId;
+  #interactiveCamera: boolean;
+  #cameraUserControlled = false;
+  #cameraMode: CameraMode = "full-body";
   #timer = new THREE.Timer();
   #frameHandle = 0;
   #resizeObserver?: ResizeObserver;
   #root?: THREE.Object3D;
+  #rootBasePosition = new THREE.Vector3();
   #mixer?: THREE.AnimationMixer;
   #clips = new Map<string, THREE.AnimationClip>();
   #assetWarnings: string[] = [];
@@ -136,9 +156,24 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   #fpsFrames = 0;
   #disposed = false;
 
+  constructor(options: ThreeAvatarAdapterOptions = {}) {
+    this.#environment = options.environment ?? "studio";
+    this.#interactiveCamera = options.interactiveCamera ?? false;
+    const preset =
+      this.#environment === "workspace-1122"
+        ? workspaceCameraPreset("meeting")
+        : CAMERA_PRESETS["full-body"];
+    this.#cameraGoal.set(...preset.position);
+    this.#cameraTargetGoal.set(...preset.target);
+  }
+
   getCanvas(): HTMLCanvasElement | undefined {
     return this.#renderer?.domElement;
   }
+
+  #startCameraInteraction = (): void => {
+    this.#cameraUserControlled = true;
+  };
 
   mount(container: HTMLElement, callbacks: AvatarAdapterCallbacks): void {
     this.#container = container;
@@ -154,29 +189,60 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
+    renderer.localClippingEnabled = this.#environment === "workspace-1122";
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(renderer.domElement);
     this.#renderer = renderer;
 
-    const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x293341, 2.4);
-    const key = new THREE.DirectionalLight(0xffead6, 3.2);
+    if (this.#environment === "workspace-1122") {
+      this.#scene.background = new THREE.Color(0x101316);
+      this.#scene.fog = new THREE.Fog(0x101316, 6.2, 12);
+      this.#environmentRoot = createWorkspace1122Environment();
+      this.#scene.add(this.#environmentRoot);
+    }
+
+    const workspace = this.#environment === "workspace-1122";
+    const hemi = new THREE.HemisphereLight(
+      0xeaf2ff,
+      0x293341,
+      workspace ? 1.35 : 2.4,
+    );
+    const key = new THREE.DirectionalLight(0xffead6, workspace ? 2.35 : 3.2);
     key.position.set(2.4, 3.4, 3);
     key.castShadow = true;
-    const rim = new THREE.DirectionalLight(0x83a8ff, 2.1);
+    const rim = new THREE.DirectionalLight(0x83a8ff, workspace ? 1.45 : 2.1);
     rim.position.set(-2, 2.2, -1.5);
     this.#scene.add(hemi, key, rim);
 
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(0.72, 48),
-      new THREE.ShadowMaterial({ opacity: 0.16 }),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.045;
-    ground.receiveShadow = true;
-    this.#scene.add(ground);
+    if (this.#environment === "studio") {
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(0.72, 48),
+        new THREE.ShadowMaterial({ opacity: 0.16 }),
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.045;
+      ground.receiveShadow = true;
+      this.#scene.add(ground);
+    }
     this.#camera.position.copy(this.#cameraGoal);
-    this.#camera.lookAt(this.#cameraTarget);
+    this.#cameraTarget.copy(this.#cameraTargetGoal);
+    this.#camera.lookAt(this.#cameraTargetGoal);
+    if (this.#interactiveCamera) {
+      const controls = new OrbitControls(this.#camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.075;
+      controls.enablePan = true;
+      controls.enableZoom = true;
+      controls.minDistance = 1.35;
+      controls.maxDistance = 8;
+      controls.minPolarAngle = THREE.MathUtils.degToRad(28);
+      controls.maxPolarAngle = THREE.MathUtils.degToRad(88);
+      controls.target.copy(this.#cameraTargetGoal);
+      controls.addEventListener("start", this.#startCameraInteraction);
+      controls.update();
+      this.#controls = controls;
+    }
     this.#resizeObserver = new ResizeObserver(() => this.#resize());
     this.#resizeObserver.observe(container);
     this.#resize();
@@ -244,6 +310,7 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
         }
       }
       this.#fitModel(gltf.scene);
+      this.#placeAvatarInEnvironment();
       this.#installJawFallback();
       await this.#loadExternalAnimations(manifest);
       return this.#validate(manifest, false);
@@ -252,6 +319,7 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#procedural = createProceduralMounir();
     this.#root = this.#procedural.root;
     this.#scene.add(this.#root);
+    this.#placeAvatarInEnvironment();
     Object.entries(this.#procedural.joints).forEach(([name, node]) => {
       const normalized = normalizeName(name);
       this.#bones.set(normalized, node);
@@ -295,6 +363,7 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#gesture = undefined;
     this.#state = "offline";
     this.#expression = "neutral";
+    this.#rootBasePosition.set(0, 0, 0);
   }
 
   destroy(): void {
@@ -302,6 +371,14 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#disposed = true;
     cancelAnimationFrame(this.#frameHandle);
     this.#resizeObserver?.disconnect();
+    this.#controls?.removeEventListener("start", this.#startCameraInteraction);
+    this.#controls?.dispose();
+    this.#controls = undefined;
+    if (this.#environmentRoot) {
+      this.#scene.remove(this.#environmentRoot);
+      disposeEnvironment(this.#environmentRoot);
+      this.#environmentRoot = undefined;
+    }
     this.#timer.dispose();
     this.#renderer?.dispose();
     this.#renderer?.domElement.remove();
@@ -309,7 +386,9 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
 
   setState(state: AvatarState, _previous: AvatarState): void {
     this.#state = state;
-    const clip = this.#findClip(state);
+    const clip = this.#findClip(
+      environmentAnimationState(this.#environment, state),
+    );
     if (!clip || !this.#mixer) return;
     const action = this.#mixer.clipAction(clip);
     const crossfade = (this.#manifest?.animations.crossfadeMs ?? 300) / 1000;
@@ -329,7 +408,8 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   playGesture(gesture: AvatarGesture): void {
     const clip = this.#findClip(gesture);
     const useSubtleOverlay =
-      this.#manifest?.animations.additiveGestures?.includes(gesture) ?? false;
+      this.#environment === "workspace-1122" ||
+      (this.#manifest?.animations.additiveGestures?.includes(gesture) ?? false);
     if (clip && this.#mixer && !useSubtleOverlay) {
       const action = this.#mixer.clipAction(clip);
       if (action === this.#currentAction) {
@@ -382,8 +462,35 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   }
 
   setCameraMode(mode: CameraMode): void {
-    this.#cameraGoal.set(...CAMERA_PRESETS[mode].position);
-    this.#cameraTargetGoal.set(...CAMERA_PRESETS[mode].target);
+    this.#cameraMode = mode;
+    this.#cameraUserControlled = false;
+    const preset =
+      this.#environment === "workspace-1122"
+        ? workspaceCameraPreset(mode)
+        : CAMERA_PRESETS[mode];
+    this.#cameraGoal.set(...preset.position);
+    this.#cameraTargetGoal.set(...preset.target);
+  }
+
+  zoomCamera(amount: number): void {
+    const direction = this.#camera.position.clone().sub(this.#cameraTarget);
+    const distance = THREE.MathUtils.clamp(
+      direction.length() + amount,
+      1.35,
+      8,
+    );
+    direction.normalize();
+    this.#camera.position
+      .copy(this.#cameraTarget)
+      .addScaledVector(direction, distance);
+    this.#cameraGoal.copy(this.#camera.position);
+    this.#cameraTargetGoal.copy(this.#cameraTarget);
+    this.#cameraUserControlled = true;
+    this.#controls?.update();
+  }
+
+  resetCameraInteraction(): void {
+    this.setCameraMode(this.#cameraMode);
   }
 
   enter(): void {
@@ -405,6 +512,7 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     this.#updateFace(delta);
     this.#updateGaze(delta);
     this.#updateGesture(delta);
+    this.#applyWorkspaceDeskPose();
     this.#renderer?.render(this.#scene, this.#camera);
     this.#fpsElapsed += delta;
     this.#fpsFrames += 1;
@@ -418,10 +526,18 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
   };
 
   #updateCamera(delta: number): void {
+    if (this.#cameraUserControlled) {
+      this.#controls?.update();
+      this.#cameraTarget.copy(this.#controls?.target ?? this.#cameraTarget);
+      return;
+    }
     const alpha = 1 - Math.exp(-delta * 5);
     this.#camera.position.lerp(this.#cameraGoal, alpha);
     this.#cameraTarget.lerp(this.#cameraTargetGoal, alpha);
-    this.#camera.lookAt(this.#cameraTarget);
+    if (this.#controls) {
+      this.#controls.target.copy(this.#cameraTarget);
+      this.#controls.update();
+    } else this.#camera.lookAt(this.#cameraTarget);
   }
 
   #updateMicroMotion(delta: number): void {
@@ -439,7 +555,7 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
           ? 0.7
           : 1;
     const breath = Math.sin(this.#elapsed * 1.65) * 0.006 * energy;
-    this.#root.position.y = breath;
+    this.#root.position.y = this.#rootBasePosition.y + breath;
     const spine = this.#bones.get(normalizeName("chest"));
     if (spine && this.#procedural) {
       spine.rotation.z = THREE.MathUtils.lerp(
@@ -728,6 +844,94 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     }
   }
 
+  #applyWorkspaceDeskPose(): void {
+    if (
+      this.#environment !== "workspace-1122" ||
+      !["idle", "listening", "thinking", "speaking"].includes(this.#state)
+    )
+      return;
+    this.#poseArmAtDesk(
+      "leftUpperArm",
+      "leftLowerArm",
+      "leftHand",
+      new THREE.Vector3(-0.13, 0.84, -0.31),
+      new THREE.Vector3(-1, -0.2, 0.15),
+    );
+    this.#poseArmAtDesk(
+      "rightUpperArm",
+      "rightLowerArm",
+      "rightHand",
+      new THREE.Vector3(0.2, 0.84, -0.31),
+      new THREE.Vector3(1, -0.2, 0.15),
+    );
+  }
+
+  #poseArmAtDesk(
+    upperName: string,
+    lowerName: string,
+    handName: string,
+    target: THREE.Vector3,
+    bendHint: THREE.Vector3,
+  ): void {
+    const upper = this.#bones.get(normalizeName(upperName));
+    const lower = this.#bones.get(normalizeName(lowerName));
+    const hand = this.#bones.get(normalizeName(handName));
+    if (!upper || !lower || !hand) return;
+    this.#root?.updateMatrixWorld(true);
+    const shoulder = upper.getWorldPosition(new THREE.Vector3());
+    const elbow = lower.getWorldPosition(new THREE.Vector3());
+    const wrist = hand.getWorldPosition(new THREE.Vector3());
+    const upperLength = Math.max(0.01, shoulder.distanceTo(elbow));
+    const lowerLength = Math.max(0.01, elbow.distanceTo(wrist));
+    const towardTarget = target.clone().sub(shoulder);
+    const distance = THREE.MathUtils.clamp(
+      towardTarget.length(),
+      Math.abs(upperLength - lowerLength) + 0.001,
+      upperLength + lowerLength - 0.001,
+    );
+    towardTarget.normalize();
+    const elbowAlong =
+      (upperLength ** 2 - lowerLength ** 2 + distance ** 2) / (2 * distance);
+    const elbowOut = Math.sqrt(Math.max(0, upperLength ** 2 - elbowAlong ** 2));
+    const bend = bendHint
+      .clone()
+      .addScaledVector(towardTarget, -bendHint.dot(towardTarget))
+      .normalize();
+    const desiredElbow = shoulder
+      .clone()
+      .addScaledVector(towardTarget, elbowAlong)
+      .addScaledVector(bend, elbowOut);
+    this.#rotateBoneToward(upper, lower, desiredElbow);
+    this.#root?.updateMatrixWorld(true);
+    this.#rotateBoneToward(lower, hand, target);
+  }
+
+  #rotateBoneToward(
+    bone: THREE.Object3D,
+    endpoint: THREE.Object3D,
+    target: THREE.Vector3,
+  ): void {
+    const origin = bone.getWorldPosition(new THREE.Vector3());
+    const currentDirection = endpoint
+      .getWorldPosition(new THREE.Vector3())
+      .sub(origin)
+      .normalize();
+    const targetDirection = target.clone().sub(origin).normalize();
+    const delta = new THREE.Quaternion().setFromUnitVectors(
+      currentDirection,
+      targetDirection,
+    );
+    const worldRotation = bone.getWorldQuaternion(new THREE.Quaternion());
+    worldRotation.premultiply(delta);
+    if (bone.parent) {
+      const parentRotation = bone.parent
+        .getWorldQuaternion(new THREE.Quaternion())
+        .invert();
+      bone.quaternion.copy(parentRotation.multiply(worldRotation));
+    } else bone.quaternion.copy(worldRotation);
+    bone.updateMatrixWorld(true);
+  }
+
   #findClip(semantic: string): THREE.AnimationClip | undefined {
     const mapped =
       this.#manifest?.animations.clipMap[
@@ -876,6 +1080,16 @@ export class ThreeAvatarAdapter implements AvatarAdapter {
     root.position.x -= center.x;
     root.position.y -= scaledBox.min.y;
     root.position.z -= center.z;
+  }
+
+  #placeAvatarInEnvironment(): void {
+    if (!this.#root) return;
+    if (this.#environment === "workspace-1122") {
+      this.#root.position.x -= 0.28;
+      this.#root.position.y -= 0.27;
+      this.#root.position.z -= 0.72;
+    }
+    this.#rootBasePosition.copy(this.#root.position);
   }
 
   #installJawFallback(): void {

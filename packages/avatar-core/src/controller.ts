@@ -33,6 +33,8 @@ export interface AvatarControllerApi {
   stopLipSync(): void;
   setCamera(mode: CameraMode): void;
   setCameraMode(mode: CameraMode): void;
+  zoomCamera(amount: number): void;
+  resetCameraInteraction(): void;
   reset(): void;
   execute(command: AvatarCommand): void;
   enter(): void;
@@ -159,6 +161,12 @@ export class AvatarController implements AvatarControllerApi {
   }
   setCameraMode(mode: CameraMode): void {
     this.adapter.setCameraMode(mode);
+  }
+  zoomCamera(amount: number): void {
+    this.adapter.zoomCamera?.(amount);
+  }
+  resetCameraInteraction(): void {
+    this.adapter.resetCameraInteraction?.();
   }
   reset(): void {
     this.setState("idle");

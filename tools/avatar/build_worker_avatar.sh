@@ -34,4 +34,5 @@ mv "${REPORT%.json}.next.json" "$REPORT"
 "$REPOSITORY_ROOT/tools/avatar/run_blender.sh" --background --python \
   "$REPOSITORY_ROOT/tools/avatar/render_validation.py" -- \
   --glb "$OUTPUT" --output "$AVATAR_ROOT/previews" --only front
+mkdir -p "$AVATAR_ROOT/thumbnail"
 cp "$AVATAR_ROOT/previews/front.png" "$AVATAR_ROOT/thumbnail/$AVATAR_ID.png"

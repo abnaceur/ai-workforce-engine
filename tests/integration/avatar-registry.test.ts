@@ -78,9 +78,12 @@ describe("avatar asset registry with PostgreSQL", () => {
     expect(concurrent[0]).toEqual(concurrent[1]);
     expect((await registry.list()).map(({ id }) => id)).toEqual([
       "amara-africa",
+      "emirati-man",
+      "emirati-woman",
       "kai-1122",
       "layla-hijab",
       "maghreb-1122",
+      "mei-1122",
       "mounir",
       "mrh-raouf",
       "research-avatar",

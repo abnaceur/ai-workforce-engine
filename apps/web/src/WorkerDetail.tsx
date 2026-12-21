@@ -8,7 +8,10 @@ import {
 import { WorkerChat } from "./App.js";
 import { MounirUpdate } from "./MounirUpdate.js";
 import type { RemoteAgentTaskView } from "./api.js";
-import type { WorkerLanguageCode } from "@1122/worker-protocol";
+import type {
+  WorkerEnvironmentId,
+  WorkerLanguageCode,
+} from "@1122/worker-protocol";
 
 const TABS = [
   "overview",
@@ -539,7 +542,9 @@ function LanguageSettings({
       setNotice(`${language?.name ?? selected} is now this worker's language.`);
     } catch (reason) {
       setError(
-        reason instanceof Error ? reason.message : "Language could not be saved",
+        reason instanceof Error
+          ? reason.message
+          : "Language could not be saved",
       );
     } finally {
       setBusy(false);
@@ -551,14 +556,19 @@ function LanguageSettings({
       <header>
         <div>
           <h2>Language</h2>
-          <p>Select the language Codex uses for this worker's responses and voice recognition.</p>
+          <p>
+            Select the language Codex uses for this worker's responses and voice
+            recognition.
+          </p>
         </div>
       </header>
       <label htmlFor="worker-language">Worker language</label>
       <select
         id="worker-language"
         value={selected}
-        onChange={(event) => setSelected(event.target.value as WorkerLanguageCode)}
+        onChange={(event) =>
+          setSelected(event.target.value as WorkerLanguageCode)
+        }
       >
         {WORKER_LANGUAGES.map((language) => (
           <option key={language.code} value={language.code}>
@@ -566,7 +576,9 @@ function LanguageSettings({
           </option>
         ))}
       </select>
-      <small>{WORKER_LANGUAGES.find(({ code }) => code === selected)?.detail}</small>
+      <small>
+        {WORKER_LANGUAGES.find(({ code }) => code === selected)?.detail}
+      </small>
       <button
         className="primary-action"
         type="button"
@@ -575,8 +587,140 @@ function LanguageSettings({
       >
         {busy ? "Saving…" : "Save language"}
       </button>
-      {error && <p className="dashboard-error" role="alert">{error}</p>}
-      {notice && <p className="settings-notice" role="status">{notice}</p>}
+      {error && (
+        <p className="dashboard-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="settings-notice" role="status">
+          {notice}
+        </p>
+      )}
+    </section>
+  );
+}
+
+const WORKER_ENVIRONMENTS: readonly {
+  readonly id: WorkerEnvironmentId;
+  readonly name: string;
+  readonly detail: string;
+}[] = [
+  {
+    id: "workspace-1122",
+    name: "1122 Workspace",
+    detail: "A furnished office with a desk, chair, and branded 1122 laptop.",
+  },
+  {
+    id: "studio",
+    name: "Portrait Studio",
+    detail: "A clean background focused entirely on the worker avatar.",
+  },
+];
+
+function EnvironmentSettings({
+  detail,
+  onSaved,
+}: {
+  readonly detail: WorkerDetailView;
+  readonly onSaved: () => Promise<void>;
+}) {
+  const current = detail.worker.environmentId ?? "workspace-1122";
+  const [selected, setSelected] = useState<WorkerEnvironmentId>(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const save = async () => {
+    if (selected === current) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await workforceApi.updateWorker(detail.worker.id, {
+        environmentId: selected,
+      });
+      await onSaved();
+      const environment = WORKER_ENVIRONMENTS.find(({ id }) => id === selected);
+      setNotice(
+        `${environment?.name ?? selected} is now this worker's environment.`,
+      );
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Environment could not be saved",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="detail-card settings-card environment-settings-card">
+      <header>
+        <div>
+          <h2>AI worker environment</h2>
+          <p>Select where this worker appears during voice conversations.</p>
+        </div>
+      </header>
+      <div
+        className="environment-selection"
+        role="radiogroup"
+        aria-label="AI worker environment"
+      >
+        {WORKER_ENVIRONMENTS.map((environment) => (
+          <label
+            className={selected === environment.id ? "selected" : ""}
+            key={environment.id}
+          >
+            <input
+              type="radio"
+              name="worker-environment"
+              value={environment.id}
+              checked={selected === environment.id}
+              onChange={() => setSelected(environment.id)}
+            />
+            <span
+              className={`environment-preview environment-preview-${environment.id}`}
+              aria-hidden="true"
+            >
+              {environment.id === "workspace-1122" && (
+                <>
+                  <i className="environment-desk" />
+                  <i className="environment-laptop">1122</i>
+                </>
+              )}
+            </span>
+            <span>
+              <b>{environment.name}</b>
+              <small>{environment.detail}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="environment-camera-hint">
+        In voice mode: drag to rotate, right-drag to move, and use the mouse
+        wheel to zoom.
+      </p>
+      <button
+        className="primary-action"
+        type="button"
+        disabled={busy || selected === current}
+        onClick={() => void save()}
+      >
+        {busy ? "Saving…" : "Use selected environment"}
+      </button>
+      {error && (
+        <p className="dashboard-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="settings-notice" role="status">
+          {notice}
+        </p>
+      )}
     </section>
   );
 }
@@ -591,6 +735,7 @@ function WorkerSettings({
   return (
     <div className="worker-settings-sections">
       <AvatarSettings detail={detail} onSaved={onSaved} />
+      <EnvironmentSettings detail={detail} onSaved={onSaved} />
       <LanguageSettings detail={detail} onSaved={onSaved} />
       <section className="detail-card settings-card">
         <h2>Worker configuration</h2>
@@ -601,6 +746,7 @@ function WorkerSettings({
             ["Avatar", detail.worker.avatarId ?? "Not configured"],
             ["Voice", detail.worker.voiceId ?? "Not configured"],
             ["Language", detail.worker.languageCode ?? "en"],
+            ["Environment", detail.worker.environmentId ?? "workspace-1122"],
             ["Runtime", detail.worker.runtimeProfileId],
             [
               "Workstation profile",

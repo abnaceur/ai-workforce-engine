@@ -86,6 +86,8 @@ export function AvatarConversation() {
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [microphoneMuted, setMicrophoneMuted] = useState(false);
   const [soundBlocked, setSoundBlocked] = useState(false);
+  const [chatVisible, setChatVisible] = useState(true);
+  const [cameraControlsVisible, setCameraControlsVisible] = useState(true);
   const [fullscreen, setFullscreen] = useState(
     Boolean(document.fullscreenElement),
   );
@@ -714,7 +716,13 @@ export function AvatarConversation() {
       );
       setPhase("error");
     }
-  }, [selectedLanguage, send, startRealtimeVoice, startServerListening, stopSpeech]);
+  }, [
+    selectedLanguage,
+    send,
+    startRealtimeVoice,
+    startServerListening,
+    stopSpeech,
+  ]);
 
   useEffect(() => {
     if (!workerId) {
@@ -819,6 +827,8 @@ export function AvatarConversation() {
       {avatarWorker && (
         <AvatarRuntime
           worker={avatarWorker}
+          environment={worker?.environmentId ?? "workspace-1122"}
+          interactiveCamera
           className="avatar-conversation-runtime"
           onReady={(api) => {
             controller.current = api;
@@ -865,7 +875,40 @@ export function AvatarConversation() {
             </button>
           )}
           <button
+            className="view-toggle-action chat-toggle-action"
             type="button"
+            aria-label={chatVisible ? "Hide chat" : "Show chat"}
+            aria-expanded={chatVisible}
+            title={chatVisible ? "Hide chat" : "Show chat"}
+            onClick={() => setChatVisible((visible) => !visible)}
+          >
+            {chatVisible ? "Hide chat" : "Show chat"}
+          </button>
+          {avatarWorker && (
+            <button
+              className="view-toggle-action camera-toggle-action"
+              type="button"
+              aria-label={
+                cameraControlsVisible
+                  ? "Hide camera controls"
+                  : "Show camera controls"
+              }
+              aria-expanded={cameraControlsVisible}
+              title={
+                cameraControlsVisible
+                  ? "Hide camera controls"
+                  : "Show camera controls"
+              }
+              onClick={() => setCameraControlsVisible((visible) => !visible)}
+            >
+              {cameraControlsVisible ? "Hide camera" : "Show camera"}
+            </button>
+          )}
+          <button
+            className="fullscreen-action"
+            type="button"
+            aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            title={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
             onClick={() => {
               const request = document.fullscreenElement
                 ? document.exitFullscreen()
@@ -880,205 +923,249 @@ export function AvatarConversation() {
         </div>
       </header>
 
+      {avatarWorker && cameraControlsVisible && (
+        <div
+          className="environment-camera-controls"
+          aria-label="Environment camera controls"
+        >
+          <span>
+            {worker?.environmentId === "studio"
+              ? "Portrait Studio"
+              : "1122 Workspace"}
+          </span>
+          <div>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              title="Zoom in"
+              onClick={() => controller.current?.zoomCamera(-0.45)}
+            >
+              ＋
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              title="Zoom out"
+              onClick={() => controller.current?.zoomCamera(0.45)}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Reset camera"
+              title="Reset camera"
+              onClick={() => controller.current?.resetCameraInteraction()}
+            >
+              Reset
+            </button>
+          </div>
+          <small>Drag to rotate · right-drag to move · wheel to zoom</small>
+        </div>
+      )}
+
       <section className="avatar-conversation-identity">
         <span>Live conversation</span>
         <h1>{worker?.name ?? "Loading worker…"}</h1>
         <p>{worker?.role}</p>
       </section>
 
-      <aside
-        className="avatar-conversation-panel"
-        aria-label="Conversation transcript"
-      >
-        <div className="voice-transcript" aria-live="polite">
-          {messages.length === 0 && !heard && (
-            <div className="voice-welcome">
-              <strong>Talk naturally</strong>
-              <p>
-                Start once, then speak naturally. Your worker keeps listening,
-                and you can interrupt while they answer.
-              </p>
-            </div>
-          )}
-          {messages.map((message) => (
-            <article
-              className={`voice-message ${message.role}`}
-              key={message.id}
-            >
-              <span>{message.role === "user" ? "You" : worker?.name}</span>
-              <p lang={selectedLanguage} dir="auto">
-                {message.text}
-              </p>
-            </article>
-          ))}
-          {heard && phase === "listening" && (
-            <article className="voice-message user interim">
-              <span>Listening</span>
-              <p lang={selectedLanguage} dir="auto">
-                {heard}
-              </p>
-            </article>
-          )}
-          {phase === "thinking" && (
-            <div className="voice-thinking" role="status">
-              <i /> <i /> <i />
-              <span>{worker?.name} is preparing a response</span>
-            </div>
-          )}
-          <div ref={transcriptEnd} />
-        </div>
-
-        <div className="voice-controls">
-          {error && (
-            <p className="voice-error" role="alert">
-              {error}
-            </p>
-          )}
-          {realtimeConnected ? (
-            <div className="voice-live-control" role="status">
-              <div>
-                <span
-                  className={`voice-live-dot${microphoneMuted ? " muted" : ""}`}
-                  aria-hidden="true"
-                />
-                <strong>
-                  {microphoneMuted
-                    ? "Microphone paused"
-                    : "Microphone open — speak anytime"}
-                </strong>
-                {!microphoneMuted && (
-                  <small>
-                    Just start speaking to interrupt {worker?.name}. No button
-                    press is needed.
-                  </small>
-                )}
+      {chatVisible && (
+        <aside
+          className="avatar-conversation-panel"
+          aria-label="Conversation transcript"
+        >
+          <div className="voice-transcript" aria-live="polite">
+            {messages.length === 0 && !heard && (
+              <div className="voice-welcome">
+                <strong>Talk naturally</strong>
+                <p>
+                  Start once, then speak naturally. Your worker keeps listening,
+                  and you can interrupt while they answer.
+                </p>
               </div>
-              <div className="voice-live-actions">
-                <button
-                  type="button"
-                  aria-pressed={microphoneMuted}
-                  onClick={() => void toggleRealtimeMicrophone()}
-                >
-                  {microphoneMuted ? "Unmute microphone" : "Mute microphone"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void endRealtimeConversation()}
-                >
-                  End
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              className={`voice-microphone${phase === "listening" ? " listening" : ""}`}
-              type="button"
-              disabled={
-                !worker ||
-                phase === "loading" ||
-                phase === "preparing" ||
-                phase === "transcribing" ||
-                phase === "thinking"
-              }
-              aria-label={
-                phase === "listening"
-                  ? "Stop listening"
-                  : `Start talking to ${worker?.name ?? "worker"}`
-              }
-              onClick={() => {
-                if (phase === "listening") stopRecording();
-                else void startListening();
-              }}
-            >
-              <span aria-hidden="true">
-                {phase === "listening" ? "■" : "●"}
-              </span>
-              {phase === "listening" ? "Finish speaking" : "Start conversation"}
-            </button>
-          )}
-          <form className="voice-text-input" onSubmit={submit}>
-            <input
-              aria-label={`Type a message to ${worker?.name ?? "worker"}`}
-              placeholder="Or type a message…"
-              lang={selectedLanguage}
-              dir="auto"
-              inputMode="text"
-              spellCheck
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-            <button
-              type="submit"
-              disabled={
-                !draft.trim() || (phase === "thinking" && !realtimeConnected)
-              }
-            >
-              Send
-            </button>
-          </form>
-          <div className="voice-options">
-            <label>
-              {worker?.name ?? "Worker"} voice
-              <select
-                aria-label={`${worker?.name ?? "Worker"} voice`}
-                value={selectedServerVoiceId}
-                onChange={(event) => {
-                  setSelectedServerVoiceId(event.target.value);
-                  window.localStorage.setItem(
-                    "1122.avatar.serverVoice",
-                    event.target.value,
-                  );
-                }}
-                disabled={serverVoices.length === 0 || realtimeConnected}
+            )}
+            {messages.map((message) => (
+              <article
+                className={`voice-message ${message.role}`}
+                key={message.id}
               >
-                {serverVoices.length === 0 && (
-                  <option value="">Professional default</option>
-                )}
-                {serverVoices.map((item) => (
-                  <option value={item.id} key={item.id}>
-                    {item.description} · {item.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {serverVoices.length === 0 && voices.length > 0 && (
+                <span>{message.role === "user" ? "You" : worker?.name}</span>
+                <p lang={selectedLanguage} dir="auto">
+                  {message.text}
+                </p>
+              </article>
+            ))}
+            {heard && phase === "listening" && (
+              <article className="voice-message user interim">
+                <span>Listening</span>
+                <p lang={selectedLanguage} dir="auto">
+                  {heard}
+                </p>
+              </article>
+            )}
+            {phase === "thinking" && (
+              <div className="voice-thinking" role="status">
+                <i /> <i /> <i />
+                <span>{worker?.name} is preparing a response</span>
+              </div>
+            )}
+            <div ref={transcriptEnd} />
+          </div>
+
+          <div className="voice-controls">
+            {error && (
+              <p className="voice-error" role="alert">
+                {error}
+              </p>
+            )}
+            {realtimeConnected ? (
+              <div className="voice-live-control" role="status">
+                <div>
+                  <span
+                    className={`voice-live-dot${microphoneMuted ? " muted" : ""}`}
+                    aria-hidden="true"
+                  />
+                  <strong>
+                    {microphoneMuted
+                      ? "Microphone paused"
+                      : "Microphone open — speak anytime"}
+                  </strong>
+                  {!microphoneMuted && (
+                    <small>
+                      Just start speaking to interrupt {worker?.name}. No button
+                      press is needed.
+                    </small>
+                  )}
+                </div>
+                <div className="voice-live-actions">
+                  <button
+                    type="button"
+                    aria-pressed={microphoneMuted}
+                    onClick={() => void toggleRealtimeMicrophone()}
+                  >
+                    {microphoneMuted ? "Unmute microphone" : "Mute microphone"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void endRealtimeConversation()}
+                  >
+                    End
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                className={`voice-microphone${phase === "listening" ? " listening" : ""}`}
+                type="button"
+                disabled={
+                  !worker ||
+                  phase === "loading" ||
+                  phase === "preparing" ||
+                  phase === "transcribing" ||
+                  phase === "thinking"
+                }
+                aria-label={
+                  phase === "listening"
+                    ? "Stop listening"
+                    : `Start talking to ${worker?.name ?? "worker"}`
+                }
+                onClick={() => {
+                  if (phase === "listening") stopRecording();
+                  else void startListening();
+                }}
+              >
+                <span aria-hidden="true">
+                  {phase === "listening" ? "■" : "●"}
+                </span>
+                {phase === "listening"
+                  ? "Finish speaking"
+                  : "Start conversation"}
+              </button>
+            )}
+            <form className="voice-text-input" onSubmit={submit}>
+              <input
+                aria-label={`Type a message to ${worker?.name ?? "worker"}`}
+                placeholder="Or type a message…"
+                lang={selectedLanguage}
+                dir="auto"
+                inputMode="text"
+                spellCheck
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <button
+                type="submit"
+                disabled={
+                  !draft.trim() || (phase === "thinking" && !realtimeConnected)
+                }
+              >
+                Send
+              </button>
+            </form>
+            <div className="voice-options">
               <label>
-                Browser fallback
+                {worker?.name ?? "Worker"} voice
                 <select
-                  aria-label="Avatar voice"
-                  value={selectedVoiceUri}
+                  aria-label={`${worker?.name ?? "Worker"} voice`}
+                  value={selectedServerVoiceId}
                   onChange={(event) => {
-                    setSelectedVoiceUri(event.target.value);
+                    setSelectedServerVoiceId(event.target.value);
                     window.localStorage.setItem(
-                      "1122.avatar.voice",
+                      "1122.avatar.serverVoice",
                       event.target.value,
                     );
                   }}
-                  disabled={realtimeConnected}
+                  disabled={serverVoices.length === 0 || realtimeConnected}
                 >
-                  {voices.map((item) => (
-                    <option value={item.voiceURI} key={item.voiceURI}>
-                      {item.name} · {item.lang}
+                  {serverVoices.length === 0 && (
+                    <option value="">Professional default</option>
+                  )}
+                  {serverVoices.map((item) => (
+                    <option value={item.id} key={item.id}>
+                      {item.description} · {item.id}
                     </option>
                   ))}
                 </select>
               </label>
-            )}
-            <label className="voice-toggle">
-              <input
-                type="checkbox"
-                checked={autoSpeak}
-                disabled={realtimeConnected}
-                onChange={(event) => {
-                  setAutoSpeak(event.target.checked);
-                  if (!event.target.checked) stopSpeech();
-                }}
-              />
-              Speak responses
-            </label>
+              {serverVoices.length === 0 && voices.length > 0 && (
+                <label>
+                  Browser fallback
+                  <select
+                    aria-label="Avatar voice"
+                    value={selectedVoiceUri}
+                    onChange={(event) => {
+                      setSelectedVoiceUri(event.target.value);
+                      window.localStorage.setItem(
+                        "1122.avatar.voice",
+                        event.target.value,
+                      );
+                    }}
+                    disabled={realtimeConnected}
+                  >
+                    {voices.map((item) => (
+                      <option value={item.voiceURI} key={item.voiceURI}>
+                        {item.name} · {item.lang}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="voice-toggle">
+                <input
+                  type="checkbox"
+                  checked={autoSpeak}
+                  disabled={realtimeConnected}
+                  onChange={(event) => {
+                    setAutoSpeak(event.target.checked);
+                    if (!event.target.checked) stopSpeech();
+                  }}
+                />
+                Speak responses
+              </label>
+            </div>
           </div>
-        </div>
-      </aside>
+        </aside>
+      )}
     </main>
   );
 }

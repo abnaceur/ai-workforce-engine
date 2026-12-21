@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "id": "black-abaya",
+  "name": "Contemporary Embroidered Abaya",
+  "model": "./avatar.glb",
+  "type": "complete-character",
+  "license": "MIT",
+  "source": "Microsoft RocketBox Female_Adult_10_facial",
+  "enabled": true
+}

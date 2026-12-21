@@ -1,7 +1,10 @@
 import {
   AMARA_AFRICA_AVATAR_MANIFEST,
+  EMIRATI_MAN_AVATAR_MANIFEST,
+  EMIRATI_WOMAN_AVATAR_MANIFEST,
   KAI_1122_AVATAR_MANIFEST,
   LAYLA_HIJAB_AVATAR_MANIFEST,
+  MEI_1122_AVATAR_MANIFEST,
   MAGHREB_1122_AVATAR_MANIFEST,
   MRH_RAOUF_AVATAR_MANIFEST,
   MOUNIR_AVATAR_MANIFEST,
@@ -53,12 +56,18 @@ describe("avatar asset registry validation", () => {
     ["kai-1122", KAI_1122_AVATAR_MANIFEST],
     ["layla-hijab", LAYLA_HIJAB_AVATAR_MANIFEST],
     ["amara-africa", AMARA_AFRICA_AVATAR_MANIFEST],
-  ])("keeps the %s seed equal to its production manifest", async (id, manifest) => {
-    const path = fileURLToPath(
-      new URL(`../assets/avatars/${id}/manifest.json`, import.meta.url),
-    );
-    expect(JSON.parse(await readFile(path, "utf8"))).toEqual(manifest);
-  });
+    ["mei-1122", MEI_1122_AVATAR_MANIFEST],
+    ["emirati-man", EMIRATI_MAN_AVATAR_MANIFEST],
+    ["emirati-woman", EMIRATI_WOMAN_AVATAR_MANIFEST],
+  ])(
+    "keeps the %s seed equal to its production manifest",
+    async (id, manifest) => {
+      const path = fileURLToPath(
+        new URL(`../assets/avatars/${id}/manifest.json`, import.meta.url),
+      );
+      expect(JSON.parse(await readFile(path, "utf8"))).toEqual(manifest);
+    },
+  );
   it("rejects invalid IDs, versions, licenses, and traversal-shaped models", () => {
     for (const manifest of [
       { ...MOUNIR_AVATAR_MANIFEST, id: "Mounir" },

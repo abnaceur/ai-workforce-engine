@@ -6,5 +6,8 @@ export * from "./mrh-raouf.js";
 export * from "./kai-1122.js";
 export * from "./layla-hijab.js";
 export * from "./amara-africa.js";
+export * from "./mei-1122.js";
+export * from "./emirati-man.js";
+export * from "./emirati-woman.js";
 export * from "./repository.js";
 export * from "./validation.js";

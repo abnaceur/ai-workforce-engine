@@ -19,6 +19,7 @@ import type {
   WorkerDefinition,
 } from "@1122/avatar-protocol";
 import { ThreeAvatarAdapter } from "@1122/avatar-three";
+import type { AvatarEnvironmentId } from "@1122/avatar-three";
 
 export interface AvatarRuntimeProps {
   worker: WorkerDefinition;
@@ -30,6 +31,8 @@ export interface AvatarRuntimeProps {
   onEvent?: (event: AvatarEvent) => void;
   onFps?: (fps: number) => void;
   onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
+  environment?: AvatarEnvironmentId;
+  interactiveCamera?: boolean;
 }
 
 export const AvatarRuntime = forwardRef<
@@ -46,6 +49,8 @@ export const AvatarRuntime = forwardRef<
     onEvent,
     onFps,
     onCanvasReady,
+    environment = "studio",
+    interactiveCamera = false,
   },
   forwardedRef,
 ) {
@@ -75,6 +80,9 @@ export const AvatarRuntime = forwardRef<
       stopLipSync: () => controllerRef.current?.stopLipSync(),
       setCamera: (mode) => controllerRef.current?.setCamera(mode),
       setCameraMode: (mode) => controllerRef.current?.setCameraMode(mode),
+      zoomCamera: (amount) => controllerRef.current?.zoomCamera(amount),
+      resetCameraInteraction: () =>
+        controllerRef.current?.resetCameraInteraction(),
       reset: () => controllerRef.current?.reset(),
       execute: (command) => controllerRef.current?.execute(command),
       enter: () => controllerRef.current?.enter(),
@@ -90,7 +98,7 @@ export const AvatarRuntime = forwardRef<
     const host = hostRef.current;
     if (!host) return;
     const registry = new HttpAvatarRegistry(registryBaseUrl);
-    const adapter = new ThreeAvatarAdapter();
+    const adapter = new ThreeAvatarAdapter({ environment, interactiveCamera });
     const controller = new AvatarController(
       adapter,
       (id) => registry.get(id, outfit ?? worker.avatar.outfit),
@@ -144,6 +152,8 @@ export const AvatarRuntime = forwardRef<
     };
   }, [
     eventSource,
+    environment,
+    interactiveCamera,
     outfit,
     registryBaseUrl,
     worker.avatar.id,

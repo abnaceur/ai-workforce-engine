@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "id": "mei-1122",
+  "name": "Mei 1122",
+  "role": "AI Worker Avatar",
+  "baseModel": "./outfits/black-1122-tshirt/avatar.glb",
+  "outfit": {
+    "id": "black-1122-tshirt",
+    "name": "Black 1122 Polo",
+    "model": "./outfits/black-1122-tshirt/avatar.glb",
+    "source": "Microsoft RocketBox Female_Adult_08_facial",
+    "license": "MIT",
+    "enabled": true
+  }
+}

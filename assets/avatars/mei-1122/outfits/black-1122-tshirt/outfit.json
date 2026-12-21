@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "id": "black-1122-tshirt",
+  "name": "Black 1122 Polo",
+  "model": "./avatar.glb",
+  "type": "complete-character",
+  "license": "MIT",
+  "source": "Microsoft RocketBox Female_Adult_08_facial",
+  "enabled": true
+}

@@ -2,8 +2,11 @@ import type { AvatarManifest } from "@1122/avatar-protocol";
 import type { DataSource, EntityManager } from "typeorm";
 import {
   AMARA_AFRICA_AVATAR_MANIFEST,
+  EMIRATI_MAN_AVATAR_MANIFEST,
+  EMIRATI_WOMAN_AVATAR_MANIFEST,
   KAI_1122_AVATAR_MANIFEST,
   LAYLA_HIJAB_AVATAR_MANIFEST,
+  MEI_1122_AVATAR_MANIFEST,
   compareAvatarVersions,
   hashAvatarManifest,
   MAGHREB_1122_AVATAR_MANIFEST,
@@ -213,6 +216,9 @@ export async function seedSystemData(
     await seedAdditionalAvatar(manager, KAI_1122_AVATAR_MANIFEST);
     await seedAdditionalAvatar(manager, LAYLA_HIJAB_AVATAR_MANIFEST);
     await seedAdditionalAvatar(manager, AMARA_AFRICA_AVATAR_MANIFEST);
+    await seedAdditionalAvatar(manager, MEI_1122_AVATAR_MANIFEST);
+    await seedAdditionalAvatar(manager, EMIRATI_MAN_AVATAR_MANIFEST);
+    await seedAdditionalAvatar(manager, EMIRATI_WOMAN_AVATAR_MANIFEST);
     const rows = (await manager.query(
       `
         WITH inserted AS (

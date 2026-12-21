@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "default": "black-1122-tshirt",
+  "outfits": {
+    "black-1122-tshirt": {
+      "id": "black-1122-tshirt",
+      "name": "Black 1122 Polo",
+      "model": "/avatars/mei-1122/outfits/black-1122-tshirt/avatar.glb",
+      "characterModel": "/avatars/mei-1122/outfits/black-1122-tshirt/avatar.glb",
+      "type": "complete-character",
+      "license": "MIT",
+      "source": "Microsoft RocketBox Female_Adult_08_facial",
+      "enabled": true,
+      "active": true
+    }
+  }
+}

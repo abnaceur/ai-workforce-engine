@@ -28,6 +28,8 @@ export interface AvatarAdapter {
   lookAt(target: LookTarget): void;
   setViseme(viseme: Viseme, weight: number): void;
   setCameraMode(mode: CameraMode): void;
+  zoomCamera?(amount: number): void;
+  resetCameraInteraction?(): void;
   enter(): void;
   exit(): void;
   getCanvas?(): HTMLCanvasElement | undefined;

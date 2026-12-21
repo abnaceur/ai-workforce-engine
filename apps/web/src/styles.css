@@ -1230,6 +1230,46 @@ input::placeholder {
   color: #f0a49c;
   background: #2a1818;
 }
+.environment-camera-controls {
+  position: absolute;
+  top: 92px;
+  left: 24px;
+  z-index: 4;
+  display: grid;
+  gap: 7px;
+  padding: 11px 12px;
+  border: 1px solid rgb(213 168 77 / 30%);
+  border-radius: 12px;
+  color: #d8d2c6;
+  background: rgb(15 17 19 / 72%);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 20%);
+  backdrop-filter: blur(12px);
+}
+.environment-camera-controls > span {
+  color: #d9b66e;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.environment-camera-controls > div {
+  display: flex;
+  gap: 6px;
+}
+.environment-camera-controls button {
+  min-width: 36px;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid #5a4c32;
+  border-radius: 7px;
+  color: #ead19c;
+  background: #211d16d9;
+  cursor: pointer;
+}
+.environment-camera-controls small {
+  color: #9e9a91;
+  font-size: 10px;
+}
 .voice-mute-action.muted span {
   color: #e8796f;
 }
@@ -1714,6 +1754,97 @@ input::placeholder {
   margin: 6px 0 0;
   color: #8f8b84;
   font-size: 13px;
+}
+.environment-settings-card > header p {
+  margin: 6px 0 0;
+  color: #8f8b84;
+  font-size: 13px;
+}
+.environment-selection {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 12px;
+  margin: 18px 0 12px;
+}
+.environment-selection > label {
+  display: grid;
+  grid-template-columns: auto 112px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #303136;
+  border-radius: 10px;
+  background: #151619;
+  cursor: pointer;
+}
+.environment-selection > label.selected {
+  border-color: #d3a34c;
+  background: #201b13;
+  box-shadow: 0 0 0 1px #d3a34c33;
+}
+.environment-selection input {
+  accent-color: #d3a34c;
+}
+.environment-selection b,
+.environment-selection small {
+  display: block;
+}
+.environment-selection small {
+  margin-top: 5px;
+  color: #88847d;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.environment-preview {
+  position: relative;
+  display: block;
+  width: 112px;
+  height: 70px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: radial-gradient(circle at 50% 35%, #4b5056, #17191c 70%);
+}
+.environment-preview-workspace-1122 {
+  background: linear-gradient(#293138 0 62%, #151719 62%);
+}
+.environment-preview-workspace-1122::before {
+  position: absolute;
+  top: 13px;
+  left: 43px;
+  width: 25px;
+  height: 33px;
+  border-radius: 50% 50% 42% 42%;
+  background: #82705e;
+  content: "";
+}
+.environment-desk {
+  position: absolute;
+  right: 8px;
+  bottom: 10px;
+  left: 8px;
+  height: 9px;
+  border-radius: 2px;
+  background: #744a29;
+}
+.environment-laptop {
+  position: absolute;
+  bottom: 19px;
+  left: 39px;
+  display: grid;
+  width: 36px;
+  height: 25px;
+  place-items: center;
+  border: 2px solid #34383b;
+  color: #d8ac58;
+  background: #202326;
+  font-size: 7px;
+  font-style: normal;
+  font-weight: 800;
+}
+.environment-camera-hint {
+  margin: 0 0 16px;
+  color: #979187;
+  font-size: 11px;
 }
 .language-settings-card > header p {
   margin: 6px 0 18px;
@@ -2665,6 +2796,12 @@ input::placeholder {
   .avatar-conversation-header-actions > button:not(.voice-mute-action)::after {
     content: "⛶";
     font-size: 17px;
+  }
+  .avatar-conversation-header-actions > .chat-toggle-action::after {
+    content: "▤";
+  }
+  .avatar-conversation-header-actions > .camera-toggle-action::after {
+    content: "⌖";
   }
   .avatar-conversation-header-actions .voice-mute-action {
     width: 44px;

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "id": "emirati-woman",
+  "name": "Noura — Emirati",
+  "role": "AI Worker Avatar",
+  "baseModel": "./outfits/black-abaya/avatar.glb",
+  "outfit": {
+    "id": "black-abaya",
+    "name": "Contemporary Embroidered Abaya",
+    "model": "./outfits/black-abaya/avatar.glb",
+    "source": "Microsoft RocketBox Female_Adult_10_facial",
+    "license": "MIT",
+    "enabled": true
+  }
+}

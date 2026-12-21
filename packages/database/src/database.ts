@@ -24,6 +24,7 @@ import { MediaInbox1722000017000 } from "./migrations/1722000017000-MediaInbox.j
 import { Scheduling1722000018000 } from "./migrations/1722000018000-Scheduling.js";
 import { WorkerRemoteServers1722000019000 } from "./migrations/1722000019000-WorkerRemoteServers.js";
 import { WorkerLanguages1722000020000 } from "./migrations/1722000020000-WorkerLanguages.js";
+import { WorkerEnvironments1722000021000 } from "./migrations/1722000021000-WorkerEnvironments.js";
 
 export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
   return new DataSource({
@@ -55,6 +56,7 @@ export function createDatabaseDataSource(config: DatabaseConfig): DataSource {
       Scheduling1722000018000,
       WorkerRemoteServers1722000019000,
       WorkerLanguages1722000020000,
+      WorkerEnvironments1722000021000,
     ],
     logging: false,
     extra: { max: config.poolSize },

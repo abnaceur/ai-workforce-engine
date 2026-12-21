@@ -15,3 +15,12 @@ assets/clothing/*/working/*.blend*
 assets/avatars/**/*.next.glb
 assets/avatars/mounir/source/quaternius/original/*
 assets/avatars/mounir/source/makehuman/original/*
+
+# Local settings and credentials
+.env
+.env-*
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key

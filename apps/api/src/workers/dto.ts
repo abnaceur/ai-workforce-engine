@@ -9,7 +9,12 @@ import {
   MaxLength,
   ValidateIf,
 } from "class-validator";
-import { WORKER_LANGUAGE_CODES, type WorkerLanguageCode } from "@1122/worker-protocol";
+import {
+  WORKER_ENVIRONMENT_IDS,
+  WORKER_LANGUAGE_CODES,
+  type WorkerEnvironmentId,
+  type WorkerLanguageCode,
+} from "@1122/worker-protocol";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REFERENCE_PATTERN = /^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/;
@@ -60,6 +65,10 @@ export class CreateWorkerDto {
   @IsOptional()
   @IsIn(WORKER_LANGUAGE_CODES)
   declare languageCode?: WorkerLanguageCode;
+
+  @IsOptional()
+  @IsIn(WORKER_ENVIRONMENT_IDS)
+  declare environmentId?: WorkerEnvironmentId;
 
   @IsString()
   @Matches(REFERENCE_PATTERN)
@@ -119,6 +128,10 @@ export class UpdateWorkerDto {
   @IsOptional()
   @IsIn(WORKER_LANGUAGE_CODES)
   declare languageCode?: WorkerLanguageCode;
+
+  @IsOptional()
+  @IsIn(WORKER_ENVIRONMENT_IDS)
+  declare environmentId?: WorkerEnvironmentId;
 
   @IsOptional()
   @IsString()

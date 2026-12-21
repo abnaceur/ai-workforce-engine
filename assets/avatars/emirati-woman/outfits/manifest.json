@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.0",
+  "default": "black-abaya",
+  "outfits": {
+    "black-abaya": {
+      "id": "black-abaya",
+      "name": "Contemporary Embroidered Abaya",
+      "model": "/avatars/emirati-woman/outfits/black-abaya/avatar.glb",
+      "characterModel": "/avatars/emirati-woman/outfits/black-abaya/avatar.glb",
+      "type": "complete-character",
+      "license": "MIT",
+      "source": "Microsoft RocketBox Female_Adult_10_facial",
+      "enabled": true,
+      "active": true
+    }
+  }
+}

@@ -1110,6 +1110,9 @@ Produce verified marketing research.
         expect.objectContaining({ id: "kai-1122", license: "MIT" }),
         expect.objectContaining({ id: "layla-hijab", license: "MIT" }),
         expect.objectContaining({ id: "amara-africa", license: "MIT" }),
+        expect.objectContaining({ id: "mei-1122", license: "MIT" }),
+        expect.objectContaining({ id: "emirati-man", license: "MIT" }),
+        expect.objectContaining({ id: "emirati-woman", license: "MIT" }),
       ]),
     );
     expect(catalog.body.avatars).toContainEqual(

@@ -16,6 +16,9 @@ export type WorkerStatus = (typeof WORKER_STATUSES)[number];
 export const WORKER_LANGUAGE_CODES = ["en", "ar", "ar-AE"] as const;
 export type WorkerLanguageCode = (typeof WORKER_LANGUAGE_CODES)[number];
 
+export const WORKER_ENVIRONMENT_IDS = ["studio", "workspace-1122"] as const;
+export type WorkerEnvironmentId = (typeof WORKER_ENVIRONMENT_IDS)[number];
+
 export interface Worker {
   readonly id: string;
   readonly slug: string;
@@ -26,6 +29,7 @@ export interface Worker {
   readonly avatarId?: string;
   readonly voiceId?: string;
   readonly languageCode?: WorkerLanguageCode;
+  readonly environmentId?: WorkerEnvironmentId;
   readonly runtimeProfileId: string;
   readonly workstationProfileId?: string;
   readonly status: WorkerStatus;
@@ -42,6 +46,7 @@ export interface CreateWorkerInput {
   readonly avatarId?: string;
   readonly voiceId?: string;
   readonly languageCode?: WorkerLanguageCode;
+  readonly environmentId?: WorkerEnvironmentId;
   readonly runtimeProfileId: string;
   readonly workstationProfileId?: string;
 }
@@ -55,6 +60,7 @@ export interface UpdateWorkerInput {
   readonly avatarId?: string | null;
   readonly voiceId?: string | null;
   readonly languageCode?: WorkerLanguageCode;
+  readonly environmentId?: WorkerEnvironmentId;
   readonly runtimeProfileId?: string;
   readonly workstationProfileId?: string | null;
 }

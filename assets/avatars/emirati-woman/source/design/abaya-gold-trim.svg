@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2048 2048">
+  <!-- Restrained contemporary UAE styling: champagne thread, a fine
+       geometric vine, and sparse pearl-bead accents over the authored abaya. -->
+  <g fill="none" stroke="#b9a16a" opacity="0.84">
+    <path d="M998 205 L998 1760 M1050 205 L1050 1760" stroke-width="7"/>
+    <path d="M1012 230 Q1036 255 1012 280 T1012 330 T1012 380 T1012 430
+             T1012 480 T1012 530 T1012 580 T1012 630 T1012 680 T1012 730
+             T1012 780 T1012 830 T1012 880 T1012 930 T1012 980 T1012 1030
+             T1012 1080 T1012 1130 T1012 1180 T1012 1230 T1012 1280
+             T1012 1330 T1012 1380 T1012 1430 T1012 1480 T1012 1530
+             T1012 1580 T1012 1630 T1012 1680" stroke-width="5"/>
+    <path d="M985 252 Q1024 205 1063 252" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <g fill="#d8d0bd" opacity="0.72">
+    <circle cx="1036" cy="270" r="5"/><circle cx="1036" cy="370" r="5"/>
+    <circle cx="1036" cy="470" r="5"/><circle cx="1036" cy="570" r="5"/>
+    <circle cx="1036" cy="670" r="5"/><circle cx="1036" cy="770" r="5"/>
+    <circle cx="1036" cy="870" r="5"/><circle cx="1036" cy="970" r="5"/>
+    <circle cx="1036" cy="1070" r="5"/><circle cx="1036" cy="1170" r="5"/>
+    <circle cx="1036" cy="1270" r="5"/><circle cx="1036" cy="1370" r="5"/>
+    <circle cx="1036" cy="1470" r="5"/><circle cx="1036" cy="1570" r="5"/>
+    <circle cx="1036" cy="1670" r="5"/>
+  </g>
+</svg>

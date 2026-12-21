@@ -4,6 +4,7 @@ import type {
   Skill,
   Worker,
   WorkerLanguageCode,
+  WorkerEnvironmentId,
 } from "@1122/worker-protocol";
 
 export interface Attachment {
@@ -488,6 +489,7 @@ export const workforceApi = {
     input: {
       readonly avatarId?: string | null;
       readonly languageCode?: WorkerLanguageCode;
+      readonly environmentId?: WorkerEnvironmentId;
     },
   ): Promise<Worker> =>
     request(`/workers/${workerId}`, {
