@@ -11,6 +11,9 @@ export default tseslint.config(
       "**/.vite/**",
       "**/.tools/**",
       "assets/avatars/**/source/**/original/**",
+      // Generated Draco decoder assets shipped with the licensed desk scene.
+      "assets/environments/blenderboom-desk-scene/draco_decoder.js",
+      "assets/environments/blenderboom-desk-scene/draco_wasm_wrapper.js",
     ],
   },
   eslint.configs.recommended,

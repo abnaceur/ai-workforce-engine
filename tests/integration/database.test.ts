@@ -106,7 +106,7 @@ describe("PostgreSQL persistence foundation", () => {
     );
 
     const migrations = (await source.query(
-      "SELECT name FROM schema_migrations",
+      "SELECT name FROM schema_migrations ORDER BY id",
     )) as Array<{ name: string }>;
     expect(migrations).toEqual([
       { name: "InitialWorkforceSchema1722000000000" },
@@ -129,6 +129,8 @@ describe("PostgreSQL persistence foundation", () => {
       { name: "MediaInbox1722000017000" },
       { name: "Scheduling1722000018000" },
       { name: "WorkerRemoteServers1722000019000" },
+      { name: "WorkerLanguages1722000020000" },
+      { name: "WorkerEnvironments1722000021000" },
     ]);
   });
 
@@ -233,13 +235,13 @@ describe("PostgreSQL persistence foundation", () => {
       await source.query("SELECT id,current_version FROM avatars WHERE id=$1", [
         first.mounirAvatarId,
       ]),
-    ).toEqual([{ id: "mounir", current_version: "1.0" }]);
+    ).toEqual([{ id: "mounir", current_version: "3.0.0" }]);
     expect(
       await source.query(
         "SELECT version,license FROM avatar_versions WHERE avatar_id=$1",
         [first.mounirAvatarId],
       ),
-    ).toEqual([{ version: "1.0", license: "CC0-1.0" }]);
+    ).toEqual([{ version: "3.0.0", license: "MIT" }]);
     expect(
       await source.query(
         `SELECT slug, role, version FROM worker_templates
