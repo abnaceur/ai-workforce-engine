@@ -244,6 +244,8 @@ test("full-screen avatar conversation is responsive on mobile", async ({
 test("server STT records, transcribes, and answers without browser speech", async ({
   page,
 }) => {
+  // Software rendering can take longer than the default test budget on CI.
+  test.setTimeout(90_000);
   await page.addInitScript({
     content: `
       class TestMediaRecorder {
@@ -327,7 +329,13 @@ test("server STT records, transcribes, and answers without browser speech", asyn
     }),
   );
 
+  const avatarReady = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/avatars/mounir/outfits/white-thobe/avatar.glb") &&
+      response.ok(),
+  );
   await page.goto(`/?view=voice&worker=${workerId}`);
+  await avatarReady;
   await page.getByLabel("Speak responses").uncheck();
   await page.getByRole("button", { name: "Start talking to Mounir" }).click();
   await expect(page.getByText("Listening…")).toBeVisible();
